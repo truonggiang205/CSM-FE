@@ -57,10 +57,11 @@ export default function PublicLayout() {
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
-  // Close mobile drawer on route change
+  // Close mobile drawer & scroll to top on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
-  }, [location.pathname]);
+    window.scrollTo(0, 0);
+  }, [location.pathname, location.search]);
 
   // Sync search input with URL `q` param when on /products
   useEffect(() => {
@@ -509,7 +510,7 @@ export default function PublicLayout() {
 
       {/* Main Outlet with Page Transition */}
       <main id="main-content" className="flex-1 overflow-x-hidden" tabIndex={-1}>
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo(0, 0)}>
           <motion.div
             key={location.pathname}
             initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
