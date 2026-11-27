@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Outlet, Link, useLocation } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -152,10 +152,21 @@ export default function AdminLayout() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const scrollToTop = () => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    if (contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  };
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
-  }, [location.pathname]);
+    scrollToTop();
+  }, [location.pathname, location.search]);
 
   const userRole = user?.role || "";
   const roleInfo = getRoleLabel(user?.role, user?.branch_id);
@@ -484,8 +495,8 @@ export default function AdminLayout() {
         </AnimatePresence>
 
         {/* Nội dung trang */}
-        <div className="flex-1 overflow-auto bg-background p-4 sm:p-6 md:p-8">
-          <AnimatePresence mode="wait" initial={false}>
+        <div ref={contentRef} className="flex-1 overflow-auto bg-background p-4 sm:p-6 md:p-8">
+          <AnimatePresence mode="wait" initial={false} onExitComplete={scrollToTop}>
             <motion.div
               key={location.pathname}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}

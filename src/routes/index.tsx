@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useLayoutEffect } from "react";
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import PublicLayout from "../layouts/PublicLayout";
 import AdminLayout from "../layouts/AdminLayout";
@@ -101,9 +101,26 @@ function PageSkeletonFallback() {
   );
 }
 
+function ScrollToTopOnMount({ children }: { children: React.ReactNode }) {
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const raf = requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <>{children}</>;
+}
+
 const withSuspense = (Component: React.ComponentType) => (
   <Suspense fallback={<PageSkeletonFallback />}>
-    <Component />
+    <ScrollToTopOnMount>
+      <Component />
+    </ScrollToTopOnMount>
   </Suspense>
 );
 
