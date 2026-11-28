@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+ import React, { useState, useEffect } from "react";
 import { Outlet, NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
 import {
@@ -32,6 +32,7 @@ import { CartToast } from "../components/ui/CartToast";
 import { Button } from "../components/ui/Button";
 import { BranchSelector } from "../components/branch/BranchSelector";
 import { AnnouncementBar } from "../components/storefront/AnnouncementBar";
+import { UserAvatar } from "../components/ui/UserAvatar";
 import { PromoPopup } from "../components/storefront/PromoPopup";
 import apiClient from "../api/apiClient";
 import { useCartFlashSaleSync } from "../hooks/useCartFlashSaleSync";
@@ -60,7 +61,21 @@ export default function PublicLayout() {
   // Close mobile drawer & scroll to top on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
-    window.scrollTo(0, 0);
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    const resetScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetScroll();
+    const raf = requestAnimationFrame(resetScroll);
+    const timer = setTimeout(resetScroll, 50);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
   }, [location.pathname, location.search]);
 
   // Sync search input with URL `q` param when on /products
@@ -268,8 +283,13 @@ export default function PublicLayout() {
                   title="Hồ sơ tài khoản"
                   aria-label="Xem thông tin tài khoản"
                 >
-                  <User className="w-3.5 h-3.5 text-primary" />
-                  <span className="truncate max-w-[100px]">{user?.name || user?.email?.split("@")[0] || "Tôi"}</span>
+                  <UserAvatar
+                    avatarUrl={user?.avatarUrl}
+                    name={user?.fullName}
+                    email={user?.email}
+                    className="w-5 h-5 rounded-md text-[9px] border-primary/20"
+                  />
+                  <span className="truncate max-w-[100px]">{user?.fullName || user?.name || user?.email?.split("@")[0] || "Tôi"}</span>
                 </Link>
                 <button
                   onClick={logout}
@@ -509,19 +529,16 @@ export default function PublicLayout() {
       <PromoPopup />
 
       {/* Main Outlet with Page Transition */}
-      <main id="main-content" className="flex-1 overflow-x-hidden" tabIndex={-1}>
-        <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo(0, 0)}>
-          <motion.div
-            key={location.pathname}
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? undefined : { opacity: 0, transition: { duration: 0.15 } }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="w-full flex-1"
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
+      <main id="main-content" className="flex-1 min-h-[70vh] overflow-x-clip" tabIndex={-1}>
+        <motion.div
+          key={location.pathname}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="w-full flex-1"
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       {/* Dải 3 cam kết dịch vụ */}
