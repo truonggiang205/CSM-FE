@@ -23,8 +23,8 @@ import { AnimatedNumber } from "../../../components/ui/AnimatedNumber";
 import { getCartRecommendations } from "../utils/cartRecommendations";
 import { useCartLimits } from "../../../hooks/useCartLimits";
 import { QuantityStepper } from "./QuantityStepper";
+import { useStoreSettings } from "../../../hooks/useStoreSettings";
 
-const FREESHIP_THRESHOLD = 150000; // 150.000₫ để được freeship
 
 export function CartDrawer() {
   const {
@@ -68,8 +68,12 @@ export function CartDrawer() {
     }).format(amount);
   };
 
+  // Mốc freeship do admin cấu hình ở trang Cài đặt
+  const { settings: storeSettings } = useStoreSettings();
+  const FREESHIP_THRESHOLD = storeSettings.freeShippingThreshold;
   const remainingForFreeship = Math.max(0, FREESHIP_THRESHOLD - totalPrice);
-  const freeshipProgress = Math.min(100, Math.round((totalPrice / FREESHIP_THRESHOLD) * 100));
+  const freeshipProgress =
+    FREESHIP_THRESHOLD > 0 ? Math.min(100, Math.round((totalPrice / FREESHIP_THRESHOLD) * 100)) : 100;
   const isFreeshipEligible = totalPrice >= FREESHIP_THRESHOLD;
 
   // Gợi ý mua kèm theo rule-based (tối đa 3 sản phẩm chưa có trong giỏ)
