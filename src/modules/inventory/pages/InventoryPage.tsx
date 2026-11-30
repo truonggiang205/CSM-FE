@@ -53,7 +53,9 @@ export function InventoryPage() {
     products,
     activeBranchId,
     setActiveBranchId,
-    isBranchManager,
+    isStaff,
+    isBranchScoped,
+    canRestock,
     stats,
     chartData,
     filteredInventory,
@@ -79,7 +81,7 @@ export function InventoryPage() {
 
   // Đồng bộ URL params vào state lúc khởi tạo hoặc khi URL đổi
   useEffect(() => {
-    if (!isBranchManager && urlBranch && urlBranch !== activeBranchId) {
+    if (!isBranchScoped && urlBranch && urlBranch !== activeBranchId) {
       setActiveBranchId(urlBranch);
     }
     if (urlStatus && urlStatus !== statusFilter) {
@@ -95,7 +97,7 @@ export function InventoryPage() {
         setSortOrder(o);
       }
     }
-  }, [urlBranch, urlStatus, urlSearch, urlSort, isBranchManager]);
+  }, [urlBranch, urlStatus, urlSearch, urlSort, isBranchScoped]);
 
   const updateUrlParam = useCallback(
     (updates: Record<string, string | null>) => {
@@ -180,14 +182,14 @@ export function InventoryPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25">
-              {isBranchManager ? "QUẢN LÝ CHI NHÁNH" : "QUẢN TRỊ VIÊN HỆ THỐNG"}
+              {isStaff ? "NHÂN VIÊN BÁN HÀNG · CHỈ XEM" : isBranchScoped ? "QUẢN LÝ CHI NHÁNH" : "QUẢN TRỊ VIÊN HỆ THỐNG"}
             </span>
 
-            {/* Khóa chi nhánh cho Manager */}
-            {isBranchManager ? (
+            {/* Khóa chi nhánh cho Manager / Nhân viên */}
+            {isBranchScoped ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25">
                 <Lock className="w-3 h-3 text-primary" />
-                Chi nhánh phụ trách: {activeBranch?.name} ({activeBranchId})
+                {isStaff ? "Chi nhánh làm việc" : "Chi nhánh phụ trách"}: {activeBranch?.name} ({activeBranchId})
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-surface-soft text-foreground border border-border">
@@ -201,13 +203,15 @@ export function InventoryPage() {
             Quản Lý Tồn Kho Chi Nhánh
           </h1>
           <p className="text-xs sm:text-sm text-muted mt-1">
-            Theo dõi số lượng tồn thực tế, số lượng giữ chỗ tạm thời và phân bổ hàng hóa cho các cửa hàng.
+            {isStaff
+              ? "Tra cứu tồn kho chi nhánh để tư vấn khách. Cần nhập thêm hàng thì báo quản lý chi nhánh nhé."
+              : "Theo dõi số lượng tồn thực tế, số lượng giữ chỗ tạm thời và phân bổ hàng hóa cho các cửa hàng."}
           </p>
         </div>
 
         {/* Nút Nhập kho & Chọn chi nhánh */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {!isBranchManager && (
+          {!isBranchScoped && (
             <div className="relative flex items-center bg-surface p-1 rounded-2xl border border-border shadow-xs">
               <span className="text-xs font-bold text-muted px-2 hidden sm:inline">Chi nhánh:</span>
               <select
@@ -228,6 +232,7 @@ export function InventoryPage() {
             </div>
           )}
 
+          {canRestock && (
           <Button
             variant="default"
             size="sm"
@@ -240,6 +245,7 @@ export function InventoryPage() {
             <Plus className="w-4 h-4" />
             <span>+ Nhập hàng vào kho</span>
           </Button>
+          )}
 
           <Button
             variant="outline"
@@ -458,7 +464,7 @@ export function InventoryPage() {
                       </div>
                     </th>
                     <th className="px-5 py-3.5 text-center">Trạng thái</th>
-                    <th className="px-5 py-3.5 text-right">Thao tác</th>
+                    {canRestock && <th className="px-5 py-3.5 text-right">Thao tác</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -476,7 +482,7 @@ export function InventoryPage() {
                     ))
                   ) : filteredInventory.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center text-xs text-muted">
+                      <td colSpan={canRestock ? 7 : 6} className="px-6 py-12 text-center text-xs text-muted">
                         Không tìm thấy sản phẩm nào trong kho chi nhánh này phù hợp với bộ lọc.
                       </td>
                     </tr>
@@ -526,6 +532,7 @@ export function InventoryPage() {
                             )}
                           </td>
 
+                          {canRestock && (
                           <td className="px-5 py-3.5 text-right">
                             <Button
                               size="sm"
@@ -539,6 +546,7 @@ export function InventoryPage() {
                               + Nhập thêm
                             </Button>
                           </td>
+                          )}
                         </tr>
                       );
                     })
@@ -585,6 +593,7 @@ export function InventoryPage() {
                       </div>
                     </div>
 
+                    {canRestock && (
                     <div className="flex justify-end pt-1">
                       <Button
                         size="sm"
@@ -599,6 +608,7 @@ export function InventoryPage() {
                         Nhập thêm kho
                       </Button>
                     </div>
+                    )}
                   </div>
                 );
               })}
