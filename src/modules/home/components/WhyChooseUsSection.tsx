@@ -1,5 +1,5 @@
 import { Truck, ShieldCheck, Store, Clock, Sparkles } from "lucide-react";
-import { mockWhyChooseUs } from "../homeData";
+import { WHY_CHOOSE_US } from "../homeData";
 
 export function WhyChooseUsSection() {
   const getIcon = (iconName: string) => {
@@ -49,7 +49,7 @@ export function WhyChooseUsSection() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {mockWhyChooseUs.map((item, idx) => (
+          {WHY_CHOOSE_US.map((item, idx) => (
             <div
               key={item.id}
               className="p-6 rounded-3xl bg-surface border border-border/80 shadow-card hover:shadow-card-hover transition-all duration-200 flex flex-col justify-between group"

@@ -19,7 +19,7 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { productApi } from "../../../api/productApi";
-import { Product, Category } from "../../../types/product";
+import { Product, Category, ProductDetails } from "../../../types/product";
 import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
@@ -43,7 +43,32 @@ interface ProductFormData {
   description: string;
   image_url: string;
   is_active: boolean;
+  /** Thông tin chi tiết cho trang sản phẩm (tuỳ chọn). */
+  details: ProductDetails;
 }
+
+/** Các ô "Thông tin chi tiết" trong form; giới hạn ký tự khớp DTO phía BE. */
+const DETAIL_TEXT_FIELDS: { key: keyof ProductDetails; label: string; max: number; placeholder: string }[] = [
+  { key: "origin", label: "Xuất xứ", max: 100, placeholder: "Việt Nam" },
+  { key: "brand", label: "Thương hiệu", max: 100, placeholder: "Vinamilk" },
+  { key: "manufacturer", label: "Nhà sản xuất", max: 200, placeholder: "Công ty CP Sữa Việt Nam" },
+  { key: "certification", label: "Chứng nhận", max: 200, placeholder: "ISO 22000" },
+];
+const DETAIL_LIST_FIELDS: { key: keyof ProductDetails; label: string }[] = [
+  { key: "ingredients", label: "Thành phần" },
+  { key: "storage", label: "Hướng dẫn bảo quản" },
+  { key: "usage", label: "Hướng dẫn sử dụng" },
+  { key: "warnings", label: "Lưu ý" },
+];
+const DETAIL_NUTRITION_FIELDS: { key: keyof ProductDetails; label: string; max: number; placeholder: string }[] = [
+  { key: "servingSize", label: "Khẩu phần", max: 50, placeholder: "1 hộp 180ml" },
+  { key: "calories", label: "Năng lượng", max: 30, placeholder: "120 kcal" },
+  { key: "protein", label: "Chất đạm", max: 30, placeholder: "5 g" },
+  { key: "carbs", label: "Carbohydrate", max: 30, placeholder: "18 g" },
+  { key: "fat", label: "Chất béo", max: 30, placeholder: "3 g" },
+  { key: "sodium", label: "Natri", max: 30, placeholder: "80 mg" },
+  { key: "sugar", label: "Đường", max: 30, placeholder: "12 g" },
+];
 
 const emptyFormData: ProductFormData = {
   name: "",
@@ -53,6 +78,7 @@ const emptyFormData: ProductFormData = {
   description: "",
   image_url: "",
   is_active: true,
+  details: {},
 };
 
 /** Giới hạn nhập liệu — khớp với kiểm tra ở BE (product-service). */
@@ -360,6 +386,7 @@ export function AdminProductListPage() {
       description: p.description || "",
       image_url: p.images?.[0] && !p.images[0].startsWith("/uploads/") ? p.images[0] : "",
       is_active: p.isActive !== false,
+      details: { ...(p.details || {}) },
     });
     setFieldErrors({});
     setFormSubmitted(false);
@@ -463,6 +490,7 @@ export function AdminProductListPage() {
           category_id: formData.category_id || undefined,
           description: formData.description.trim() || undefined,
           image_url: formData.image_url.trim() || undefined,
+          details: formData.details,
         });
 
         // Tải ảnh qua POST /products/:id/image nếu có chọn file
@@ -496,6 +524,7 @@ export function AdminProductListPage() {
           category_id: formData.category_id || undefined,
           description: formData.description.trim() || undefined,
           image_url: formData.image_url.trim() || undefined,
+          details: formData.details,
         });
 
         // Tải ảnh qua POST /products/:id/image nếu có chọn file
@@ -1050,6 +1079,66 @@ export function AdminProductListPage() {
                   </span>
                 </div>
               </div>
+
+              {/* Thông tin chi tiết hiển thị ở trang sản phẩm (tuỳ chọn) */}
+              <details className="group rounded-2xl border border-border bg-surface-soft/40" open={Object.keys(formData.details).some((k) => formData.details[k as keyof ProductDetails])}>
+                <summary className="cursor-pointer select-none px-3.5 py-2.5 text-sm font-semibold text-foreground">
+                  Thông tin chi tiết cho trang sản phẩm <span className="font-normal text-muted">(tuỳ chọn)</span>
+                </summary>
+                <div className="px-3.5 pb-3.5 space-y-3">
+                  <p className="text-[11px] text-muted">
+                    Ô nào để trống thì trang khách không hiện mục đó. Các ô nhiều dòng: mỗi ý một dòng.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {DETAIL_TEXT_FIELDS.map((f) => (
+                      <div key={f.key} className="space-y-1">
+                        <Label htmlFor={`detail-${f.key}`} className="text-xs">{f.label}</Label>
+                        <Input
+                          id={`detail-${f.key}`}
+                          maxLength={f.max}
+                          placeholder={f.placeholder}
+                          value={formData.details[f.key] || ""}
+                          onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                          className="rounded-xl h-9 text-sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {DETAIL_LIST_FIELDS.map((f) => (
+                      <div key={f.key} className="space-y-1">
+                        <Label htmlFor={`detail-${f.key}`} className="text-xs">{f.label}</Label>
+                        <textarea
+                          id={`detail-${f.key}`}
+                          rows={3}
+                          maxLength={1000}
+                          value={formData.details[f.key] || ""}
+                          onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary/20 resize-y"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground mb-1.5">Giá trị dinh dưỡng</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {DETAIL_NUTRITION_FIELDS.map((f) => (
+                        <div key={f.key} className="space-y-1">
+                          <Label htmlFor={`detail-${f.key}`} className="text-[11px] text-muted">{f.label}</Label>
+                          <Input
+                            id={`detail-${f.key}`}
+                            maxLength={f.max}
+                            placeholder={f.placeholder}
+                            value={formData.details[f.key] || ""}
+                            onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                            className="rounded-xl h-9 text-sm"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </details>
 
               {/* Phần quản lý hình ảnh & tải tệp ảnh */}
               <div
