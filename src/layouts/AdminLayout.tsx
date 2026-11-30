@@ -60,7 +60,7 @@ const NAV_GROUPS: NavGroup[] = [
         name: "Quản lý tồn kho",
         href: "/admin/inventory",
         icon: Store,
-        allowedRoles: ["BRANCH_MANAGER", "ADMIN"],
+        allowedRoles: ["STAFF", "BRANCH_MANAGER", "ADMIN"],
       },
       {
         name: "Giao diện trang chủ",
@@ -143,7 +143,7 @@ function getRoleLabel(role?: string, branchId?: string): { title: string; badge:
     return { title: `Quản lý ${branchId ? `chi nhánh ${branchId}` : "chi nhánh"}`, badge: "MANAGER" };
   }
   if (role === "STAFF") {
-    return { title: "Nhân viên bán hàng", badge: "STAFF" };
+    return { title: `Nhân viên bán hàng${branchId ? ` · chi nhánh ${branchId}` : ""}`, badge: "STAFF" };
   }
   return { title: "Người dùng", badge: "USER" };
 }
