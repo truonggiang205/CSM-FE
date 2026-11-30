@@ -9,8 +9,6 @@ import { useWishlistStore } from "../../../store/useWishlistStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { ProductImage } from "../../../components/ui/ProductImage";
 import { Button } from "../../../components/ui/Button";
-import { mockCsmPickMetadata } from "../homeData";
-import { mockProducts } from "../../../mocks/products";
 import type { HomeSection } from "../../../api/storefrontApi";
 
 const PREVIEW_COUNT = 4;
@@ -44,8 +42,8 @@ export function CsmPicksSection({ products, stockMap, branchName, section }: Csm
     }).format(amount);
   };
 
-  // Đảm bảo luôn có sản phẩm để hiển thị, ưu tiên products từ backend (lọc bỏ đồ dùng tiện ích), fallback mockProducts
-  const rawSource = products && products.length > 0 ? products : mockProducts;
+  // Chỉ dùng sản phẩm thật từ backend (lọc bỏ đồ dùng tiện ích); không có sản phẩm thì ẩn khối này
+  const rawSource = products || [];
   const foodAndDrink = rawSource.filter((p) => {
     const catName = (p.category?.name || "").toLowerCase();
     return (
@@ -60,13 +58,7 @@ export function CsmPicksSection({ products, stockMap, branchName, section }: Csm
   const curated = curatedAll ? (showAll ? curatedAll : curatedAll.slice(0, PREVIEW_COUNT)) : null;
   const hiddenCount = curatedAll ? Math.max(0, curatedAll.length - PREVIEW_COUNT) : 0;
   const curatedNotes = new Map((curated || []).map((p) => [p.id, p.note || ""]));
-  const pickIds = curated ? [] : ["p2", "p4", "p5", "p3"];
   const pickedProducts: Product[] = curated ? [...curated] : [];
-
-  for (const id of pickIds) {
-    const found = productSource.find((p) => p.id === id);
-    if (found) pickedProducts.push(found);
-  }
 
   // Nếu thiếu thì bổ sung từ productSource (chỉ khi chưa được cấu hình)
   if (!curated && pickedProducts.length < 4) {
@@ -125,11 +117,12 @@ export function CsmPicksSection({ products, stockMap, branchName, section }: Csm
           {pickedProducts.map((product, idx) => {
             const availableStock = stockMap.get(product.id) ?? product.stock;
             const isOutOfStock = availableStock <= 0;
-            const baseMeta = mockCsmPickMetadata[product.id] || {
-              tagline: "Hương vị tinh hoa",
+            const baseMeta = {
+              tagline: product.category?.name || "CSM chọn",
               curatorNote:
                 product.curatorNote ||
-                "Sản phẩm chọn lọc với chất lượng hảo hạng và độ tươi mới mỗi ngày.",
+                product.description ||
+                "Sản phẩm được cửa hàng CSM chọn lọc.",
               pairingNote: "Phù hợp cho mọi bữa ăn nhẹ tiện lợi.",
             };
             const customNote = curatedNotes.get(product.id);

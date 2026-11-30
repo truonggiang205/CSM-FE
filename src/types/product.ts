@@ -26,6 +26,25 @@ export interface ProductFlashSaleMeta {
   discountLabel?: string;
 }
 
+/** Thông tin chi tiết hiển thị ở trang sản phẩm. Trường dạng danh sách: mỗi ý một dòng. */
+export interface ProductDetails {
+  origin?: string;
+  brand?: string;
+  manufacturer?: string;
+  certification?: string;
+  ingredients?: string;
+  storage?: string;
+  usage?: string;
+  warnings?: string;
+  servingSize?: string;
+  calories?: string;
+  protein?: string;
+  carbs?: string;
+  fat?: string;
+  sodium?: string;
+  sugar?: string;
+}
+
 export interface Product {
   id: string;
   sku?: string;
@@ -45,4 +64,6 @@ export interface Product {
   curatorNote?: string;
   /** Đang bán (true) / Tạm ngưng (false). Mặc định Đang bán khi BE chưa trả trường này. */
   isActive?: boolean;
+  /** Xuất xứ, thành phần, dinh dưỡng, bảo quản... (null/undefined khi admin chưa nhập). */
+  details?: ProductDetails | null;
 }
