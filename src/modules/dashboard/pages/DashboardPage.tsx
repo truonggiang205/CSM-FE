@@ -38,7 +38,6 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { OrderStatusBadge } from "../../orders/components/OrderStatusBadge";
 import { OrderDetailModal } from "../../orders/components/OrderDetailModal";
 import { orderApi, Order, OrderStatus } from "../../../api/orderApi";
-import { authApi, UserProfile } from "../../../api/authApi";
 import { branchApi } from "../../../api/branchApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { productApi } from "../../../api/productApi";
@@ -83,7 +82,12 @@ function RevenueTooltip({ active, payload }: any) {
 export function DashboardPage() {
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
-  const isManager = user?.role === "BRANCH_MANAGER";
+  const isStaff = user?.role === "STAFF";
+  // Quản lý và nhân viên đều bị khoá vào chi nhánh được phân công
+  const isManager = user?.role === "BRANCH_MANAGER" || isStaff;
+  // Nhập kho và báo cáo doanh thu theo kỳ dành cho quản lý / admin
+  const canRestock = !isStaff;
+  const canViewReports = !isStaff;
   const userBranchId = user?.branch_id;
 
   // Branch filter state (Admin can switch, Manager is locked)
@@ -98,7 +102,6 @@ export function DashboardPage() {
   const [customToDate, setCustomToDate] = useState<string>("");
 
   const [allOrders, setAllOrders] = useState<Order[]>([]);
-  const [users, setUsers] = useState<UserProfile[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [allLowStockItems, setAllLowStockItems] = useState<LowStockItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -139,18 +142,16 @@ export function DashboardPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [ordersRes, usersRes, branchesRes, productsRes] = await Promise.all([
+      const [ordersRes, branchesRes, productsRes] = await Promise.all([
         orderApi.getAllOrders({ limit: 1000 }).catch((e) => {
           console.error("Lỗi tải danh sách đơn hàng:", e);
           return { items: [], total: 0, page: 1, limit: 1000, totalPages: 1 };
         }),
-        authApi.getUsers().catch(() => []),
         branchApi.getBranches().catch(() => []),
         productApi.getProducts().catch(() => []),
       ]);
 
       setAllOrders(ordersRes.items || []);
-      setUsers(usersRes || []);
       setBranches(branchesRes || []);
       setProductsList(productsRes || []);
 
@@ -601,14 +602,18 @@ export function DashboardPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <Badge variant={isAdmin ? "primary" : "secondary"} className="font-bold tracking-wide">
-              {isAdmin ? "👑 QUẢN TRỊ VIÊN HỆ THỐNG (ADMIN)" : "🏪 QUẢN LÝ CỬA HÀNG (MANAGER)"}
+              {isAdmin
+                ? "👑 QUẢN TRỊ VIÊN HỆ THỐNG (ADMIN)"
+                : isStaff
+                ? "🧑‍💼 NHÂN VIÊN BÁN HÀNG (STAFF)"
+                : "🏪 QUẢN LÝ CỬA HÀNG (MANAGER)"}
             </Badge>
 
             {/* Hiển thị chi nhánh rõ ràng */}
             {isManager ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25 shadow-2xs">
                 <Lock className="w-3.5 h-3.5 text-primary" />
-                Chi nhánh phụ trách: {activeBranchName}
+                {isStaff ? "Chi nhánh làm việc" : "Chi nhánh phụ trách"}: {activeBranchName}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-surface-soft text-foreground border border-border">
@@ -1010,6 +1015,7 @@ export function DashboardPage() {
                     </div>
                   </div>
 
+                  {canRestock ? (
                   <Button
                     variant="soft"
                     size="sm"
@@ -1024,6 +1030,11 @@ export function DashboardPage() {
                     <span>Nhập kho ngay</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
+                  ) : (
+                    <p className="text-[11px] text-muted text-center font-semibold pt-1">
+                      Báo quản lý chi nhánh để nhập thêm hàng
+                    </p>
+                  )}
                 </Card>
               );
             })}
@@ -1031,7 +1042,8 @@ export function DashboardPage() {
         )}
       </section>
 
-      {/* BIỂU ĐỒ DOANH THU & ĐƠN HÀNG (Dữ liệu thật, bộ lọc thời gian) */}
+      {/* BIỂU ĐỒ DOANH THU & ĐƠN HÀNG (Dữ liệu thật, bộ lọc thời gian) - chỉ quản lý / admin */}
+      {canViewReports && (
       <Card className="p-5 sm:p-6 rounded-3xl border border-border shadow-card space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -1127,6 +1139,7 @@ export function DashboardPage() {
           </ResponsiveContainer>
         </div>
       </Card>
+      )}
 
       {/* Modal Chi Tiết Đơn Hàng */}
       {selectedDetailOrder && (
