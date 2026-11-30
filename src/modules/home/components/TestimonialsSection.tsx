@@ -1,9 +1,7 @@
 import { Star, MessageSquareQuote } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { mockTestimonials } from "../homeData";
 import { orderApi } from "../../../api/orderApi";
-
-const FALLBACK_AVATAR = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80";
+import { UserAvatar } from "../../../components/ui/UserAvatar";
 
 export function TestimonialsSection() {
   const { data: realReviews = [] } = useQuery({
@@ -11,19 +9,18 @@ export function TestimonialsSection() {
     queryFn: orderApi.getPublicReviews,
   });
 
-  const displayReviews =
-    realReviews.length > 0
-      ? realReviews.map((r) => ({
-          id: r.id,
-          name: r.customer_name,
-          role: "Khách hàng đã mua hàng",
-          avatar: FALLBACK_AVATAR,
-          rating: r.rating,
-          comment: r.comment,
-          date: new Date(r.created_at).toLocaleDateString("vi-VN"),
-          purchasedItem: r.purchased_item || "Đơn hàng CSM",
-        }))
-      : mockTestimonials;
+  // Chỉ hiện đánh giá thật của khách đã nhận hàng; chưa có đánh giá nào thì ẩn cả khối
+  const displayReviews = realReviews.map((r) => ({
+    id: r.id,
+    name: r.customer_name,
+    role: "Khách hàng đã mua hàng",
+    rating: r.rating,
+    comment: r.comment,
+    date: new Date(r.created_at).toLocaleDateString("vi-VN"),
+    purchasedItem: r.purchased_item || "Đơn hàng CSM",
+  }));
+
+  if (displayReviews.length === 0) return null;
 
   return (
     <section className="py-14 sm:py-18 bg-background border-b border-border/80">
@@ -37,7 +34,7 @@ export function TestimonialsSection() {
             Khách Hàng Nói Gì Về CSM Store?
           </h2>
           <p className="text-xs sm:text-sm text-muted">
-            Hơn 10.000+ khách hàng tại TP.HCM đã trải nghiệm và hài lòng với chất lượng dịch vụ của chuỗi cửa hàng tiện lợi CSM.
+            Đánh giá thật từ khách hàng sau khi nhận đơn tại chuỗi cửa hàng tiện lợi CSM.
           </p>
         </div>
 
@@ -65,18 +62,7 @@ export function TestimonialsSection() {
               {/* User profile & Item */}
               <div className="pt-3 border-t border-border/60 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={item.avatar}
-                    alt={item.name}
-                    onError={(e) => {
-                      // Chỉ thay ảnh dự phòng một lần: nếu ảnh dự phòng cũng lỗi thì dừng, tránh tải lại vô hạn
-                      const img = e.currentTarget;
-                      if (img.src === FALLBACK_AVATAR) return;
-                      img.src = FALLBACK_AVATAR;
-                    }}
-                    className="w-10 h-10 rounded-full object-cover border border-primary/20 shadow-xs"
-                    loading="lazy"
-                  />
+                  <UserAvatar name={item.name} className="w-10 h-10 rounded-full text-xs" />
                   <div>
                     <h4 className="text-xs font-bold text-foreground">{item.name}</h4>
                     <p className="text-[10px] text-muted">{item.role}</p>

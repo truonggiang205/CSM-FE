@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { Product } from "../../../types/product";
 import { ProductCard } from "../../products/components/ProductCard";
 import { Button } from "../../../components/ui/Button";
-import { mockProducts } from "../../../mocks/products";
 import type { HomeSection } from "../../../api/storefrontApi";
 
 const PREVIEW_COUNT = 4;
@@ -35,7 +34,8 @@ export function NewArrivalsSection({
   const newProducts = useMemo(() => {
     // Trang chủ hiện 4 món đầu; Admin chọn hơn 4 món thì bấm "Xem tất cả" để mở rộng
     if (section?.products?.length) return showAll ? section.products : section.products.slice(0, PREVIEW_COUNT);
-    const list = [...(products && products.length > 0 ? products : mockProducts)];
+    // Chỉ dùng sản phẩm thật; chưa có sản phẩm thì khối này tự ẩn
+    const list = [...(products || [])];
     return list
       .sort((a, b) => {
         if (a.createdAt && b.createdAt) {
