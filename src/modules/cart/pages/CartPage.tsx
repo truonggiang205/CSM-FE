@@ -25,8 +25,8 @@ import { PromoBannerStrip } from "../../../components/storefront/PromoBannerStri
 import { getCartRecommendations } from "../utils/cartRecommendations";
 import { useCartLimits } from "../../../hooks/useCartLimits";
 import { QuantityStepper } from "../components/QuantityStepper";
+import { useStoreSettings } from "../../../hooks/useStoreSettings";
 
-const FREESHIP_THRESHOLD = 150000;
 
 export function CartPage() {
   const { items, updateQuantity, removeItem, addItem, clearCart } = useCartStore();
@@ -50,8 +50,12 @@ export function CartPage() {
   };
 
   const totalItems = items.reduce((acc, i) => acc + i.quantity, 0);
+  // Mốc freeship do admin cấu hình ở trang Cài đặt
+  const { settings: storeSettings } = useStoreSettings();
+  const FREESHIP_THRESHOLD = storeSettings.freeShippingThreshold;
   const remainingForFreeship = Math.max(0, FREESHIP_THRESHOLD - totalPrice);
-  const freeshipProgress = Math.min(100, Math.round((totalPrice / FREESHIP_THRESHOLD) * 100));
+  const freeshipProgress =
+    FREESHIP_THRESHOLD > 0 ? Math.min(100, Math.round((totalPrice / FREESHIP_THRESHOLD) * 100)) : 100;
   const isFreeshipEligible = totalPrice >= FREESHIP_THRESHOLD;
 
   // Gợi ý mua kèm thông minh theo rule-based (tối đa 3 món)

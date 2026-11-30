@@ -29,14 +29,16 @@ import { Input } from "../../../components/ui/Input";
 import { Label } from "../../../components/ui/Label";
 import { ProductImage } from "../../../components/ui/ProductImage";
 import { useCartLimits } from "../../../hooks/useCartLimits";
+import { useStoreSettings } from "../../../hooks/useStoreSettings";
+import { computeShippingFee } from "../../../api/settingsApi";
 
-const FREESHIP_THRESHOLD = 150000;
 
 export function CheckoutPage() {
   const { items, clearCart } = useCartStore();
   // Tổng tiền tính giống server: phần vượt suất Giờ Vàng tính giá gốc
   const { totalPrice: cartTotal, hasStockProblem } = useCartLimits();
   const { selectedBranch } = useBranchStore();
+  const { settings: storeSettings } = useStoreSettings();
   const { isAuthenticated, user } = useAuthStore();
   const navigate = useNavigate();
 
@@ -68,7 +70,18 @@ export function CheckoutPage() {
   };
 
   const rawTotal = cartTotal;
-  const shippingFee = rawTotal >= FREESHIP_THRESHOLD ? 0 : 15000;
+  // Chỉ hiện phương thức thanh toán admin đang bật; nếu phương thức đang chọn bị tắt thì chuyển sang cái đầu tiên còn bật
+  const isPaymentEnabled = (m: PaymentMethod) =>
+    ({ COD: storeSettings.enableCod, MOMO: storeSettings.enableMomo, ZALOPAY: storeSettings.enableZalopay, ATM: storeSettings.enableAtm })[m];
+  React.useEffect(() => {
+    if (isPaymentEnabled(paymentMethod)) return;
+    const first = (["COD", "MOMO", "ZALOPAY", "ATM"] as PaymentMethod[]).find(isPaymentEnabled);
+    if (first) setPaymentMethod(first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeSettings, paymentMethod]);
+
+  // Phí ship / mốc freeship lấy từ trang Cài đặt (server tính lại đúng công thức này)
+  const shippingFee = computeShippingFee(rawTotal, storeSettings);
   const finalTotal = Math.max(0, rawTotal + shippingFee - appliedDiscount);
 
   // Tự động hủy voucher nếu giỏ hàng trống hoặc nếu đơn đạt freeship tự động
@@ -480,7 +493,7 @@ export function CheckoutPage() {
                   badge: "Ngân hàng",
                   badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
                 },
-              ].map((m) => {
+              ].filter((m) => isPaymentEnabled(m.id)).map((m) => {
                 const isSelected = paymentMethod === m.id;
                 return (
                   <label
