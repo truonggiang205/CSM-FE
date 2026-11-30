@@ -36,6 +36,7 @@ import { UserAvatar } from "../components/ui/UserAvatar";
 import { PromoPopup } from "../components/storefront/PromoPopup";
 import apiClient from "../api/apiClient";
 import { useCartFlashSaleSync } from "../hooks/useCartFlashSaleSync";
+import { useStoreSettings } from "../hooks/useStoreSettings";
 
 export default function PublicLayout() {
   const { toggleCart, getTotalItems } = useCartStore();
@@ -56,6 +57,8 @@ export default function PublicLayout() {
 
   // Newsletter state
   const [newsletterEmail, setNewsletterEmail] = useState("");
+  // Hotline, email, giờ mở cửa do admin cấu hình ở trang Cài đặt
+  const { settings: storeSettings } = useStoreSettings();
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
   // Close mobile drawer on route change
@@ -642,15 +645,15 @@ export default function PublicLayout() {
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-primary shrink-0" />
-                  <span>Hotline đặt hàng: <strong className="text-foreground font-semibold">1900 8888</strong> (24/7)</span>
+                  <span>Hotline đặt hàng: <strong className="text-foreground font-semibold">{storeSettings.hotline}</strong></span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-primary shrink-0" />
-                  <span>Email hỗ trợ: <span className="text-foreground">cskh@csm.vn</span></span>
+                  <span>Email hỗ trợ: <span className="text-foreground">{storeSettings.supportEmail}</span></span>
                 </li>
                 <li className="flex items-center gap-2 pt-1">
                   <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                  <span className="font-semibold text-success-dark">Giờ hoạt động: Mở cửa 24/7 cả năm</span>
+                  <span className="font-semibold text-success-dark">Giờ hoạt động: {storeSettings.openingHours}</span>
                 </li>
               </ul>
             </div>
@@ -735,7 +738,17 @@ export default function PublicLayout() {
                 🌱 Thực phẩm sạch đạt chuẩn ISO 22000
               </span>
               <span className="text-border hidden sm:inline">&bull;</span>
-              <span className="text-muted">Hỗ trợ COD &bull; MoMo &bull; ZaloPay &bull; ATM</span>
+              <span className="text-muted">
+                Hỗ trợ{" "}
+                {[
+                  storeSettings.enableCod && "COD",
+                  storeSettings.enableMomo && "MoMo",
+                  storeSettings.enableZalopay && "ZaloPay",
+                  storeSettings.enableAtm && "ATM",
+                ]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </span>
             </div>
           </div>
         </div>
