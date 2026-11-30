@@ -21,6 +21,7 @@ import { Order, OrderStatus } from "../../../api/orderApi";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
+import { useAuthStore } from "../../../store/useAuthStore";
 
 interface OrderDetailDrawerProps {
   order: Order | null;
@@ -39,6 +40,8 @@ export function OrderDetailDrawer({
   onUpdateStatus,
   isUpdatingStatus = false,
 }: OrderDetailDrawerProps) {
+  const role = useAuthStore((s) => s.user?.role);
+  const canCancelPaid = role === "ADMIN" || role === "BRANCH_MANAGER";
   const [copied, setCopied] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
     targetStatus: OrderStatus;
@@ -315,6 +318,8 @@ export function OrderDetailDrawer({
 
                 {order.status === "PAID" && (
                   <>
+                    {/* Huỷ đơn đã thanh toán phát sinh hoàn tiền -> chỉ quản lý / admin */}
+                    {canCancelPaid && (
                     <Button
                       variant="destructive"
                       size="sm"
@@ -331,6 +336,7 @@ export function OrderDetailDrawer({
                     >
                       Hủy đơn
                     </Button>
+                    )}
 
                     <Button
                       variant="default"
