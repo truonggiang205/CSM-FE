@@ -1,5 +1,5 @@
 import apiClient from "./apiClient";
-import { Product, Category } from "../types/product";
+import { Product, Category, ProductDetails } from "../types/product";
 import { mapBackendProductToFrontend, mapBackendProductsToFrontend } from "./mappers";
 
 export interface GetProductsOptions {
@@ -135,6 +135,7 @@ export const productApi = {
     category_id?: string;
     image_url?: string;
     is_active?: boolean;
+    details?: ProductDetails | null;
   }): Promise<Product> => {
     const response = await apiClient.post<any>("/products", data);
     return mapBackendProductToFrontend(response.data);
@@ -150,6 +151,7 @@ export const productApi = {
       category_id?: string;
       image_url?: string;
       is_active?: boolean;
+      details?: ProductDetails | null;
     }>
   ): Promise<Product> => {
     const response = await apiClient.put<any>(`/products/${id}`, data);

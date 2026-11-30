@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles, Pause, Play } from "lucide-react";
-import { mockHeroBanners, HeroBannerItem } from "../homeData";
+import { HERO_BANNER_PRESETS, HeroBannerItem } from "../homeData";
 import { Button } from "../../../components/ui/Button";
 import type { Banner } from "../../../api/storefrontApi";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
@@ -11,7 +11,7 @@ import { storefrontApi } from "../../../api/storefrontApi";
 const FALLBACK_HERO_IMAGE = "https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=700&q=80";
 
 // Bảng màu xoay vòng cho banner do Admin/Manager tạo (lấy theo banner mặc định để giữ đúng phong cách)
-const BANNER_THEMES = mockHeroBanners.map((b) => ({ bgGradient: b.bgGradient, tagColor: b.tagColor }));
+const BANNER_THEMES = HERO_BANNER_PRESETS.map((b) => ({ bgGradient: b.bgGradient, tagColor: b.tagColor }));
 
 /** Chuyển banner từ Backend sang định dạng slider đang dùng. */
 export function mapBannerToHeroItem(banner: Banner, index: number): HeroBannerItem {
