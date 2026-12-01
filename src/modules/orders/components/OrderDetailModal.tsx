@@ -26,6 +26,7 @@ interface OrderDetailModalProps {
   onClose: () => void;
   onUpdateStatus?: (orderId: string, status: OrderStatus) => Promise<void>;
   isUpdatingStatus?: boolean;
+  branchName?: string;
 }
 
 export function OrderDetailModal({
@@ -34,6 +35,7 @@ export function OrderDetailModal({
   onClose,
   onUpdateStatus,
   isUpdatingStatus = false,
+  branchName,
 }: OrderDetailModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -130,7 +132,7 @@ export function OrderDetailModal({
             <div className="flex items-center gap-2 text-xs">
               <span className="px-2.5 py-1 rounded-xl bg-surface border border-border text-foreground font-semibold flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-primary" />
-                Chi nhánh: <strong className="text-primary-dark">{order.branch_id || "Chưa gán"}</strong>
+                Chi nhánh: <strong className="text-primary-dark">{branchName || order.branch_id || "Chưa gán"}</strong>
               </span>
             </div>
           </div>
