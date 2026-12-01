@@ -494,6 +494,7 @@ function PasswordField({
 }
 
 function ChangePasswordCard() {
+  const setTokens = useAuthStore((s) => s.setTokens);
   const [isOpen, setIsOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -512,10 +513,12 @@ function ChangePasswordCard() {
 
   const mutation = useMutation({
     mutationFn: authApi.changePassword,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Server đã thu hồi các phiên cũ: dùng cặp token mới cho phiên hiện tại
+      if (data.accessToken) setTokens(data.accessToken, data.refreshToken);
       reset();
       setIsOpen(false);
-      setSuccessMsg("Đổi mật khẩu thành công! Lần đăng nhập sau hãy dùng mật khẩu mới nhé 🔐");
+      setSuccessMsg("Đổi mật khẩu thành công! Các thiết bị khác đã được đăng xuất 🔐");
     },
     onError: (err) => setFormError(getErrorMessage(err, "Không thể đổi mật khẩu. Vui lòng thử lại.")),
   });
