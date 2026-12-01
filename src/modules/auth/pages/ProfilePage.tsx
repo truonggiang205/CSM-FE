@@ -535,8 +535,9 @@ function ChangePasswordCard() {
 
   return (
     <section
+      id="doi-mat-khau"
       aria-labelledby="password-title"
-      className="bg-surface border border-border rounded-3xl p-6 shadow-card space-y-4"
+      className="bg-surface border border-border rounded-3xl p-6 shadow-card space-y-4 scroll-mt-28"
     >
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/70">
         <h2 id="password-title" className="text-base font-bold text-foreground flex items-center gap-2">
@@ -848,6 +849,16 @@ export function ProfilePage() {
     logout();
     navigate("/login");
   };
+
+  // Vào từ menu tài khoản "Đổi mật khẩu" (#doi-mat-khau): cuộn tới thẻ bảo mật và đặt con trỏ vào ô mật khẩu
+  useEffect(() => {
+    if (!profile || location.hash !== "#doi-mat-khau") return;
+    const id = window.setTimeout(() => {
+      document.getElementById("doi-mat-khau")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("pw-current")?.focus({ preventScroll: true });
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [profile, location.hash]);
 
   if (isLoading) {
     return (
