@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { completeRegisterOtp } from "./helpers/register";
 
 const ARTIFACTS_DIR = path.resolve("e2e-artifacts");
 if (!fs.existsSync(ARTIFACTS_DIR)) {
@@ -33,6 +34,7 @@ test.describe("CSM E2E Test Suite - Stack Thực", () => {
     await page.fill("#register-password", "Password@123");
     await page.fill("#register-confirm-password", "Password@123");
     await page.click("form button:has-text('Đăng ký tài khoản')");
+    await completeRegisterOtp(page);
     await page.waitForTimeout(1500);
 
     // 1.2 Chọn chi nhánh CSM Bến Nghé - Quận 1 (br-01)
@@ -132,6 +134,7 @@ test.describe("CSM E2E Test Suite - Stack Thực", () => {
     await page.fill("#register-password", "Password@123");
     await page.fill("#register-confirm-password", "Password@123");
     await page.click("form button:has-text('Đăng ký tài khoản')");
+    await completeRegisterOtp(page);
     await page.waitForTimeout(1500);
 
     // 2.2 Chọn chi nhánh
