@@ -12,6 +12,18 @@ export interface RegisterPayload {
   fullName?: string;
   phone?: string;
   branch_id?: string;
+  /** Mã OTP 6 số gửi tới email */
+  otp?: string;
+}
+
+export interface SendRegisterOtpResponse {
+  message: string;
+  /** Server có bắt buộc OTP không (REGISTER_REQUIRE_EMAIL_OTP) */
+  required: boolean;
+  /** Số giây trước khi được gửi lại mã */
+  resendAfter: number;
+  /** Chỉ có khi server chưa cấu hình email (môi trường dev) */
+  devCode?: string;
 }
 
 export interface LoginResponse {
@@ -58,6 +70,12 @@ export interface ResetPasswordPayload {
 export const authApi = {
   login: async (payload: LoginPayload): Promise<LoginResponse> => {
     const res = await apiClient.post<LoginResponse>("/auth/login", payload);
+    return res.data;
+  },
+
+  /** Bước 1 đăng ký: gửi mã OTP xác thực email */
+  sendRegisterOtp: async (email: string): Promise<SendRegisterOtpResponse> => {
+    const res = await apiClient.post<SendRegisterOtpResponse>("/auth/register/send-otp", { email });
     return res.data;
   },
 

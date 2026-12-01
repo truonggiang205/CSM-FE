@@ -1,9 +1,10 @@
 import { test, expect, Page } from "@playwright/test";
+import { registerViaApi as registerWithOtp, completeRegisterOtp } from "./helpers/register";
 
 const API = process.env.E2E_API_URL || "http://localhost:8000/api/v1";
 
 async function registerViaApi(page: Page, email: string, password: string, fullName: string) {
-  const res = await page.request.post(`${API}/auth/register`, { data: { email, password, fullName } });
+  const res = await registerWithOtp(page.request, API, { email, password, fullName });
   expect(res.ok()).toBeTruthy();
 }
 
@@ -114,5 +115,30 @@ test.describe("Luồng xác thực (auth)", () => {
     await expect(page.getByText(/Tài khoản tạm khoá/)).toBeVisible();
     await loginViaForm(page, email, "Pass@1234");
     await expect(page.getByText(/Tài khoản tạm khoá/)).toBeVisible();
+  });
+
+  test("Đăng ký có bước xác thực email bằng OTP", async ({ page }) => {
+    const email = `otp.${Date.now()}@mail.com`;
+    await page.goto("/register");
+    await settle(page);
+    await page.fill("#register-name", "Khách Xác Thực");
+    await page.fill("#register-email", email);
+    await page.fill("#register-password", "Pass@1234");
+    await page.fill("#register-confirm-password", "Pass@1234");
+    await page.getByRole("button", { name: "Đăng ký tài khoản" }).click();
+
+    // Chuyển sang bước 2: nhập OTP; sai mã thì báo lỗi, chưa tạo tài khoản
+    await expect(page.locator("#register-otp")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Gửi lại mã sau/ })).toBeDisabled();
+    const devCode = (await page.getByTestId("dev-register-code").locator("b").innerText()).trim();
+    await page.fill("#register-otp", devCode === "000000" ? "111111" : "000000");
+    await page.getByRole("button", { name: "Xác nhận và tạo tài khoản" }).click();
+    await expect(page.getByRole("alert")).toContainText("Mã xác thực không đúng");
+
+    await page.fill("#register-otp", "");
+    await completeRegisterOtp(page);
+    // Tạo tài khoản xong thì đăng nhập luôn và về trang chủ
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText("Khách Xác Thực").first()).toBeVisible();
   });
 });
