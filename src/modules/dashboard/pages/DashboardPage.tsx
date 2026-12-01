@@ -34,6 +34,7 @@ import { productApi } from "../../../api/productApi";
 import { Branch } from "../../../types/branch";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { RestockModal } from "../../inventory/components/RestockModal";
+import { getOrderConfirmCopy, orderStatusDoneText, timeAgo } from "../../orders/utils/orderActions";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
 
@@ -48,25 +49,6 @@ export interface LowStockItem {
   reserved: number;
   available: number;
   status: "OUT_OF_STOCK" | "LOW_STOCK";
-}
-
-const STATUS_DONE_TEXT: Partial<Record<OrderStatus, string>> = {
-  CONFIRMED: "đã xác nhận",
-  SHIPPED: "đã chuyển sang Đang giao",
-  PAID: "đã ghi nhận thanh toán",
-  CANCELLED: "đã hủy",
-};
-
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const m = Math.floor(diff / 60000);
-  if (m < 1) return "vừa xong";
-  if (m < 60) return `${m} phút trước`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} giờ trước`;
-  const d = Math.floor(h / 24);
-  if (d < 30) return `${d} ngày trước`;
-  return new Date(iso).toLocaleDateString("vi-VN");
 }
 
 // Custom Tooltip cho biểu đồ Recharts (khai báo ngoài component để không tạo lại mỗi lần render)
@@ -125,6 +107,7 @@ export function DashboardPage() {
     targetStatus: OrderStatus;
     title: string;
     description: string;
+    confirmLabel: string;
     isDangerous?: boolean;
   } | null>(null);
   const [isUpdatingStatusId, setIsUpdatingStatusId] = useState<string | null>(null);
@@ -279,7 +262,7 @@ export function DashboardPage() {
     try {
       await orderApi.updateOrderStatus(order.id, targetStatus);
       showToast(
-        `Đơn #${order.id.slice(0, 8)}: ${STATUS_DONE_TEXT[targetStatus] ?? "đã cập nhật"}`
+        orderStatusDoneText(order, targetStatus)
       );
       setActionConfirmOrder(null);
       await loadData();
@@ -375,7 +358,7 @@ export function DashboardPage() {
       {
         name: "Cần xử lý",
         value: `${totalProcessing}`,
-        sub: totalProcessing > 0 ? `${pendingCount} chờ xác nhận · ${confirmedCount} chờ giao` : "Đã xử lý hết",
+        sub: totalProcessing > 0 ? `${pendingCount} chờ xác nhận · ${confirmedCount} đã xác nhận` : "Đã xử lý hết",
         href: "/admin/orders?status=PENDING",
         tone: totalProcessing > 0 ? "warning" : "default",
       },
@@ -568,21 +551,7 @@ export function DashboardPage() {
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
 
   const openConfirm = (order: Order, targetStatus: OrderStatus) => {
-    const code = `#${order.id.slice(0, 8)}`;
-    const map: Record<string, { title: string; description: string; isDangerous?: boolean }> = {
-      CONFIRMED: { title: `Xác nhận đơn ${code}?`, description: "Hệ thống sẽ trừ tồn kho thật tại chi nhánh cho đơn này." },
-      SHIPPED: { title: `Giao đơn ${code}?`, description: "Đơn chuyển sang trạng thái Đang giao." },
-      PAID: { title: `Đánh dấu đơn ${code} đã thanh toán?`, description: "Ghi nhận khách đã trả đủ tiền cho đơn này." },
-      CANCELLED: {
-        title: `Hủy đơn ${code}?`,
-        description:
-          order.status === "PENDING"
-            ? "Số lượng đang giữ chỗ sẽ được trả lại kho. Không thể hoàn tác."
-            : "Đơn sẽ chuyển sang Đã hủy. Không thể hoàn tác.",
-        isDangerous: true,
-      },
-    };
-    setActionConfirmOrder({ order, targetStatus, ...map[targetStatus] });
+    setActionConfirmOrder({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
   };
 
   const kpiTone: Record<string, string> = {
@@ -934,6 +903,7 @@ export function DashboardPage() {
       {/* Modal Chi Tiết Đơn Hàng */}
       {selectedDetailOrder && (
         <OrderDetailModal
+          branchName={branchNameOf(selectedDetailOrder.branch_id)}
           isOpen={Boolean(selectedDetailOrder)}
           onClose={() => setSelectedDetailOrder(null)}
           order={selectedDetailOrder}
@@ -971,10 +941,8 @@ export function DashboardPage() {
               >
                 {isUpdatingStatusId ? (
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : actionConfirmOrder.isDangerous ? (
-                  "Hủy đơn"
                 ) : (
-                  "Đồng ý"
+                  actionConfirmOrder.confirmLabel
                 )}
               </Button>
             </div>

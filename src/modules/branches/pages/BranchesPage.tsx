@@ -6,16 +6,13 @@ import {
   RefreshCw,
   MapPin,
   Phone,
-  Edit2,
   Trash2,
-  CheckCircle2,
   AlertCircle,
   Copy,
   ExternalLink,
   X,
   RotateCcw,
   Navigation,
-  Globe2,
   Lock,
 } from "lucide-react";
 import { branchApi, CreateBranchInput, UpdateBranchInput } from "../../../api/branchApi";
@@ -25,6 +22,10 @@ import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
 import { useAuthStore } from "../../../store/useAuthStore";
+import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
+import { FilterTabs } from "../../../components/admin/FilterTabs";
+import { RowActionsMenu, type RowAction } from "../../../components/admin/RowActionsMenu";
+import { EmptyState } from "../../../components/admin/EmptyState";
 
 interface BranchFormData {
   id: string;
@@ -266,278 +267,162 @@ export function BranchesPage() {
     const total = branches.length;
     const active = branches.filter((b) => b.is_active !== false).length;
     const inactive = total - active;
-    const withGps = branches.filter((b) => b.latitude && b.longitude).length;
-    return { total, active, inactive, withGps };
+    return { total, active, inactive };
   }, [branches]);
 
+  const branchActions = (branch: Branch): RowAction[] => {
+    const isActive = branch.is_active !== false;
+    const hasCoords = branch.latitude != null && branch.longitude != null;
+    return [
+      { label: copiedId === branch.id ? "Đã sao chép mã" : "Sao chép mã chi nhánh", icon: Copy, onClick: () => handleCopyId(branch.id) },
+      {
+        label: "Xem trên bản đồ",
+        icon: ExternalLink,
+        hidden: !hasCoords,
+        onClick: () => void window.open(`https://www.google.com/maps?q=${branch.latitude},${branch.longitude}`, "_blank", "noopener,noreferrer"),
+      },
+      {
+        label: "Kích hoạt lại",
+        icon: RotateCcw,
+        hidden: !isAdmin || isActive,
+        onClick: () => handleToggleActive(branch),
+      },
+      {
+        label: "Tạm ngưng chi nhánh…",
+        icon: Trash2,
+        danger: true,
+        hidden: !isAdmin || !isActive,
+        onClick: () => {
+          setDeletingBranch(branch);
+          setDeleteError(null);
+        },
+      },
+    ];
+  };
+
+  const statusPill = (isActive: boolean) =>
+    isActive ? (
+      <Badge variant="success" className="font-semibold text-xs shrink-0">Đang hoạt động</Badge>
+    ) : (
+      <Badge variant="destructive" className="bg-rose-50 text-rose-600 border border-rose-200 font-semibold text-xs shrink-0">
+        Tạm ngưng
+      </Badge>
+    );
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Tiêu đề & Hành động chính */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
-            <Building2 className="w-7 h-7 text-primary" />
-            <span>Quản Lý Chi Nhánh</span>
-          </h1>
-          <p className="text-sm text-muted mt-1">
-            Theo dõi mạng lưới cửa hàng CSM, cập nhật vị trí GPS, thông tin liên hệ và trạng thái hoạt động.
-          </p>
-        </div>
+    <div className="space-y-4 max-w-7xl mx-auto">
+      <PageHeader
+        title="Chi nhánh"
+        actions={
+          <>
+            <RefreshButton onClick={fetchBranches} loading={loading} label="Làm mới danh sách chi nhánh" />
+            {isAdmin && (
+              <Button
+                onClick={handleOpenCreateModal}
+                className="h-9 flex items-center gap-1.5 rounded-xl text-sm font-semibold"
+              >
+                <Plus className="w-4 h-4" /> Thêm chi nhánh
+              </Button>
+            )}
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchBranches}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-xl text-xs font-semibold"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-
-          {isAdmin && (
-            <Button
-              size="sm"
-              onClick={handleOpenCreateModal}
-              className="flex items-center gap-2 bg-primary hover:bg-primary-dark text-white rounded-xl text-xs font-bold shadow-md shadow-primary/20"
-            >
-              <Plus className="w-4 h-4" />
-              Thêm chi nhánh
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Thống kê nhanh */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 border-border bg-surface rounded-2xl flex items-center gap-3 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-primary-tint/70 text-primary-dark flex items-center justify-center shrink-0 border border-primary/20">
-            <Building2 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-foreground">{stats.total}</div>
-            <div className="text-xs text-muted font-medium">Tổng chi nhánh</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 border-border bg-surface rounded-2xl flex items-center gap-3 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-200">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-emerald-600">{stats.active}</div>
-            <div className="text-xs text-muted font-medium">Đang hoạt động</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 border-border bg-surface rounded-2xl flex items-center gap-3 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-200">
-            <AlertCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-rose-600">{stats.inactive}</div>
-            <div className="text-xs text-muted font-medium">Tạm ngưng</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 border-border bg-surface rounded-2xl flex items-center gap-3 shadow-xs">
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0 border border-sky-200">
-            <Globe2 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-sky-600">{stats.withGps}</div>
-            <div className="text-xs text-muted font-medium">Đã gắn GPS</div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Bộ lọc và Tìm kiếm */}
-      <Card className="p-4 border-border bg-surface rounded-2xl shadow-xs">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+      <Card className="p-4 border-border bg-surface rounded-2xl shadow-2xs">
+        <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
+          <FilterTabs
+            options={[
+              { value: "ALL", label: "Tất cả", count: stats.total },
+              { value: "ACTIVE", label: "Đang hoạt động", count: stats.active, tone: "success" },
+              { value: "INACTIVE", label: "Tạm ngưng", count: stats.inactive },
+            ]}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            ariaLabel="Lọc chi nhánh theo trạng thái"
+          />
+          <div className="relative flex-1 lg:max-w-sm lg:ml-auto">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <Input
               type="text"
-              placeholder="Tìm theo tên chi nhánh, địa chỉ, số điện thoại, mã..."
+              placeholder="Tìm tên, địa chỉ, số điện thoại…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-10 rounded-xl text-sm bg-background border-border"
+              className="pl-9 pr-9 rounded-xl text-sm"
+              aria-label="Tìm chi nhánh"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground p-0.5"
+                aria-label="Xoá tìm kiếm"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-
-          <div className="w-full sm:w-56 shrink-0">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-border bg-background text-sm font-semibold text-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer"
-            >
-              <option value="ALL">Tất cả trạng thái ({branches.length})</option>
-              <option value="ACTIVE">Đang hoạt động ({stats.active})</option>
-              <option value="INACTIVE">Tạm ngưng ({stats.inactive})</option>
-            </select>
-          </div>
         </div>
       </Card>
 
-      {/* Bảng dữ liệu / Danh sách chi nhánh */}
-      <Card className="border-border bg-surface rounded-2xl overflow-hidden shadow-xs">
+      <Card className="border-border bg-surface rounded-2xl overflow-hidden shadow-2xs">
         {loading ? (
           <div className="p-12 text-center text-muted space-y-3">
             <RefreshCw className="w-7 h-7 mx-auto animate-spin text-primary" />
             <p className="text-sm font-semibold">Đang tải danh sách chi nhánh...</p>
           </div>
         ) : filteredBranches.length === 0 ? (
-          <div className="p-12 text-center text-muted space-y-3">
-            <Building2 className="w-10 h-10 mx-auto text-muted/50" />
-            <p className="text-base font-bold text-foreground">Không tìm thấy chi nhánh nào</p>
-            <p className="text-xs text-muted max-w-sm mx-auto">
-              Thử thay đổi từ khoá tìm kiếm hoặc kiểm tra lại bộ lọc trạng thái.
-            </p>
-          </div>
+          <EmptyState
+            icon={Building2}
+            title="Không tìm thấy chi nhánh nào"
+            description="Thử đổi từ khoá hoặc bộ lọc."
+          />
         ) : (
           <>
-            {/* Desktop Table View */}
-            <div className="hidden md:block overflow-x-auto">
+            <div className="hidden md:block relative overflow-x-auto">
               <table className="w-full text-left text-sm border-collapse">
                 <thead>
-                  <tr className="border-b border-border bg-surface-soft/60 text-xs text-muted font-bold uppercase tracking-wider">
-                    <th className="py-3 px-4">Mã Chi Nhánh</th>
-                    <th className="py-3 px-4">Tên & Địa Chỉ</th>
-                    <th className="py-3 px-4">Số Điện Thoại</th>
-                    <th className="py-3 px-4">Toạ Độ GPS</th>
-                    <th className="py-3 px-4">Trạng Thái</th>
-                    <th className="py-3 px-4 text-right">Thao Tác</th>
+                  <tr className="border-b border-border bg-surface-soft/60 text-xs text-muted font-semibold">
+                    <th className="py-3 px-4">Chi nhánh</th>
+                    <th className="py-3 px-4">Liên hệ</th>
+                    <th className="py-3 px-4">Trạng thái</th>
+                    <th className="py-3 px-4 text-right"><span className="sr-only">Thao tác</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paginatedBranches.map((branch) => {
                     const isActive = branch.is_active !== false;
-                    const hasCoords = branch.latitude !== null && branch.longitude !== null && branch.latitude !== undefined && branch.longitude !== undefined;
-
                     return (
                       <tr key={branch.id} className="hover:bg-surface-soft/40 transition-colors">
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-foreground">
-                            <span>{branch.id}</span>
-                            <button
-                              onClick={() => handleCopyId(branch.id)}
-                              className="text-muted hover:text-primary transition-colors p-1 rounded-md"
-                              title="Sao chép mã"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                            </button>
-                            {copiedId === branch.id && (
-                              <span className="text-[10px] text-primary font-sans font-bold">Đã chép</span>
-                            )}
+                        <td className="py-3 px-4 max-w-md">
+                          <div className="font-semibold text-foreground">{branch.name}</div>
+                          <div className="text-xs text-muted flex items-start gap-1 mt-0.5">
+                            <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{branch.address || "Chưa có địa chỉ"}</span>
                           </div>
                         </td>
-
-                        <td className="py-3.5 px-4 align-top max-w-xs">
-                          <div className="font-bold text-foreground text-sm">{branch.name}</div>
-                          <div className="text-xs text-muted flex items-start gap-1 mt-1 leading-relaxed">
-                            <MapPin className="w-3.5 h-3.5 text-muted shrink-0 mt-0.5" />
-                            <span>{branch.address || "Chưa cập nhật địa chỉ"}</span>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                        <td className="py-3 px-4 whitespace-nowrap text-sm">
                           {branch.phone ? (
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <a href={`tel:${branch.phone}`} className="inline-flex items-center gap-1.5 text-foreground hover:text-primary">
                               <Phone className="w-3.5 h-3.5 text-muted" />
-                              <a href={`tel:${branch.phone}`} className="hover:text-primary transition-colors">
-                                {branch.phone}
-                              </a>
-                            </div>
+                              {branch.phone}
+                            </a>
                           ) : (
-                            <span className="text-xs text-muted italic">Chưa có SĐT</span>
+                            <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-
-                        <td className="py-3.5 px-4 align-top whitespace-nowrap">
-                          {hasCoords ? (
-                            <div className="space-y-1">
-                              <div className="font-mono text-[11px] text-muted">
-                                {branch.latitude?.toFixed(4)}, {branch.longitude?.toFixed(4)}
-                              </div>
-                              <a
-                                href={`https://www.google.com/maps?q=${branch.latitude},${branch.longitude}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline"
-                              >
-                                <span>Xem bản đồ</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-muted/60 italic">Chưa gắn toạ độ</span>
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top whitespace-nowrap">
-                          {isActive ? (
-                            <Badge variant="success" className="font-bold text-xs">
-                              Đang hoạt động
-                            </Badge>
-                          ) : (
-                            <Badge variant="destructive" className="bg-rose-50 text-rose-600 border border-rose-200 font-bold text-xs">
-                              Tạm ngưng
-                            </Badge>
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3 px-4 whitespace-nowrap">{statusPill(isActive)}</td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
                             {isAdmin && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleOpenEditModal(branch)}
-                                  className="h-8 px-2.5 rounded-lg text-xs font-semibold hover:bg-surface-soft text-foreground"
-                                  title="Chỉnh sửa chi nhánh"
-                                >
-                                  <Edit2 className="w-3.5 h-3.5 mr-1" />
-                                  Sửa
-                                </Button>
-
-                                {isActive ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      setDeletingBranch(branch);
-                                      setDeleteError(null);
-                                    }}
-                                    className="h-8 px-2.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                                    title="Vô hiệu hoá chi nhánh"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 mr-1" />
-                                    Ngưng
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleToggleActive(branch)}
-                                    className="h-8 px-2.5 rounded-lg text-xs font-semibold text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
-                                    title="Kích hoạt lại chi nhánh"
-                                  >
-                                    <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                                    Kích hoạt
-                                  </Button>
-                                )}
-                              </>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleOpenEditModal(branch)}
+                                className="h-8 px-3 rounded-lg text-xs font-semibold"
+                              >
+                                Sửa
+                              </Button>
                             )}
+                            <RowActionsMenu label={`Thao tác khác cho ${branch.name}`} actions={branchActions(branch)} />
                           </div>
                         </td>
                       </tr>
@@ -547,115 +432,41 @@ export function BranchesPage() {
               </table>
             </div>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden divide-y divide-border">
+            <ul className="md:hidden divide-y divide-border">
               {paginatedBranches.map((branch) => {
                 const isActive = branch.is_active !== false;
-                const hasCoords = branch.latitude !== null && branch.longitude !== null && branch.latitude !== undefined && branch.longitude !== undefined;
-
                 return (
-                  <div key={branch.id} className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-bold text-foreground text-sm">{branch.name}</div>
-                        <div className="flex items-center gap-1.5 font-mono text-xs text-muted mt-0.5">
-                          <span>{branch.id}</span>
-                          <button
-                            onClick={() => handleCopyId(branch.id)}
-                            className="text-muted hover:text-primary p-0.5"
-                          >
-                            <Copy className="w-3 h-3" />
-                          </button>
-                        </div>
+                  <li key={branch.id} className="p-4 flex items-start gap-3">
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-foreground text-sm">{branch.name}</span>
+                        {statusPill(isActive)}
                       </div>
-
-                      {isActive ? (
-                        <Badge variant="success" className="font-bold text-xs shrink-0">
-                          Hoạt động
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="bg-rose-50 text-rose-600 border border-rose-200 font-bold text-xs shrink-0">
-                          Tạm ngưng
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="text-xs text-muted flex items-start gap-1.5 leading-relaxed">
-                      <MapPin className="w-3.5 h-3.5 text-muted shrink-0 mt-0.5" />
-                      <span>{branch.address || "Chưa cập nhật địa chỉ"}</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between text-xs gap-2 pt-1 border-t border-border/60">
-                      {branch.phone ? (
-                        <a href={`tel:${branch.phone}`} className="flex items-center gap-1 text-foreground font-semibold hover:text-primary">
-                          <Phone className="w-3.5 h-3.5 text-muted" />
-                          <span>{branch.phone}</span>
-                        </a>
-                      ) : (
-                        <span className="text-muted italic">Chưa có SĐT</span>
-                      )}
-
-                      {hasCoords && (
-                        <a
-                          href={`https://www.google.com/maps?q=${branch.latitude},${branch.longitude}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
-                        >
-                          <span>Xem Maps</span>
-                          <ExternalLink className="w-3 h-3" />
+                      <div className="text-xs text-muted">{branch.address || "Chưa có địa chỉ"}</div>
+                      {branch.phone && (
+                        <a href={`tel:${branch.phone}`} className="inline-flex items-center gap-1 text-xs text-foreground">
+                          <Phone className="w-3 h-3 text-muted" /> {branch.phone}
                         </a>
                       )}
                     </div>
-
-                    {isAdmin && (
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleOpenEditModal(branch)}
-                          className="h-8 px-3 rounded-lg text-xs font-semibold"
-                        >
-                          <Edit2 className="w-3.5 h-3.5 mr-1" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      {isAdmin && (
+                        <Button variant="outline" size="sm" onClick={() => handleOpenEditModal(branch)} className="h-8 px-3 rounded-lg text-xs font-semibold">
                           Sửa
                         </Button>
-
-                        {isActive ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setDeletingBranch(branch);
-                              setDeleteError(null);
-                            }}
-                            className="h-8 px-3 rounded-lg text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 mr-1" />
-                            Ngưng
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleToggleActive(branch)}
-                            className="h-8 px-3 rounded-lg text-xs font-semibold text-emerald-600 border-emerald-200 hover:bg-emerald-50"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                            Kích hoạt
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                      )}
+                      <RowActionsMenu label={`Thao tác khác cho ${branch.name}`} actions={branchActions(branch)} />
+                    </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
             {/* Phân trang */}
             {totalPages > 1 && (
               <div className="p-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
                 <div>
-                  Hiển thị {(page - 1) * pageSize + 1} - {Math.min(page * pageSize, filteredBranches.length)} trong tổng số {filteredBranches.length} chi nhánh
+                  {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filteredBranches.length)} / {filteredBranches.length} chi nhánh
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -709,7 +520,7 @@ export function BranchesPage() {
                   <Building2 className="w-4 h-4" />
                 </div>
                 <h3 className="text-base font-bold text-foreground">
-                  {editingBranch ? "Chỉnh Sửa Chi Nhánh" : "Thêm Chi Nhánh Mới"}
+                  {editingBranch ? "Sửa chi nhánh" : "Thêm chi nhánh"}
                 </h3>
               </div>
               <button
@@ -796,7 +607,7 @@ export function BranchesPage() {
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Navigation className="w-3.5 h-3.5 text-primary" />
-                    <span>Toạ độ GPS (Dùng tìm chi nhánh gần nhất)</span>
+                    <span>Toạ độ GPS</span>
                   </label>
                   <button
                     type="button"
@@ -843,7 +654,7 @@ export function BranchesPage() {
                     className="w-4 h-4 rounded text-primary focus:ring-primary/20 accent-primary"
                   />
                   <span className="text-xs font-bold text-foreground">
-                    Kích hoạt chi nhánh ngay (Đang hoạt động)
+                    Đang hoạt động
                   </span>
                 </label>
               </div>

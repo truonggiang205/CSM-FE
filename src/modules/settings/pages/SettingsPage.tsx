@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Settings,
   Store,
   Truck,
   CreditCard,
@@ -24,6 +23,7 @@ import { FieldError, FormErrorSummary, invalidClass } from "../../../components/
 import { settingsApi, StoreSettings } from "../../../api/settingsApi";
 import { STORE_SETTINGS_QUERY_KEY } from "../../../hooks/useStoreSettings";
 import { formatDateTimeVN } from "../../../lib/datetime";
+import { PageHeader } from "../../../components/admin/PageHeader";
 
 type TabKey = "store" | "delivery" | "payment";
 type FormState = Omit<StoreSettings, "updatedAt" | "baseShippingFee" | "freeShippingThreshold" | "paymentTimeoutMinutes"> & {
@@ -152,6 +152,7 @@ export function SettingsPage() {
   }
 
   const errors = submitted ? validate(form) : {};
+  const isDirty = !!query.data && JSON.stringify(form) !== JSON.stringify(toForm(query.data));
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm({ ...form, [key]: value });
 
   const handleSave = (e: React.FormEvent) => {
@@ -201,10 +202,10 @@ export function SettingsPage() {
   );
 
   const toggle = (key: "enableCod" | "enableMomo" | "enableZalopay" | "enableAtm", title: string, desc: string) => (
-    <label className="flex items-center justify-between p-4 rounded-xl bg-surface-soft border border-border cursor-pointer">
+    <label className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-soft border border-border cursor-pointer">
       <div>
         <p className="font-semibold text-foreground">{title}</p>
-        <p className="text-xs text-muted">{desc}</p>
+        {desc && <p className="text-xs text-muted">{desc}</p>}
       </div>
       <input
         type="checkbox"
@@ -217,35 +218,16 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Settings className="w-6 h-6 text-primary" /> Cài đặt Hệ thống
-          </h1>
-          <p className="text-sm text-muted">
-            Thông tin liên hệ hiện ở chân trang, phí ship áp dụng cho mọi đơn mới, phương thức thanh toán tắt sẽ ẩn ở
-            trang thanh toán.
-          </p>
-          {query.data?.updatedAt && (
-            <p className="text-xs text-muted mt-1">Lưu lần cuối: {formatDateTimeVN(query.data.updatedAt)}</p>
-          )}
-        </div>
+      <PageHeader
+        title="Cài đặt"
+        subtitle={query.data?.updatedAt ? `Lưu lần cuối ${formatDateTimeVN(query.data.updatedAt)}` : undefined}
+      />
 
-        {savedSuccess && (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-tint text-primary-dark border border-primary/25 text-sm font-semibold animate-fade-in">
-            <CheckCircle2 className="w-4 h-4 text-primary" />
-            Đã lưu cấu hình thành công!
-          </div>
-        )}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-border pb-3 overflow-x-auto">
+      <div role="tablist" aria-label="Nhóm cài đặt" className="inline-flex p-1 rounded-xl bg-surface-soft border border-border max-w-full overflow-x-auto">
         {[
-          { key: "store" as TabKey, label: "Cửa hàng & Liên hệ", icon: Store },
-          { key: "delivery" as TabKey, label: "Vận chuyển & Giao hàng", icon: Truck },
-          { key: "payment" as TabKey, label: "Thanh toán & Đơn hàng", icon: CreditCard },
+          { key: "store" as TabKey, label: "Cửa hàng", icon: Store },
+          { key: "delivery" as TabKey, label: "Giao hàng", icon: Truck },
+          { key: "payment" as TabKey, label: "Thanh toán", icon: CreditCard },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.key;
@@ -253,11 +235,11 @@ export function SettingsPage() {
             <button
               key={tab.key}
               type="button"
+              role="tab"
+              aria-selected={isActive}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-all ${
-                isActive
-                  ? "bg-primary text-white shadow-xs"
-                  : "bg-surface hover:bg-surface-soft text-muted hover:text-foreground border border-border"
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
+                isActive ? "bg-surface text-foreground shadow-xs" : "text-muted hover:text-foreground"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -268,7 +250,7 @@ export function SettingsPage() {
         })}
       </div>
 
-      <form onSubmit={handleSave} className="space-y-6" noValidate>
+      <form onSubmit={handleSave} className="space-y-4" noValidate>
         <FormErrorSummary errors={errors} order={FIELD_ORDER} labels={FIELD_LABELS} />
         {mutation.isError && (
           <div role="alert" className="p-3.5 rounded-2xl bg-danger-pastel/70 border border-danger/30 text-danger-dark text-xs font-semibold">
@@ -277,10 +259,7 @@ export function SettingsPage() {
         )}
 
         {activeTab === "store" && (
-          <Card className="p-6 bg-surface border-border rounded-2xl space-y-5">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 border-b border-border pb-3">
-              <Store className="w-5 h-5 text-primary" /> Thông tin Chuỗi Cửa Hàng CSM
-            </h2>
+          <Card className="p-5 sm:p-6 bg-surface border-border rounded-2xl space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {textField("storeName")}
               {textField("hotline", <Phone className="w-4 h-4" />)}
@@ -292,10 +271,7 @@ export function SettingsPage() {
         )}
 
         {activeTab === "delivery" && (
-          <Card className="p-6 bg-surface border-border rounded-2xl space-y-5">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 border-b border-border pb-3">
-              <Truck className="w-5 h-5 text-primary" /> Phí giao hàng
-            </h2>
+          <Card className="p-5 sm:p-6 bg-surface border-border rounded-2xl space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5" data-field="baseShippingFee">
                 <Label htmlFor="baseShippingFee">Phí ship cơ bản</Label>
@@ -325,17 +301,14 @@ export function SettingsPage() {
                   className="rounded-xl font-mono"
                 />
                 <FieldError message={errors.freeShippingThreshold} />
-                <p className="text-xs text-muted">Nhập 0 để miễn phí ship cho mọi đơn.</p>
+                <p className="text-xs text-muted">Nhập 0 để miễn phí ship mọi đơn.</p>
               </div>
             </div>
           </Card>
         )}
 
         {activeTab === "payment" && (
-          <Card className="p-6 bg-surface border-border rounded-2xl space-y-5">
-            <h2 className="text-lg font-bold text-foreground flex items-center gap-2 border-b border-border pb-3">
-              <CreditCard className="w-5 h-5 text-primary" /> Phương thức Thanh toán & Saga
-            </h2>
+          <Card className="p-5 sm:p-6 bg-surface border-border rounded-2xl space-y-5">
             <div className="space-y-4">
               <div className="space-y-1.5 max-w-sm" data-field="paymentTimeoutMinutes">
                 <Label htmlFor="paymentTimeoutMinutes">Thời gian chờ thanh toán online</Label>
@@ -350,30 +323,55 @@ export function SettingsPage() {
                 />
                 <FieldError message={errors.paymentTimeoutMinutes} />
                 <p className="text-xs text-muted">
-                  Đơn MoMo / ZaloPay / ATM chưa thanh toán sau thời gian này sẽ tự huỷ và trả hàng đang giữ về kho.
+                  Quá thời gian này, đơn online chưa trả tiền sẽ tự huỷ.
                 </p>
               </div>
 
-              <div className="space-y-3" data-field="paymentMethods">
-                {toggle("enableCod", "Thanh toán khi nhận hàng (COD)", "Khách thanh toán tiền mặt khi shipper giao hàng")}
-                {toggle("enableMomo", "Ví điện tử MoMo (mô phỏng)", "Chuyển hướng cổng thanh toán MoMo mô phỏng")}
-                {toggle("enableZalopay", "Ví điện tử ZaloPay (mô phỏng)", "Quét mã QR qua cổng ZaloPay mô phỏng")}
-                {toggle("enableAtm", "Thẻ ATM / Thẻ quốc tế (mô phỏng)", "Cổng thanh toán liên kết ngân hàng mô phỏng")}
+              <div className="space-y-2" data-field="paymentMethods">
+                <p className="text-sm font-semibold text-foreground">Phương thức thanh toán</p>
+                {toggle("enableCod", "Tiền mặt khi nhận hàng (COD)", "")}
+                {toggle("enableMomo", "Ví MoMo", "Mô phỏng")}
+                {toggle("enableZalopay", "Ví ZaloPay", "Mô phỏng")}
+                {toggle("enableAtm", "Thẻ ATM / thẻ quốc tế", "Mô phỏng")}
                 <FieldError message={errors.paymentMethods} />
               </div>
             </div>
           </Card>
         )}
 
-        {/* Save Button */}
-        <div className="flex justify-end">
+        <div className="sticky bottom-0 z-10 -mx-1 px-1 py-3 bg-background/90 backdrop-blur-sm border-t border-border flex flex-wrap items-center justify-end gap-3">
+          <span className="mr-auto text-sm" aria-live="polite">
+            {savedSuccess ? (
+              <span className="inline-flex items-center gap-1.5 text-primary-dark font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-primary" /> Đã lưu
+              </span>
+            ) : isDirty ? (
+              <span className="text-warning-dark font-medium">Có thay đổi chưa lưu</span>
+            ) : (
+              <span className="text-muted">Chưa có thay đổi</span>
+            )}
+          </span>
+          {isDirty && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (query.data) setForm(toForm(query.data));
+                setSubmitted(false);
+              }}
+              disabled={mutation.isPending}
+              className="h-10 rounded-xl"
+            >
+              Hoàn tác
+            </Button>
+          )}
           <Button
             type="submit"
-            disabled={mutation.isPending}
-            className="flex items-center gap-2 px-6 h-11 rounded-xl shadow-sm"
+            disabled={mutation.isPending || !isDirty}
+            className="flex items-center gap-2 px-5 h-10 rounded-xl"
           >
             {mutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {mutation.isPending ? "Đang lưu..." : "Lưu cấu hình"}
+            {mutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
           </Button>
         </div>
       </form>

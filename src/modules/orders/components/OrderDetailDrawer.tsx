@@ -167,7 +167,7 @@ export function OrderDetailDrawer({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
-                <Package className="w-4 h-4 text-primary" /> Danh Sách Mặt Hàng ({items.length})
+                <Package className="w-4 h-4 text-primary" /> Sản phẩm ({items.length})
               </h3>
             </div>
 
@@ -248,13 +248,13 @@ export function OrderDetailDrawer({
                           targetStatus: "CONFIRMED",
                           title: `Xác nhận đơn #${order.id.slice(0, 8)}?`,
                           description:
-                            "Đơn hàng sẽ chuyển sang CONFIRMED và Saga trừ kho thực tế (confirm-deduct).",
+                            "Hệ thống sẽ trừ tồn kho thật tại chi nhánh cho đơn này.",
                         })
                       }
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Xác nhận duyệt
+                      Xác nhận
                     </Button>
                   </>
                 )}
@@ -286,7 +286,7 @@ export function OrderDetailDrawer({
                         setConfirmDialog({
                           targetStatus: "PAID",
                           title: `Xác nhận thanh toán đơn #${order.id.slice(0, 8)}?`,
-                          description: "Ghi nhận khách đã trả tiền đầy đủ (PAID).",
+                          description: "Ghi nhận khách đã trả đủ tiền cho đơn này.",
                         })
                       }
                       className="rounded-xl text-xs font-bold text-success-dark border-success/30 hover:bg-pastel-mint"
@@ -304,13 +304,13 @@ export function OrderDetailDrawer({
                           setConfirmDialog({
                             targetStatus: "SHIPPED",
                             title: `Giao hàng / Hoàn tất #${order.id.slice(0, 8)}?`,
-                            description: "Chuyển trạng thái đơn sang SHIPPED (Đang giao/Đã giao).",
+                            description: "Đơn chuyển sang trạng thái Đang giao.",
                           })
                         }
                         className="w-full rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                       >
                         <Truck className="w-3.5 h-3.5" />
-                        Xuất kho & Vận chuyển (SHIPPED)
+                        Giao hàng
                       </Button>
                     </div>
                   </>
@@ -346,20 +346,20 @@ export function OrderDetailDrawer({
                         setConfirmDialog({
                           targetStatus: "SHIPPED",
                           title: `Giao hàng cho đơn #${order.id.slice(0, 8)}?`,
-                          description: "Chuyển trạng thái sang SHIPPED.",
+                          description: "Đơn chuyển sang trạng thái Đang giao.",
                         })
                       }
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                     >
                       <Truck className="w-3.5 h-3.5" />
-                      Giao hàng (SHIPPED)
+                      Giao hàng
                     </Button>
                   </>
                 )}
 
                 {(order.status === "SHIPPED" || order.status === "CANCELLED") && (
                   <div className="col-span-2 p-3 rounded-xl bg-surface-soft text-xs text-muted text-center border border-border">
-                    Đơn hàng đã ở trạng thái kết thúc ({order.status}), không thể thay đổi thêm.
+                    Đơn đã {order.status === "SHIPPED" ? "giao" : "hủy"}, không thể đổi trạng thái nữa.
                   </div>
                 )}
               </div>
@@ -385,7 +385,7 @@ export function OrderDetailDrawer({
             onClick={onClose}
             className="rounded-xl text-xs font-bold"
           >
-            Đóng ngăn kéo
+            Đóng
           </Button>
         </div>
       </div>
@@ -413,7 +413,7 @@ export function OrderDetailDrawer({
                 disabled={isUpdatingStatus}
                 className="rounded-xl text-xs font-semibold"
               >
-                Hủy bỏ
+                Quay lại
               </Button>
 
               <Button
@@ -427,7 +427,7 @@ export function OrderDetailDrawer({
                 }}
                 className="rounded-xl text-xs font-bold"
               >
-                {isUpdatingStatus ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : "Xác nhận ngay"}
+                {isUpdatingStatus ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : "Đồng ý"}
               </Button>
             </div>
           </div>
