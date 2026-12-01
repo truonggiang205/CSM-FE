@@ -1,0 +1,73 @@
+import type { Order, OrderStatus } from "../../../api/orderApi";
+
+export interface OrderConfirmCopy {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  isDangerous?: boolean;
+}
+
+/** Nội dung hộp thoại xác nhận khi đổi trạng thái đơn (dùng chung Tổng quan + Đơn hàng). */
+export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target: OrderStatus): OrderConfirmCopy {
+  const code = `#${order.id.slice(0, 8)}`;
+  switch (target) {
+    case "CONFIRMED":
+      return {
+        title: `Xác nhận đơn ${code}?`,
+        description: "Hệ thống sẽ trừ tồn kho thật tại chi nhánh cho đơn này.",
+        confirmLabel: "Xác nhận",
+      };
+    case "SHIPPED":
+      return { title: `Giao đơn ${code}?`, description: "Đơn chuyển sang trạng thái Đang giao.", confirmLabel: "Giao hàng" };
+    case "PAID":
+      return {
+        title: `Đơn ${code} đã thanh toán?`,
+        description: "Ghi nhận khách đã trả đủ tiền cho đơn này.",
+        confirmLabel: "Đã thanh toán",
+      };
+    case "CANCELLED":
+      return {
+        title: `Hủy đơn ${code}?`,
+        description:
+          order.status === "PENDING"
+            ? "Số lượng đang giữ chỗ sẽ được trả lại kho. Không thể hoàn tác."
+            : order.status === "PAID"
+            ? "Đơn đã thanh toán, cần hoàn tiền cho khách. Không thể hoàn tác."
+            : "Đơn sẽ chuyển sang Đã hủy. Không thể hoàn tác.",
+        confirmLabel: "Hủy đơn",
+        isDangerous: true,
+      };
+    default:
+      return { title: `Cập nhật đơn ${code}?`, description: "", confirmLabel: "Đồng ý" };
+  }
+}
+
+/** Câu thông báo sau khi đổi trạng thái thành công. */
+export function orderStatusDoneText(order: Pick<Order, "id">, target: OrderStatus): string {
+  const done: Partial<Record<OrderStatus, string>> = {
+    CONFIRMED: "đã xác nhận",
+    SHIPPED: "đã chuyển sang Đang giao",
+    PAID: "đã ghi nhận thanh toán",
+    CANCELLED: "đã hủy",
+  };
+  return `Đơn #${order.id.slice(0, 8)} ${done[target] ?? "đã cập nhật"}`;
+}
+
+/** Nút chính trên mỗi dòng đơn theo trạng thái (null nếu không còn bước tiếp theo). */
+export function primaryOrderAction(status: OrderStatus): { label: string; target: OrderStatus } | null {
+  if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
+  if (status === "CONFIRMED" || status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
+  return null;
+}
+
+/** "x phút / giờ / ngày trước"; `now` truyền vào để không gọi Date.now() lúc render. */
+export function timeAgo(iso: string, now: number = Date.now()): string {
+  const m = Math.floor((now - new Date(iso).getTime()) / 60000);
+  if (m < 1) return "vừa xong";
+  if (m < 60) return `${m} phút trước`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} giờ trước`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d} ngày trước`;
+  return new Date(iso).toLocaleDateString("vi-VN");
+}

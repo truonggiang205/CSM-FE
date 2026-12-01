@@ -2,18 +2,15 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Zap,
   Plus,
-  RefreshCw,
   Search,
   Clock,
   Calendar,
   ToggleLeft,
   ToggleRight,
-  Edit2,
   Trash2,
   AlertCircle,
   X,
   Package,
-  Layers,
   ChevronDown,
   ChevronUp,
   Eye,
@@ -36,6 +33,9 @@ import { formatDateTimeVN, toLocalMs } from "../../../lib/datetime";
 import { getStockSummaries } from "../../../lib/stock";
 import { getPromoStatus, canTogglePromo, PROMO_STATUS_META, PromoStatus } from "../../../lib/promoStatus";
 import { Card } from "../../../components/ui/Card";
+import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
+import { FilterTabs } from "../../../components/admin/FilterTabs";
+import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
 import { Pagination, paginate } from "../../../components/ui/Pagination";
 
 interface ItemRow {
@@ -519,134 +519,61 @@ export function AdminFlashSaleListPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-tint border border-accent/25 text-xs font-bold text-accent-dark">
-            <Zap className="w-3.5 h-3.5 fill-current" />
-            <span>Quản Lý Ưu Đãi CSM</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight mt-1">
-            Quản Lý Giờ Vàng (Flash Sale)
-          </h1>
-          <p className="text-xs sm:text-sm text-muted mt-0.5">
-            Cấu hình các khung giờ giảm giá thần tốc, phân bổ suất ưu đãi và giám sát tiến độ thời gian thực.
-          </p>
-        </div>
+    <div className="space-y-4 max-w-7xl mx-auto">
+      <PageHeader
+        title="Giờ vàng"
+        actions={
+          <>
+            <RefreshButton onClick={fetchCampaigns} loading={loading} label="Làm mới danh sách ca" />
+            <Button onClick={openCreateModal} className="h-9 rounded-xl gap-1.5 text-sm font-semibold">
+              <Plus className="w-4 h-4" />
+              <span>Tạo ca giờ vàng</span>
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchCampaigns}
-            disabled={loading}
-            className="rounded-xl gap-1.5 text-xs font-semibold"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Tải lại</span>
-          </Button>
-
-          <Button onClick={openCreateModal} className="rounded-xl gap-1.5 text-xs font-bold shadow-xs">
-            <Plus className="w-4 h-4" />
-            <span>Tạo ca Giờ Vàng</span>
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-        <Card className="p-4 rounded-2xl bg-surface border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-primary-tint border border-primary/25 flex items-center justify-center text-primary-dark font-black">
-            <Layers className="w-5 h-5" />
+      <div className="flex flex-col xl:flex-row gap-3 xl:items-center">
+        <FilterTabs
+          options={[
+            { value: "ALL", label: "Tất cả", count: stats.total },
+            { value: "ACTIVE", label: PROMO_STATUS_META.ACTIVE.label, count: stats.ACTIVE, tone: "success" },
+            { value: "UPCOMING", label: PROMO_STATUS_META.UPCOMING.label, count: stats.UPCOMING, tone: "warning" },
+            { value: "PAUSED", label: PROMO_STATUS_META.PAUSED.label, count: stats.PAUSED },
+            { value: "ENDED", label: PROMO_STATUS_META.ENDED.label, count: stats.ENDED },
+          ]}
+          value={statusFilter}
+          onChange={(v) => {
+            setStatusFilter(v as typeof statusFilter);
+            setPage(1);
+          }}
+          ariaLabel="Lọc ca theo trạng thái"
+        />
+        <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
+          <div className="relative flex-1 min-w-[200px] sm:w-64 sm:flex-none">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm tên ca hoặc tên món…"
+              aria-label="Tìm ca giờ vàng"
+              className="pl-9 rounded-xl text-sm h-9"
+            />
           </div>
-          <div>
-            <div className="text-xs text-muted">Tổng số ca</div>
-            <div className="text-xl font-black text-foreground">{stats.total}</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl bg-surface border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-800 font-black">
-            <Zap className="w-5 h-5 fill-current" />
-          </div>
-          <div>
-            <div className="text-xs text-muted">Đang diễn ra</div>
-            <div className="text-xl font-black text-emerald-800">{stats.ACTIVE}</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl bg-surface border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 font-black">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs text-muted">Sắp diễn ra</div>
-            <div className="text-xl font-black text-amber-800">{stats.UPCOMING}</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl bg-surface border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-surface-soft border border-border flex items-center justify-center text-muted font-black">
-            <Clock className="w-5 h-5 opacity-60" />
-          </div>
-          <div>
-            <div className="text-xs text-muted">Đã kết thúc</div>
-            <div className="text-xl font-black text-muted">{stats.ENDED}</div>
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl bg-surface border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-700 font-black">
-            <ToggleLeft className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xs text-muted">Tạm ngưng</div>
-            <div className="text-xl font-black text-slate-700">{stats.PAUSED}</div>
-          </div>
-        </Card>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Tìm theo tên chiến dịch hoặc tên món..."
-            className="pl-9 rounded-xl text-xs h-10"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
           <select
             aria-label="Sắp xếp"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="h-10 rounded-xl border border-border bg-surface px-3 text-xs font-semibold"
+            className="h-9 rounded-xl border border-border bg-surface px-3 text-sm"
           >
-            <option value="START_DESC">Bắt đầu: mới → cũ</option>
-            <option value="START_ASC">Bắt đầu: cũ → mới</option>
+            <option value="START_DESC">Bắt đầu mới nhất</option>
+            <option value="START_ASC">Bắt đầu cũ nhất</option>
             <option value="CREATED_DESC">Mới tạo gần đây</option>
             <option value="NAME_ASC">Tên A → Z</option>
           </select>
-          {(["ALL", "ACTIVE", "UPCOMING", "PAUSED", "ENDED"] as const).map((st) => (
-            <button
-              key={st}
-              onClick={() => {
-                setStatusFilter(st);
-                setPage(1);
-              }}
-              className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
-                statusFilter === st
-                  ? "bg-primary-tint text-primary-dark border-primary/30 shadow-2xs"
-                  : "bg-surface text-muted border-border hover:bg-surface-soft"
-              }`}
-            >
-              {st === "ALL" ? "Tất cả" : PROMO_STATUS_META[st].label}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -692,13 +619,13 @@ export function AdminFlashSaleListPage() {
             return (
               <Card
                 key={camp.id}
-                className="rounded-3xl border border-border/80 bg-surface shadow-card overflow-hidden transition-all"
+                className="rounded-2xl border border-border bg-surface overflow-hidden transition-all"
               >
-                <div className="p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border uppercase tracking-wider ${statusInfo.className}`}
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${statusInfo.className}`}
                       >
                         {statusInfo.label}
                       </span>
@@ -706,8 +633,8 @@ export function AdminFlashSaleListPage() {
                       {(() => {
                         const b = getCampaignBounds(camp);
                         return (
-                          <span className="text-xs text-muted flex items-center gap-1.5 font-semibold">
-                            <Calendar className="w-3.5 h-3.5 text-accent" />
+                          <span className="text-xs text-muted flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5" />
                             <span>
                               {formatDateTimeVN(b.startMs)} → {formatDateTimeVN(b.endMs)}
                             </span>
@@ -716,101 +643,54 @@ export function AdminFlashSaleListPage() {
                       })()}
                     </div>
 
-                    <h3 className="text-lg font-black text-foreground truncate" title={camp.name}>
+                    <h3 className="text-base font-semibold text-foreground truncate" title={camp.name}>
                       {camp.name}
                     </h3>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-muted pt-0.5">
-                      <span>
-                        Sản phẩm tham gia: <strong className="text-foreground">{camp.items?.length || 0} món</strong>
-                      </span>
-                      <span>•</span>
-                      <span>
-                        Tiến độ bán:{" "}
-                        <strong className="text-foreground">
-                          {totalSold} / {totalQuantity} suất
-                        </strong>
-                      </span>
-                    </div>
+                    <p className="text-xs text-muted tabular-nums">
+                      {camp.items?.length || 0} món · đã bán {totalSold}/{totalQuantity} suất
+                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={!toggleable}
-                      onClick={() => handleToggle(camp.id)}
-                      title={
-                        toggleable
-                          ? stateOn
-                            ? "Tạm ngưng ca đang diễn ra"
-                            : "Bật lại ca đang tạm ngưng"
-                          : status === "UPCOMING"
-                            ? "Ca sẽ tự bật khi tới giờ bắt đầu"
-                            : "Ca đã kết thúc"
-                      }
-                      aria-pressed={stateOn}
-                      className="rounded-xl h-9 text-xs font-semibold gap-1.5 disabled:opacity-60"
-                    >
-                      {stateOn ? (
-                        <>
-                          <ToggleRight className="w-5 h-5 text-primary" />
-                          <span className="text-primary-dark font-bold">Bật</span>
-                        </>
-                      ) : (
-                        <>
-                          <ToggleLeft className="w-5 h-5 text-muted" />
-                          <span className="text-muted">Tắt</span>
-                        </>
-                      )}
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDetailCampaign(camp)}
-                      className="rounded-xl h-9 text-xs font-semibold gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Chi tiết</span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditModal(camp)}
-                      className="rounded-xl h-9 text-xs font-semibold gap-1"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                      <span>Sửa</span>
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDeleteConfirmId(camp.id)}
-                      className="rounded-xl h-9 text-xs font-semibold gap-1 text-danger hover:bg-danger-pastel/40 border-danger/25"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Xoá</span>
-                    </Button>
-
+                  <div className="flex items-center gap-1 self-start md:self-auto shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => setExpandedCampaignId(isExpanded ? null : camp.id)}
-                      className="rounded-xl h-9 text-xs font-semibold gap-1 text-muted"
+                      aria-expanded={isExpanded}
+                      className="rounded-lg h-8 text-xs font-semibold gap-1 text-muted"
                     >
                       {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       <span>{isExpanded ? "Thu gọn" : "Xem món"}</span>
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditModal(camp)}
+                      className="rounded-lg h-8 px-3 text-xs font-semibold"
+                    >
+                      Sửa
+                    </Button>
+                    <RowActionsMenu
+                      label={`Thao tác khác cho ca ${camp.name}`}
+                      actions={[
+                        { label: "Xem chi tiết", icon: Eye, onClick: () => setDetailCampaign(camp) },
+                        {
+                          label: stateOn ? "Tạm ngưng ca" : "Bật lại ca",
+                          icon: stateOn ? ToggleLeft : ToggleRight,
+                          disabled: !toggleable,
+                          onClick: () => handleToggle(camp.id),
+                        },
+                        { label: "Xoá ca…", icon: Trash2, danger: true, onClick: () => setDeleteConfirmId(camp.id) },
+                      ]}
+                    />
                   </div>
                 </div>
 
                 {isExpanded && (
                   <div className="border-t border-border bg-surface-soft/40 p-4 sm:p-6 space-y-3">
-                    <div className="text-xs font-bold text-foreground uppercase tracking-wider">
-                      Danh Sách Món Trong Ca
+                    <div className="text-sm font-semibold text-foreground">
+                      Món trong ca
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[26rem] overflow-y-auto pr-1">
@@ -831,7 +711,6 @@ export function AdminFlashSaleListPage() {
                                 {formatFlashSaleDiscount(item)}
                               </span>
                             </div>
-                            <div className="text-[11px] text-muted font-mono mt-0.5">ID: {item.product_id}</div>
                           </div>
 
                           <div className="flex items-baseline justify-between pt-1 border-t border-border/50">

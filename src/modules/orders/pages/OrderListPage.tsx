@@ -1,24 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import {
   Search,
   RefreshCw,
   AlertCircle,
-  Building2,
-  Calendar,
   CheckCircle2,
-  Truck,
-  CreditCard,
   Package,
-  Clock,
   DollarSign,
   XCircle,
   X,
   ChevronLeft,
   ChevronRight,
-  Filter,
   Eye,
-  Lock,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { orderApi, Order, OrderStatus, Paginated } from "../../../api/orderApi";
@@ -27,10 +20,11 @@ import { Branch } from "../../../types/branch";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { OrderDetailDrawer } from "../components/OrderDetailDrawer";
 import { Button } from "../../../components/ui/Button";
-import { Input } from "../../../components/ui/Input";
-import { Badge } from "../../../components/ui/Badge";
-import { Card } from "../../../components/ui/Card";
-import { Skeleton } from "../../../components/ui/Skeleton";
+import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
+import { FilterTabs, FilterTabOption } from "../../../components/admin/FilterTabs";
+import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
+import { EmptyState } from "../../../components/admin/EmptyState";
+import { getOrderConfirmCopy, orderStatusDoneText, primaryOrderAction, timeAgo } from "../utils/orderActions";
 
 type AuthUser = NonNullable<ReturnType<typeof useAuthStore.getState>["user"]>;
 
@@ -50,6 +44,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isAdmin = user.role === "ADMIN";
+  // Hủy đơn đã thanh toán phát sinh hoàn tiền nên chỉ quản lý / admin được làm (giống ngăn kéo chi tiết)
+  const canCancelPaid = user.role === "ADMIN" || user.role === "BRANCH_MANAGER";
   const userBranchId = user.branch_id;
 
   // Lấy giá trị bộ lọc từ URL SearchParams (đảm bảo F5 hoặc tải lại không bị mất)
@@ -84,6 +80,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     targetStatus: OrderStatus;
     title: string;
     description: string;
+    confirmLabel: string;
     isDangerous?: boolean;
   } | null>(null);
   const [toastMsg, setToastMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -195,27 +192,13 @@ function OrderListContent({ user }: { user: AuthUser }) {
     }).format(val);
   };
 
-  // Tính thời gian tương đối
-  const getTimeAgo = (dateStr: string) => {
-    const diffMs = fetchedAt - new Date(dateStr).getTime();
-    const diffMins = Math.floor(diffMs / (60 * 1000));
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffDays > 0) return `${diffDays} ngày trước`;
-    if (diffHours > 0) return `${diffHours} giờ trước`;
-    if (diffMins > 0) return `${diffMins} phút trước`;
-    return "vừa xong";
-  };
-
   // Cập nhật trạng thái
-  const handleExecuteStatusUpdate = async () => {
-    if (!actionConfirm) return;
-    const { order, targetStatus } = actionConfirm;
+  // Thực hiện đổi trạng thái (hộp thoại xác nhận đã hỏi trước đó: ở trang này hoặc trong ngăn kéo chi tiết)
+  const executeStatusUpdate = async (order: Order, targetStatus: OrderStatus) => {
     setIsUpdatingStatus(true);
     try {
       const updated = await orderApi.updateOrderStatus(order.id, targetStatus);
-      showToast(`Đã chuyển đơn #${order.id.slice(0, 8)} sang ${targetStatus} thành công!`);
+      showToast(orderStatusDoneText(order, targetStatus));
 
       // Cập nhật state nội bộ
       setData((prev) => {
@@ -240,17 +223,26 @@ function OrderListContent({ user }: { user: AuthUser }) {
     }
   };
 
-  const statusTabs: Array<{ id: string; label: string; count: number; color: string }> = [
-    { id: "ALL", label: "Tất cả", count: statusCounts.ALL, color: "bg-surface-soft text-foreground" },
-    { id: "PENDING", label: "Chờ xác nhận", count: statusCounts.PENDING, color: "bg-warning-pastel text-warning-dark" },
-    { id: "CONFIRMED", label: "Đã duyệt kho", count: statusCounts.CONFIRMED, color: "bg-info-pastel text-info-dark" },
-    { id: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, color: "bg-pastel-mint text-success-dark" },
-    { id: "SHIPPED", label: "Đã giao / Hoàn tất", count: statusCounts.SHIPPED, color: "bg-primary-tint text-primary-dark" },
-    { id: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, color: "bg-danger-pastel text-danger-dark" },
+  const statusTabs: FilterTabOption<string>[] = [
+    { value: "ALL", label: "Tất cả", count: statusCounts.ALL },
+    { value: "PENDING", label: "Chờ xác nhận", count: statusCounts.PENDING, tone: "warning" },
+    { value: "CONFIRMED", label: "Đã xác nhận", count: statusCounts.CONFIRMED, tone: "info" },
+    { value: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, tone: "success" },
+    { value: "SHIPPED", label: "Đang giao", count: statusCounts.SHIPPED, tone: "success" },
+    { value: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, tone: "danger" },
   ];
 
+  const openConfirm = (order: Order, targetStatus: OrderStatus) =>
+    setActionConfirm({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
+
+  const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+  const showBranchColumn = isAdmin && branchFilter === "ALL";
+  const hasFilters = Boolean(searchQuery || fromDate || toDate || (isAdmin && branchFilter !== "ALL"));
+  const fieldCls =
+    "h-9 px-3 rounded-xl border border-border bg-surface text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25";
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-4 max-w-7xl mx-auto">
       {/* Toast phản hồi */}
       {toastMsg && (
         <div
@@ -268,302 +260,297 @@ function OrderListContent({ user }: { user: AuthUser }) {
             <AlertCircle className="w-5 h-5 shrink-0" />
           )}
           <span>{toastMsg.text}</span>
-          <button onClick={() => setToastMsg(null)} className="ml-2 text-muted hover:text-foreground">
+          <button onClick={() => setToastMsg(null)} className="ml-2 text-muted hover:text-foreground" aria-label="Đóng thông báo">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-2 border-b border-border/60">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25">
-              {isAdmin ? "TOÀN MẠNG LƯỚI" : `CHI NHÁNH: ${userBranchId}`}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-2">
-            Quản Lý Đơn Hàng
-          </h1>
-          <p className="text-muted text-xs sm:text-sm mt-0.5">
-            Theo dõi, lọc trạng thái và điều phối xuất kho cho đơn mua sắm trực tuyến của chuỗi cửa hàng.
-          </p>
-        </div>
+      <PageHeader
+        title="Đơn hàng"
+        subtitle={!isAdmin && userBranchId ? branchNameOf(userBranchId) : undefined}
+        actions={<RefreshButton onClick={fetchOrders} loading={loading} label="Làm mới danh sách đơn" />}
+      />
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchOrders}
-            disabled={loading}
-            aria-label="Làm mới danh sách đơn"
-            className="text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-xs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-primary" : ""}`} />
-            <span>Làm mới</span>
-          </Button>
-        </div>
-      </div>
+      <FilterTabs
+        options={statusTabs}
+        value={statusFilter}
+        onChange={(v) => updateQueryParam({ status: v, page: 1 })}
+        ariaLabel="Lọc đơn theo trạng thái"
+      />
 
-      {/* TABS LỌC NHANH TRẠNG THÁI (KÈM CHIP SỐ LƯỢNG) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none" role="tablist">
-        {statusTabs.map((tab) => {
-          const isActive = statusFilter === tab.id;
-          return (
+      {/* Thanh lọc: tìm kiếm, chi nhánh, khoảng ngày — 1 hàng */}
+      <div className="flex flex-wrap items-center gap-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateQueryParam({ search: searchInput.trim(), page: 1 });
+          }}
+          className="relative flex-1 min-w-[220px] max-w-md"
+        >
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted pointer-events-none" />
+          <input
+            type="search"
+            placeholder="Tìm mã đơn…"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className={`${fieldCls} w-full pl-9 pr-8`}
+            aria-label="Tìm theo mã đơn"
+          />
+          {searchInput && (
             <button
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => updateQueryParam({ status: tab.id, page: 1 })}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                isActive
-                  ? "bg-primary text-white shadow-sm ring-2 ring-primary/20"
-                  : "bg-surface hover:bg-surface-soft text-muted hover:text-foreground border border-border/70"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-black ${
-                  isActive ? "bg-white/20 text-white" : tab.color
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* THANH CÔNG CỤ TÌM KIẾM & BỘ LỌC CHI TIẾT */}
-      <Card className="p-4 sm:p-5 rounded-3xl border border-border shadow-card space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          {/* Tìm kiếm theo mã đơn */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateQueryParam({ search: searchInput.trim(), page: 1 });
-            }}
-            className="relative md:col-span-2"
-          >
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
-            <Input
-              placeholder="Tìm theo mã đơn (ID hoặc UUID)..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9.5 text-xs h-10 rounded-xl"
-              aria-label="Tìm kiếm theo mã đơn hàng"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput("");
-                  updateQueryParam({ search: null, page: 1 });
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground text-xs"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </form>
-
-          {/* Lọc theo chi nhánh (Chỉ Admin chọn được, Manager bị khóa) */}
-          {isAdmin ? (
-            <div>
-              <select
-                value={branchFilter}
-                onChange={(e) => updateQueryParam({ branchId: e.target.value, page: 1 })}
-                aria-label="Lọc theo chi nhánh"
-                className="w-full h-10 px-3 rounded-xl border border-border bg-surface text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
-              >
-                <option value="ALL">🌐 Tất cả chi nhánh</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    🏪 {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="flex items-center px-3 h-10 rounded-xl bg-surface-soft border border-border text-xs text-muted font-bold">
-              <Lock className="w-3.5 h-3.5 text-primary mr-1.5" />
-              <span>Khóa chi nhánh: <b>{userBranchId}</b></span>
-            </div>
-          )}
-
-          {/* Nút Reset bộ lọc */}
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
+              type="button"
               onClick={() => {
                 setSearchInput("");
-                setSearchParams(new URLSearchParams());
+                updateQueryParam({ search: null, page: 1 });
               }}
-              className="w-full h-10 rounded-xl text-xs font-semibold"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+              aria-label="Xoá từ khoá"
             >
-              Đặt lại bộ lọc
-            </Button>
-          </div>
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </form>
+
+        {isAdmin && (
+          <select
+            value={branchFilter}
+            onChange={(e) => updateQueryParam({ branchId: e.target.value, page: 1 })}
+            aria-label="Lọc theo chi nhánh"
+            className={`${fieldCls} font-medium cursor-pointer`}
+          >
+            <option value="ALL">Tất cả chi nhánh</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => updateQueryParam({ fromDate: e.target.value, page: 1 })}
+            aria-label="Từ ngày"
+            title="Từ ngày"
+            className={fieldCls}
+          />
+          <span className="text-muted text-sm">–</span>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => updateQueryParam({ toDate: e.target.value, page: 1 })}
+            aria-label="Đến ngày"
+            title="Đến ngày"
+            className={fieldCls}
+          />
         </div>
 
-        {/* Lọc theo ngày tạo */}
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-border/60 text-xs">
-          <span className="font-bold text-muted flex items-center gap-1.5 shrink-0">
-            <Calendar className="w-3.5 h-3.5 text-primary" />
-            Khoảng thời gian:
-          </span>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput("");
+              const next = new URLSearchParams();
+              if (statusFilter !== "ALL") next.set("status", statusFilter);
+              setSearchParams(next, { replace: true });
+            }}
+            className="h-9 px-2 text-sm font-semibold text-primary-dark hover:underline"
+          >
+            Xoá lọc
+          </button>
+        )}
+      </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => updateQueryParam({ fromDate: e.target.value, page: 1 })}
-              aria-label="Lọc từ ngày"
-              className="h-8 px-2.5 rounded-xl border border-border bg-surface text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-            <span className="text-muted font-bold">&rarr;</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => updateQueryParam({ toDate: e.target.value, page: 1 })}
-              aria-label="Lọc đến ngày"
-              className="h-8 px-2.5 rounded-xl border border-border bg-surface text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
-        </div>
-      </Card>
-
-      {/* Thông báo lỗi nếu có */}
       {error && (
-        <div className="p-4 rounded-2xl bg-danger-pastel border border-danger/30 text-danger-dark text-xs sm:text-sm flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-danger-pastel border border-danger/30 text-danger-dark text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* BẢNG DANH SÁCH ĐƠN HÀNG (DỄ QUÉT, TỐI ƯU CẢM ỨNG) */}
-      <Card className="rounded-3xl border border-border shadow-card overflow-hidden">
+      <div className="bg-surface rounded-2xl border border-border overflow-hidden">
         {loading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-14 bg-surface-soft rounded-2xl animate-pulse" />
+          <div className="p-4 space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-11 bg-surface-soft rounded-lg animate-pulse" />
             ))}
           </div>
         ) : !data || data.items.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-surface-soft border border-border flex items-center justify-center text-muted">
-              <Package className="w-6 h-6" />
-            </div>
-            <h4 className="font-extrabold text-foreground text-sm sm:text-base">
-              Không tìm thấy đơn hàng nào phù hợp
-            </h4>
-            <p className="text-xs text-muted max-w-sm mx-auto">
-              Thử thay đổi từ khóa tìm kiếm, chuyển tab trạng thái khác hoặc đặt lại bộ lọc ngày.
-            </p>
-          </div>
+          <EmptyState
+            icon={Package}
+            title="Không có đơn nào khớp bộ lọc"
+            action={
+              hasFilters || statusFilter !== "ALL" ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl text-xs font-semibold"
+                  onClick={() => {
+                    setSearchInput("");
+                    setSearchParams(new URLSearchParams());
+                  }}
+                >
+                  Xoá bộ lọc
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs" aria-label="Bảng quản lý đơn hàng">
-              <thead className="bg-surface-soft/80 border-b border-border/80 text-[11px] font-black uppercase text-muted tracking-wider">
+          <>
+          {/* Danh sách (điện thoại) */}
+          <ul className="md:hidden divide-y divide-border">
+            {data.items.map((order) => {
+              const primary = primaryOrderAction(order.status);
+              const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+              return (
+                <li key={order.id} className="px-4 py-3 space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDrawerOrder(order)}
+                    className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
+                    aria-label={`Xem chi tiết đơn #${order.id.slice(0, 8)}`}
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-sm text-foreground">#{order.id.slice(0, 8)}</span>
+                      <span className="font-semibold text-sm text-foreground tabular-nums">
+                        {formatCurrency(Number(order.total_amount) || 0)}
+                      </span>
+                    </span>
+                    <span className="block text-xs text-muted mt-0.5 truncate">
+                      {showBranchColumn ? `${branchNameOf(order.branch_id)} · ` : ""}
+                      {order.payment_method} · {timeAgo(order.created_at, fetchedAt)}
+                    </span>
+                  </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <OrderStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none" />
+                    <div className="flex items-center gap-1">
+                      {primary && (
+                        <Button
+                          size="sm"
+                          disabled={isUpdatingStatus}
+                          onClick={() => openConfirm(order, primary.target)}
+                          className="rounded-lg text-xs font-semibold h-8 px-3 bg-primary hover:bg-primary-dark text-white"
+                        >
+                          {primary.label}
+                        </Button>
+                      )}
+                      <RowActionsMenu
+                        label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
+                        actions={[
+                          { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
+                          {
+                            label: "Đánh dấu đã thanh toán",
+                            icon: DollarSign,
+                            hidden: order.status !== "CONFIRMED",
+                            disabled: isUpdatingStatus,
+                            onClick: () => openConfirm(order, "PAID"),
+                          },
+                          {
+                            label: "Hủy đơn…",
+                            icon: XCircle,
+                            danger: true,
+                            hidden: !canCancel,
+                            disabled: isUpdatingStatus,
+                            onClick: () => openConfirm(order, "CANCELLED"),
+                          },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-sm" aria-label="Danh sách đơn hàng">
+              <thead className="bg-surface-soft text-xs font-medium text-muted border-b border-border">
                 <tr>
-                  <th scope="col" className="py-3.5 px-4">Mã đơn</th>
-                  <th scope="col" className="py-3.5 px-4">Thời gian</th>
-                  <th scope="col" className="py-3.5 px-4">Chi nhánh</th>
-                  <th scope="col" className="py-3.5 px-4">Thanh toán</th>
-                  <th scope="col" className="py-3.5 px-4">Tổng tiền (VND)</th>
-                  <th scope="col" className="py-3.5 px-4">Trạng thái</th>
-                  <th scope="col" className="py-3.5 px-4 text-right">Thao tác</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Đơn</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Thời gian</th>
+                  {showBranchColumn && <th scope="col" className="py-2.5 px-4 font-medium">Chi nhánh</th>}
+                  <th scope="col" className="py-2.5 px-4 font-medium text-right">Tổng</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium">Trạng thái</th>
+                  <th scope="col" className="py-2.5 px-4 font-medium text-right">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border">
                 {data.items.map((order) => {
-                  const branch = branches.find((b) => b.id === order.branch_id);
-                  const branchName = branch ? branch.name : order.branch_id;
-                  const isoDate = new Date(order.created_at).toLocaleString("vi-VN");
-
+                  const primary = primaryOrderAction(order.status);
+                  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
                   return (
                     <tr
                       key={order.id}
-                      className="hover:bg-surface-soft/60 transition-colors group"
+                      onClick={() => setSelectedDrawerOrder(order)}
+                      className="hover:bg-surface-soft/60 transition-colors cursor-pointer"
                     >
-                      {/* Mã đơn */}
-                      <td className="py-3.5 px-4 font-mono font-extrabold text-foreground">
+                      <td className="py-2.5 px-4">
                         <button
-                          onClick={() => setSelectedDrawerOrder(order)}
-                          className="hover:text-primary transition-colors cursor-pointer text-left font-mono"
-                          title="Bấm để mở ngăn kéo chi tiết"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedDrawerOrder(order);
+                          }}
+                          className="font-mono font-semibold text-foreground hover:text-primary text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded"
+                          aria-label={`Xem chi tiết đơn #${order.id.slice(0, 8)}`}
                         >
                           #{order.id.slice(0, 8)}
                         </button>
+                        <div className="text-xs text-muted">{order.payment_method}</div>
                       </td>
-
-                      {/* Thời gian tương đối kèm tooltip đầy đủ */}
-                      <td className="py-3.5 px-4" title={isoDate}>
-                        <div className="flex flex-col">
-                          <span className="font-bold text-foreground">{getTimeAgo(order.created_at)}</span>
-                          <span className="text-[11px] text-muted">{new Date(order.created_at).toLocaleDateString("vi-VN")}</span>
-                        </div>
+                      <td className="py-2.5 px-4 whitespace-nowrap" title={new Date(order.created_at).toLocaleString("vi-VN")}>
+                        <div className="text-foreground">{timeAgo(order.created_at, fetchedAt)}</div>
+                        <div className="text-xs text-muted">{new Date(order.created_at).toLocaleDateString("vi-VN")}</div>
                       </td>
-
-                      {/* Chi nhánh */}
-                      <td className="py-3.5 px-4 font-semibold text-foreground truncate max-w-[140px]">
-                        {branchName}
-                      </td>
-
-                      {/* Phương thức thanh toán */}
-                      <td className="py-3.5 px-4">
-                        <span className="px-2 py-0.5 rounded-lg bg-surface-soft border border-border/80 font-bold text-muted text-[11px]">
-                          {order.payment_method}
-                        </span>
-                      </td>
-
-                      {/* Tổng tiền */}
-                      <td className="py-3.5 px-4 font-black text-primary-dark text-sm">
-                        <div>{formatCurrency(Number(order.total_amount) || 0)}</div>
+                      {showBranchColumn && (
+                        <td className="py-2.5 px-4 text-foreground whitespace-nowrap">{branchNameOf(order.branch_id)}</td>
+                      )}
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap tabular-nums">
+                        <div className="font-semibold text-foreground">{formatCurrency(Number(order.total_amount) || 0)}</div>
                         {Number(order.discount_amount) > 0 && (
-                          <div className="text-[10px] text-emerald-600 font-semibold font-mono">
-                            Voucher: -{formatCurrency(Number(order.discount_amount))}
-                          </div>
+                          <div className="text-xs text-success-dark">−{formatCurrency(Number(order.discount_amount))} voucher</div>
                         )}
                       </td>
-
-                      {/* Trạng thái */}
-                      <td className="py-3.5 px-4">
-                        <OrderStatusBadge status={order.status} />
+                      <td className="py-2.5 px-4">
+                        <OrderStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none whitespace-nowrap" />
                       </td>
-
-                      {/* Thao tác */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setSelectedDrawerOrder(order)}
-                            className="rounded-xl text-xs font-bold text-muted hover:text-foreground flex items-center gap-1"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Chi tiết</span>
-                          </Button>
-
-                          {order.status === "PENDING" && (
+                      <td className="py-2.5 px-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1">
+                          {primary && (
                             <Button
-                              variant="default"
                               size="sm"
                               disabled={isUpdatingStatus}
-                              onClick={() =>
-                                setActionConfirm({
-                                  order,
-                                  targetStatus: "CONFIRMED",
-                                  title: `Duyệt đơn #${order.id.slice(0, 8)}?`,
-                                  description: "Hệ thống sẽ gọi Saga trừ tồn kho thực tế (confirm-deduct).",
-                                })
-                              }
-                              className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white px-2.5"
+                              onClick={() => openConfirm(order, primary.target)}
+                              className="rounded-lg text-xs font-semibold h-8 px-3 bg-primary hover:bg-primary-dark text-white whitespace-nowrap"
                             >
-                              Duyệt
+                              {primary.label}
                             </Button>
                           )}
+                          <RowActionsMenu
+                            label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
+                            actions={[
+                              { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
+                              {
+                                label: "Đánh dấu đã thanh toán",
+                                icon: DollarSign,
+                                hidden: order.status !== "CONFIRMED",
+                                disabled: isUpdatingStatus,
+                                onClick: () => openConfirm(order, "PAID"),
+                              },
+                              {
+                                label: "Hủy đơn…",
+                                icon: XCircle,
+                                danger: true,
+                                hidden: !canCancel,
+                                disabled: isUpdatingStatus,
+                                onClick: () => openConfirm(order, "CANCELLED"),
+                              },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -572,41 +559,39 @@ function OrderListContent({ user }: { user: AuthUser }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
 
-        {/* PHÂN TRANG */}
         {data && data.totalPages > 1 && (
-          <div className="p-4 border-t border-border/80 flex items-center justify-between text-xs bg-surface-soft/40">
-            <span className="text-muted">
-              Hiển thị trang <strong>{data.page}</strong> / <strong>{data.totalPages}</strong> ({data.total} đơn)
+          <div className="px-4 py-3 border-t border-border flex items-center justify-between text-sm">
+            <span className="text-muted tabular-nums">
+              Trang {data.page}/{data.totalPages} · {data.total} đơn
             </span>
-
             <div className="flex items-center gap-1.5">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={data.page <= 1}
                 onClick={() => updateQueryParam({ page: data.page - 1 })}
-                className="rounded-xl h-8 text-xs font-bold flex items-center gap-1"
+                className="rounded-xl h-8 text-xs font-semibold flex items-center gap-1"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Trước
               </Button>
-
               <Button
                 variant="outline"
                 size="sm"
                 disabled={data.page >= data.totalPages}
                 onClick={() => updateQueryParam({ page: data.page + 1 })}
-                className="rounded-xl h-8 text-xs font-bold flex items-center gap-1"
+                className="rounded-xl h-8 text-xs font-semibold flex items-center gap-1"
               >
                 Sau <ChevronRight className="w-3.5 h-3.5" />
               </Button>
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
-      {/* NGĂN KÉO (DRAWER) CHI TIẾT ĐƠN HÀNG */}
+      {/* Ngăn kéo chi tiết đơn hàng */}
       {selectedDrawerOrder && (
         <OrderDetailDrawer
           isOpen={Boolean(selectedDrawerOrder)}
@@ -614,69 +599,44 @@ function OrderListContent({ user }: { user: AuthUser }) {
           order={selectedDrawerOrder}
           branchName={branches.find((b) => b.id === selectedDrawerOrder.branch_id)?.name}
           onUpdateStatus={async (orderId, targetStatus) => {
+            // Ngăn kéo đã có hộp thoại xác nhận riêng nên thực hiện luôn, không hỏi lại lần 2
             const orderToUpdate = data?.items.find((o) => o.id === orderId) || selectedDrawerOrder;
-            if (orderToUpdate) {
-              setActionConfirm({
-                order: orderToUpdate,
-                targetStatus,
-                title: `Xác nhận chuyển trạng thái sang ${targetStatus}?`,
-                description: `Cập nhật trạng thái đơn #${orderId.slice(0, 8)} sang ${targetStatus}.`,
-                isDangerous: targetStatus === "CANCELLED",
-              });
-            }
+            if (orderToUpdate) await executeStatusUpdate(orderToUpdate, targetStatus);
           }}
           isUpdatingStatus={isUpdatingStatus}
         />
       )}
 
-      {/* MODAL XÁC NHẬN HÀNH ĐỘNG HẬU QUẢ NGHIỆP VỤ */}
+      {/* Hộp thoại xác nhận */}
       {actionConfirm && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-surface rounded-3xl border border-border shadow-2xl p-6 max-w-md w-full space-y-4 animate-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h3 className="font-extrabold text-base text-foreground flex items-center gap-2">
-                {actionConfirm.isDangerous ? (
-                  <AlertCircle className="w-5 h-5 text-danger" />
-                ) : (
-                  <CheckCircle2 className="w-5 h-5 text-primary" />
-                )}
-                {actionConfirm.title}
-              </h3>
-              <button
-                onClick={() => setActionConfirm(null)}
-                className="text-muted hover:text-foreground"
-                aria-label="Đóng hộp thoại"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs sm:text-sm text-muted leading-relaxed">
-              {actionConfirm.description}
-            </p>
-
-            <div className="pt-2 flex items-center justify-end gap-2.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActionConfirm(null)}
-                className="rounded-xl text-xs font-semibold"
-              >
-                Hủy bỏ
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-confirm-title"
+        >
+          <div className="bg-surface rounded-2xl border border-border shadow-2xl p-5 max-w-sm w-full space-y-3">
+            <h3 id="order-confirm-title" className="font-semibold text-base text-foreground flex items-center gap-2">
+              {actionConfirm.isDangerous ? (
+                <AlertCircle className="w-5 h-5 text-danger" />
+              ) : (
+                <CheckCircle2 className="w-5 h-5 text-primary" />
+              )}
+              {actionConfirm.title}
+            </h3>
+            <p className="text-sm text-muted">{actionConfirm.description}</p>
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setActionConfirm(null)} className="rounded-xl text-xs font-semibold">
+                Quay lại
               </Button>
-
               <Button
                 variant={actionConfirm.isDangerous ? "destructive" : "default"}
                 size="sm"
                 disabled={isUpdatingStatus}
-                onClick={handleExecuteStatusUpdate}
-                className="rounded-xl text-xs font-bold"
+                onClick={() => executeStatusUpdate(actionConfirm.order, actionConfirm.targetStatus)}
+                className="rounded-xl text-xs font-semibold"
               >
-                {isUpdatingStatus ? (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  "Xác nhận thực hiện"
-                )}
+                {isUpdatingStatus ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : actionConfirm.confirmLabel}
               </Button>
             </div>
           </div>
