@@ -1,11 +1,30 @@
 import React, { useState } from "react";
-import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useNavigate, useLocation, Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
+import { PasswordInput } from "../../../components/ui/PasswordInput";
 import { Label } from "../../../components/ui/Label";
 import { authApi } from "../../../api/authApi";
-import { LogIn, AlertCircle } from "lucide-react";
+import { LogIn, AlertCircle, CheckCircle2 } from "lucide-react";
+
+/** Chỉ cho phép quay lại đường dẫn nội bộ (chặn open redirect kiểu //evil.com) */
+function safeInternalPath(path?: string | null): string | null {
+  if (!path || !path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return null;
+  if (path.startsWith("/login") || path.startsWith("/register") || path.startsWith("/forgot-password")) return null;
+  return path;
+}
+
+/** Ghép thông báo lỗi từ BE (có thể là mảng thông báo của class-validator) */
+function toMessage(msg: unknown, fallback: string): string {
+  if (Array.isArray(msg)) return msg.join(", ");
+  return typeof msg === "string" && msg ? msg : fallback;
+}
+
+/** Trang mặc định sau khi đăng nhập theo vai trò */
+function homeForRole(role?: string) {
+  return role && ["ADMIN", "BRANCH_MANAGER", "STAFF"].includes(role) ? "/admin" : "/";
+}
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -13,11 +32,16 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const { setAuth } = useAuthStore();
+  const { setAuth, isAuthenticated, user } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
-  const from = (location.state as any)?.from?.pathname || "/";
+  const stateFrom = (location.state as any)?.from;
+  const from =
+    safeInternalPath(stateFrom ? `${stateFrom.pathname || ""}${stateFrom.search || ""}` : null) ||
+    safeInternalPath(searchParams.get("redirect"));
+  const notice = (location.state as any)?.notice as string | undefined;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,18 +52,24 @@ export function LoginPage() {
       const data = await authApi.login({ email, password });
       setAuth(data.user, data.accessToken, data.refreshToken);
 
-      // Nếu là Admin, Quản lý chi nhánh hoặc Nhân viên: Mặc định chuyển hướng sang trang quản trị /admin
+      // Quay lại trang đang mở trước khi đăng nhập; nếu không có thì Admin/Quản lý/Nhân viên vào /admin, khách về trang chủ
       const isAdminRole = ["ADMIN", "BRANCH_MANAGER", "STAFF"].includes(data.user.role);
-      const targetPath = isAdminRole ? (from !== "/" ? from : "/admin") : from;
+      const targetPath = from && (isAdminRole || !from.startsWith("/admin")) ? from : homeForRole(data.user.role);
 
       navigate(targetPath, { replace: true });
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.";
-      setErrorMsg(msg);
+      setErrorMsg(
+        toMessage(err.response?.data?.message || err.message, "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.")
+      );
     } finally {
       setLoading(false);
     }
   };
+
+  // Đã đăng nhập thì không hiện form nữa
+  if (isAuthenticated && user && !loading) {
+    return <Navigate to={from || homeForRole(user.role)} replace />;
+  }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
@@ -53,6 +83,13 @@ export function LoginPage() {
             Hệ thống Cửa hàng Tiện lợi CSM Store
           </p>
         </div>
+
+        {notice && !errorMsg && (
+          <div className="p-3.5 rounded-2xl bg-success-pastel border border-primary/25 text-primary-dark text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-3.5 rounded-2xl bg-danger-pastel border border-danger/25 text-danger-dark text-xs flex items-center gap-2">
@@ -68,6 +105,7 @@ export function LoginPage() {
               id="login-email"
               type="email"
               required
+              autoComplete="email"
               placeholder="ten@csm.vn"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -75,10 +113,15 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="login-password">Mật khẩu</Label>
-            <Input
+            <div className="flex items-center justify-between">
+              <Label htmlFor="login-password">Mật khẩu</Label>
+              <Link to="/forgot-password" state={{ email }} className="text-xs text-primary font-semibold hover:underline">
+                Quên mật khẩu?
+              </Link>
+            </div>
+            <PasswordInput
               id="login-password"
-              type="password"
+              autoComplete="current-password"
               required
               placeholder="••••••••"
               value={password}

@@ -71,6 +71,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import("../modules/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import("../modules/auth/pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
+);
 const ProfilePage = lazy(() =>
   import("../modules/auth/pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
@@ -155,6 +158,10 @@ const router = createBrowserRouter([
       {
         path: "register",
         element: withSuspense(RegisterPage),
+      },
+      {
+        path: "forgot-password",
+        element: withSuspense(ForgotPasswordPage),
       },
       {
         path: "unauthorized",
