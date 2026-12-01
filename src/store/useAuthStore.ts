@@ -31,6 +31,35 @@ interface AuthState {
   toggleTestRole?: () => Promise<void>;
 }
 
+/**
+ * Dữ liệu gắn với một tài khoản lưu ở trình duyệt (giỏ hàng, sản phẩm yêu thích...).
+ * Các store tự đăng ký hàm xoá ở đây để tránh import vòng; gọi khi đăng xuất hoặc đổi sang tài khoản khác,
+ * để người đăng nhập sau không thấy dữ liệu của tài khoản trước.
+ */
+const userScopedResetters: Array<() => void> = [];
+export function registerUserScopedReset(fn: () => void) {
+  userScopedResetters.push(fn);
+}
+const USER_SCOPED_STORAGE_KEYS = ["csm-cart-storage", "csm-wishlist-storage"];
+function resetUserScopedData() {
+  queryClient.clear();
+  // Xoá cả bản lưu trên trình duyệt, phòng khi store chưa được nạp ở trang hiện tại
+  for (const key of USER_SCOPED_STORAGE_KEYS) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // private mode / bị chặn lưu trữ
+    }
+  }
+  for (const fn of userScopedResetters) {
+    try {
+      fn();
+    } catch {
+      // bỏ qua: một store lỗi không được chặn việc đăng xuất
+    }
+  }
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 const LOCAL_USER_KEY = "csm_auth_user";
 const LOCAL_TOKEN_KEY = "csm_access_token";
@@ -57,6 +86,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
     isAuthenticated: !!initialToken && !!initialUser,
 
     setAuth: (user, token, refreshToken) => {
+      const prevUserId = get().user?.id;
+      if (prevUserId && prevUserId !== user.id) {
+        // Đăng nhập thẳng sang tài khoản khác mà không qua đăng xuất
+        resetUserScopedData();
+      }
       localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(user));
       localStorage.setItem(LOCAL_TOKEN_KEY, token);
       if (refreshToken) {
@@ -100,8 +134,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       localStorage.removeItem(LOCAL_TOKEN_KEY);
       localStorage.removeItem(LOCAL_REFRESH_KEY);
       set({ user: null, token: null, refreshToken: null, isAuthenticated: false });
-      // Không để dữ liệu (hồ sơ, đơn hàng...) của tài khoản cũ hiện cho người đăng nhập sau
-      queryClient.clear();
+      // Không để dữ liệu (hồ sơ, đơn hàng, giỏ hàng, yêu thích...) của tài khoản cũ hiện cho người đăng nhập sau
+      resetUserScopedData();
     },
   };
 
@@ -152,12 +186,12 @@ if (typeof window !== "undefined") {
     if (!token || !user) {
       if (prev.isAuthenticated) {
         useAuthStore.setState({ user: null, token: null, refreshToken: null, isAuthenticated: false });
-        queryClient.clear();
+        resetUserScopedData();
       }
       return;
     }
     if (prev.user?.id && prev.user.id !== user.id) {
-      queryClient.clear();
+      resetUserScopedData();
     }
     useAuthStore.setState({ user, token, refreshToken, isAuthenticated: true });
   });

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { productApi } from "../api/productApi";
+import { registerUserScopedReset } from "./useAuthStore";
 
 interface WishlistState {
   productIds: string[];
@@ -54,3 +55,6 @@ export const useWishlistStore = create<WishlistState>()(
     }
   )
 );
+
+// Đăng xuất / đổi tài khoản: xoá danh sách yêu thích của tài khoản cũ khỏi trình duyệt
+registerUserScopedReset(() => useWishlistStore.setState({ productIds: [], synced: false }));
