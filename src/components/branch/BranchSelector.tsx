@@ -235,7 +235,7 @@ export function BranchSelector() {
       {/* Header Selector Trigger Button */}
       <button
         onClick={openModal}
-        className="group flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-2xl bg-surface-soft hover:bg-primary-tint/60 border border-border hover:border-primary/30 transition-all text-left max-w-[105px] xs:max-w-[130px] sm:max-w-[240px] shadow-sm min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="group flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-2xl bg-surface-soft hover:bg-primary-tint/60 border border-border hover:border-primary/30 transition-all text-left max-w-[150px] sm:max-w-[240px] shadow-sm min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         title="Nhấn để đổi chi nhánh mua hàng"
         aria-label={`Chi nhánh đang chọn: ${selectedBranch?.name || "Chưa chọn chi nhánh"}`}
       >
