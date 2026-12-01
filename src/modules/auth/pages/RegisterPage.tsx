@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
+import { PasswordInput } from "../../../components/ui/PasswordInput";
 import { Label } from "../../../components/ui/Label";
 import { authApi } from "../../../api/authApi";
 import { UserPlus, AlertCircle, CheckCircle2 } from "lucide-react";
@@ -17,7 +18,7 @@ export function RegisterPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const { setAuth } = useAuthStore();
+  const { setAuth, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -67,6 +68,11 @@ export function RegisterPage() {
       setLoading(false);
     }
   };
+
+  // Đã đăng nhập (và không phải vừa đăng ký xong) thì về trang chủ
+  if (isAuthenticated && !successMsg) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
@@ -137,9 +143,9 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="register-password">Mật khẩu (ít nhất 6 ký tự)</Label>
-            <Input
+            <PasswordInput
               id="register-password"
-              type="password"
+              autoComplete="new-password"
               required
               minLength={6}
               placeholder="••••••••"
@@ -150,9 +156,9 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="register-confirm-password">Xác nhận mật khẩu</Label>
-            <Input
+            <PasswordInput
               id="register-confirm-password"
-              type="password"
+              autoComplete="new-password"
               required
               minLength={6}
               placeholder="••••••••"

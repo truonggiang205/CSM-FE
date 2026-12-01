@@ -1,8 +1,10 @@
 import axios from "axios";
 import { useAuthStore } from "../store/useAuthStore";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1",
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
@@ -20,43 +22,54 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+/** Một lần refresh dùng chung cho mọi request 401 đồng thời */
+let refreshPromise: Promise<string | null> | null = null;
+
+function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+  const refreshToken = useAuthStore.getState().refreshToken;
+  if (!refreshToken) return Promise.resolve(null);
+  const pending: Promise<string | null> = axios
+    .post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
+    .then((res) => {
+      const { accessToken, refreshToken: newRefreshToken } = res.data || {};
+      if (!accessToken) return null;
+      useAuthStore.getState().setTokens(accessToken, newRefreshToken || refreshToken);
+      return accessToken as string;
+    })
+    .catch(() => null)
+    .finally(() => {
+      refreshPromise = null;
+    });
+  refreshPromise = pending;
+  return pending;
+}
+
+function forceLogout() {
+  useAuthStore.getState().logout();
+  if (window.location.pathname !== "/login") {
+    const from = window.location.pathname + window.location.search;
+    window.location.href = `/login?redirect=${encodeURIComponent(from)}`;
+  }
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    const isAuthEndpoint =
-      originalRequest?.url?.includes("/auth/login") ||
-      originalRequest?.url?.includes("/auth/register") ||
-      originalRequest?.url?.includes("/auth/refresh");
+    const url: string = originalRequest?.url || "";
+    const isAuthEndpoint = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout", "/auth/forgot-password", "/auth/reset-password"].some(
+      (p) => url.includes(p)
+    );
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true;
-      const refreshToken = useAuthStore.getState().refreshToken;
-
-      if (refreshToken) {
-        try {
-          const baseURL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
-          const res = await axios.post(`${baseURL}/auth/refresh`, { refreshToken });
-          const { accessToken, refreshToken: newRefreshToken } = res.data;
-
-          if (accessToken) {
-            useAuthStore.getState().setTokens(accessToken, newRefreshToken || refreshToken);
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-            return apiClient(originalRequest);
-          }
-        } catch (refreshErr) {
-          useAuthStore.getState().logout();
-          if (window.location.pathname !== "/login") {
-            window.location.href = "/login";
-          }
-          return Promise.reject(refreshErr);
-        }
+      const accessToken = await refreshAccessToken();
+      if (accessToken) {
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        return apiClient(originalRequest);
       }
-
-      useAuthStore.getState().logout();
-      if (window.location.pathname !== "/login") {
-        window.location.href = "/login";
-      }
+      forceLogout();
     }
 
     return Promise.reject(error);
