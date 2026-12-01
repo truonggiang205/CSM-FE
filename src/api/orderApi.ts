@@ -162,6 +162,13 @@ export const orderApi = {
     return mapBackendOrdersPageToFrontend(res.data);
   },
 
+  /** Chi tiết đơn cho trang "Đơn hàng của tôi": BE chỉ trả về khi người đang đăng nhập là chủ đơn (khác thì 404) */
+  getMyOrderById: async (id: string): Promise<Order> => {
+    const res = await apiClient.get<any>(`/orders/my/${id}`);
+    return mapBackendOrderToFrontend(res.data);
+  },
+
+  /** Chi tiết đơn cho khu quản trị (ADMIN xem mọi đơn, quản lý / nhân viên theo chi nhánh) */
   getOrderById: async (id: string): Promise<Order> => {
     const res = await apiClient.get<any>(`/orders/${id}`);
     return mapBackendOrderToFrontend(res.data);
