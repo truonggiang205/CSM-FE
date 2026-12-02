@@ -1,42 +1,18 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Package,
   Layers,
   AlertTriangle,
   XCircle,
-  Clock,
   Plus,
   Search,
   RotateCcw,
-  Store,
   ArrowUpDown,
-  Filter,
-  BarChart3,
-  PieChart as PieChartIcon,
   ChevronDown,
-  Lock,
-  Building2,
-  CheckCircle2,
   History,
-  ArrowRight,
-  TrendingUp,
-  TrendingDown,
 } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from "recharts";
 import { useInventoryDashboard, StockFilterStatus } from "../hooks/useInventoryDashboard";
-import { RestockModal } from "../components/RestockModal";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
@@ -47,16 +23,15 @@ import { inventoryApi } from "../../../api/inventoryApi";
 import { StockTransactionRecord } from "../../../types/inventory";
 
 export function InventoryPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const {
     branches,
-    products,
     activeBranchId,
     setActiveBranchId,
     isBranchManager,
     stats,
-    chartData,
     filteredInventory,
     searchTerm,
     setSearchTerm,
@@ -67,9 +42,7 @@ export function InventoryPage() {
     sortOrder,
     setSortOrder,
     isLoading,
-    isError,
     refetch,
-    restock,
   } = useInventoryDashboard();
 
   // Đọc params từ URL
@@ -113,18 +86,19 @@ export function InventoryPage() {
     [searchParams, setSearchParams]
   );
 
-  const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
-  const [restockProductId, setRestockProductId] = useState<string | undefined>(undefined);
-  const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
-
-  // Map tồn kho hiện tại để truyền cho RestockModal
-  const currentStockMap = useMemo(() => {
-    const map: Record<string, number> = {};
-    filteredInventory.forEach((item) => {
-      map[item.product_id] = item.quantity;
-    });
-    return map;
-  }, [filteredInventory]);
+  const openRestockPage = useCallback(
+    (productId?: string) => {
+      if (!productId) {
+        navigate("/admin/inventory/restock");
+        return;
+      }
+      const params = new URLSearchParams();
+      if (activeBranchId) params.set("branchId", activeBranchId);
+      params.set("productId", productId);
+      navigate(`/admin/inventory/restock?${params.toString()}`);
+    },
+    [activeBranchId, navigate]
+  );
 
   // Lịch sử giao dịch kho
   const [transactions, setTransactions] = useState<StockTransactionRecord[]>([]);
@@ -182,27 +156,8 @@ export function InventoryPage() {
       {/* Top Header & Branch Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
         <div>
-          <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25">
-              {isBranchManager ? "QUẢN LÝ CHI NHÁNH" : "QUẢN TRỊ VIÊN HỆ THỐNG"}
-            </span>
-
-            {/* Khóa chi nhánh cho Manager */}
-            {isBranchManager ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-primary-tint text-primary-dark border border-primary/25">
-                <Lock className="w-3 h-3 text-primary" />
-                Chi nhánh phụ trách: {activeBranch?.name} ({activeBranchId})
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-surface-soft text-foreground border border-border">
-                <Building2 className="w-3 h-3 text-primary" />
-                Chi nhánh đang xem: {activeBranch?.name}
-              </span>
-            )}
-          </div>
-
           <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-            Quản Lý Tồn Kho Chi Nhánh
+            Quản Lý Tồn Kho
           </h1>
           <p className="text-xs sm:text-sm text-muted mt-1">
             Theo dõi số lượng tồn thực tế, số lượng giữ chỗ tạm thời và phân bổ hàng hóa cho các cửa hàng.
@@ -225,7 +180,7 @@ export function InventoryPage() {
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    🏪 {b.name}
+                    {b.name}
                   </option>
                 ))}
               </select>
@@ -235,14 +190,11 @@ export function InventoryPage() {
           <Button
             variant="default"
             size="sm"
-            onClick={() => {
-              setRestockProductId(undefined);
-              setIsRestockModalOpen(true);
-            }}
+            onClick={() => openRestockPage()}
             className="rounded-xl text-xs font-bold flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white shadow-xs"
           >
             <Plus className="w-4 h-4" />
-            <span>+ Nhập hàng vào kho</span>
+            <span>Nhập hàng vào kho</span>
           </Button>
 
           <Button
@@ -429,7 +381,7 @@ export function InventoryPage() {
 
             {/* Desktop Table View */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-xs text-left" aria-label="Bảng tồn kho chi nhánh">
+              <table className="w-full text-xs text-left" aria-label="Bảng tồn kho">
                 <thead className="text-[11px] font-black uppercase text-muted bg-surface-soft border-b border-border">
                   <tr>
                     <th
@@ -534,10 +486,7 @@ export function InventoryPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => {
-                                setRestockProductId(item.product_id);
-                                setIsRestockModalOpen(true);
-                              }}
+                              onClick={() => openRestockPage(item.product_id)}
                               className="rounded-xl border-primary/25 hover:bg-primary-tint text-primary-dark text-xs font-bold h-8"
                             >
                               + Nhập thêm
@@ -593,10 +542,7 @@ export function InventoryPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => {
-                          setRestockProductId(item.product_id);
-                          setIsRestockModalOpen(true);
-                        }}
+                        onClick={() => openRestockPage(item.product_id)}
                         className="rounded-xl text-xs font-semibold gap-1.5 h-8 border-primary/30 text-primary-dark hover:bg-primary-tint"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -743,21 +689,6 @@ export function InventoryPage() {
           )}
         </Card>
       )}
-
-      {/* Restock Modal */}
-      <RestockModal
-        isOpen={isRestockModalOpen}
-        onClose={() => {
-          setIsRestockModalOpen(false);
-          setRestockProductId(undefined);
-          refetch();
-        }}
-        branch={activeBranch}
-        products={products}
-        currentStockMap={currentStockMap}
-        initialProductId={restockProductId}
-        onRestock={restock}
-      />
     </div>
   );
 }

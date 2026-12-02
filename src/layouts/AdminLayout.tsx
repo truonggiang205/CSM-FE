@@ -124,6 +124,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin": { title: "Tổng quan hệ thống" },
   "/admin/orders": { parent: { title: "Vận hành", href: "/admin/orders" }, title: "Quản lý đơn hàng" },
   "/admin/inventory": { parent: { title: "Vận hành", href: "/admin/inventory" }, title: "Quản lý tồn kho" },
+  "/admin/inventory/restock": { parent: { title: "Quản lý tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/storefront": { parent: { title: "Vận hành", href: "/admin/storefront" }, title: "Giao diện trang chủ" },
   "/admin/products": { parent: { title: "Hệ thống", href: "/admin/products" }, title: "Quản lý sản phẩm" },
   "/admin/vouchers": { parent: { title: "Hệ thống", href: "/admin/vouchers" }, title: "Quản lý voucher" },
