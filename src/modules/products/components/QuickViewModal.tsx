@@ -164,11 +164,13 @@ export function QuickViewModal({
 
               {/* Rating & SKU */}
               <div className="flex items-center gap-4 text-xs">
-                <div className="flex items-center gap-1 text-amber-500 font-bold">
-                  <Star className="w-4 h-4 fill-current text-amber-400" />
-                  <span>4.8</span>
-                  <span className="text-muted font-normal">(124 đánh giá)</span>
-                </div>
+                {typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0 && (
+                  <div className="flex items-center gap-1 text-amber-500 font-bold">
+                    <Star className="w-4 h-4 fill-current text-amber-400" />
+                    <span>{product.rating}</span>
+                    <span className="text-muted font-normal">({product.reviewsCount} đánh giá)</span>
+                  </div>
+                )}
                 {product.sku && (
                   <span className="font-mono text-muted text-[11px]">
                     SKU: {product.sku}

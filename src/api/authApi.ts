@@ -12,6 +12,18 @@ export interface RegisterPayload {
   fullName?: string;
   phone?: string;
   branch_id?: string;
+  /** Mã OTP 6 số gửi tới email */
+  otp?: string;
+}
+
+export interface SendRegisterOtpResponse {
+  message: string;
+  /** Server có bắt buộc OTP không (REGISTER_REQUIRE_EMAIL_OTP) */
+  required: boolean;
+  /** Số giây trước khi được gửi lại mã */
+  resendAfter: number;
+  /** Chỉ có khi server chưa cấu hình email (môi trường dev) */
+  devCode?: string;
 }
 
 export interface LoginResponse {
@@ -43,9 +55,27 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface ForgotPasswordResponse {
+  message: string;
+  /** Chỉ có khi server chưa cấu hình email (môi trường dev) */
+  devCode?: string;
+}
+
+export interface ResetPasswordPayload {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
 export const authApi = {
   login: async (payload: LoginPayload): Promise<LoginResponse> => {
     const res = await apiClient.post<LoginResponse>("/auth/login", payload);
+    return res.data;
+  },
+
+  /** Bước 1 đăng ký: gửi mã OTP xác thực email */
+  sendRegisterOtp: async (email: string): Promise<SendRegisterOtpResponse> => {
+    const res = await apiClient.post<SendRegisterOtpResponse>("/auth/register/send-otp", { email });
     return res.data;
   },
 
@@ -69,8 +99,24 @@ export const authApi = {
     return res.data;
   },
 
-  changePassword: async (payload: ChangePasswordPayload): Promise<{ message: string }> => {
-    const res = await apiClient.patch<{ message: string }>("/auth/change-password", payload);
+  /** Đổi mật khẩu: server đăng xuất các thiết bị khác và trả cặp token mới cho phiên này */
+  changePassword: async (
+    payload: ChangePasswordPayload
+  ): Promise<{ message: string; accessToken?: string; refreshToken?: string }> => {
+    const res = await apiClient.patch<{ message: string; accessToken?: string; refreshToken?: string }>(
+      "/auth/change-password",
+      payload
+    );
+    return res.data;
+  },
+
+  forgotPassword: async (email: string): Promise<ForgotPasswordResponse> => {
+    const res = await apiClient.post<ForgotPasswordResponse>("/auth/forgot-password", { email });
+    return res.data;
+  },
+
+  resetPassword: async (payload: ResetPasswordPayload): Promise<{ message: string }> => {
+    const res = await apiClient.post<{ message: string }>("/auth/reset-password", payload);
     return res.data;
   },
 

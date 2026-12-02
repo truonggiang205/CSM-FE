@@ -74,6 +74,9 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import("../modules/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import("../modules/auth/pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
+);
 const ProfilePage = lazy(() =>
   import("../modules/auth/pages/ProfilePage").then((m) => ({ default: m.ProfilePage }))
 );
@@ -177,6 +180,10 @@ const router = createBrowserRouter([
         element: withSuspense(RegisterPage),
       },
       {
+        path: "forgot-password",
+        element: withSuspense(ForgotPasswordPage),
+      },
+      {
         path: "unauthorized",
         element: withSuspense(UnauthorizedPage),
       },
@@ -224,12 +231,13 @@ const router = createBrowserRouter([
             element: withSuspense(ProfilePage),
           },
           {
+            // Nhân viên được xem tồn kho chi nhánh mình (chỉ đọc, không nhập kho)
+            path: "inventory",
+            element: withSuspense(InventoryPage),
+          },
+          {
             element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "ADMIN"]} />,
             children: [
-              {
-                path: "inventory",
-                element: withSuspense(InventoryPage),
-              },
               {
                 path: "inventory/restock",
                 element: withSuspense(RestockPage),
