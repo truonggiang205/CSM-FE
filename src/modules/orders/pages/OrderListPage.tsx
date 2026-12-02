@@ -14,8 +14,6 @@ import {
   DollarSign,
   XCircle,
   X,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Eye,
   Lock,
@@ -31,6 +29,7 @@ import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
 import { Skeleton } from "../../../components/ui/Skeleton";
+import { Pagination } from "../../../components/ui/Pagination";
 
 type AuthUser = NonNullable<ReturnType<typeof useAuthStore.getState>["user"]>;
 
@@ -59,6 +58,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const fromDate = searchParams.get("fromDate") || "";
   const toDate = searchParams.get("toDate") || "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const rawLimit = Number(searchParams.get("limit"));
+  const pageSize = [10, 20, 50].includes(rawLimit) ? rawLimit : 10;
 
   // Local state for immediate typing input
   const [searchInput, setSearchInput] = useState(searchQuery);
@@ -103,7 +104,13 @@ function OrderListContent({ user }: { user: AuthUser }) {
     (updates: Record<string, string | number | null>) => {
       const next = new URLSearchParams(searchParams);
       Object.entries(updates).forEach(([key, val]) => {
-        if (val === null || val === "" || (key === "status" && val === "ALL") || (key === "page" && val === 1)) {
+        if (
+          val === null ||
+          val === "" ||
+          (key === "status" && val === "ALL") ||
+          (key === "page" && val === 1) ||
+          (key === "limit" && val === 10)
+        ) {
           next.delete(key);
         } else {
           next.set(key, String(val));
@@ -134,7 +141,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     try {
       const params: any = {
         page,
-        limit: 10,
+        limit: pageSize,
       };
 
       if (statusFilter !== "ALL") params.status = statusFilter;
@@ -164,7 +171,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, branchFilter, searchQuery, fromDate, toDate, isAdmin]);
+  }, [page, pageSize, statusFilter, branchFilter, searchQuery, fromDate, toDate, isAdmin]);
 
   useEffect(() => {
     fetchOrders();
@@ -575,34 +582,15 @@ function OrderListContent({ user }: { user: AuthUser }) {
         )}
 
         {/* PHÂN TRANG */}
-        {data && data.totalPages > 1 && (
-          <div className="p-4 border-t border-border/80 flex items-center justify-between text-xs bg-surface-soft/40">
-            <span className="text-muted">
-              Hiển thị trang <strong>{data.page}</strong> / <strong>{data.totalPages}</strong> ({data.total} đơn)
-            </span>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.page <= 1}
-                onClick={() => updateQueryParam({ page: data.page - 1 })}
-                className="rounded-xl h-8 text-xs font-bold flex items-center gap-1"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Trước
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.page >= data.totalPages}
-                onClick={() => updateQueryParam({ page: data.page + 1 })}
-                className="rounded-xl h-8 text-xs font-bold flex items-center gap-1"
-              >
-                Sau <ChevronRight className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          </div>
+        {data && data.total > 0 && (
+          <Pagination
+            page={data.page}
+            pageSize={pageSize}
+            total={data.total}
+            onPageChange={(p) => updateQueryParam({ page: p })}
+            onPageSizeChange={(size) => updateQueryParam({ limit: size, page: 1 })}
+            className="px-4 py-3 border-t border-border/80 bg-surface-soft/40"
+          />
         )}
       </Card>
 

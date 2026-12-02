@@ -24,6 +24,7 @@ import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
+import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { useAuthStore } from "../../../store/useAuthStore";
 
 interface BranchFormData {
@@ -58,7 +59,7 @@ export function BranchesPage() {
 
   // Phân trang
   const [page, setPage] = useState(1);
-  const pageSize = 8;
+  const [pageSize, setPageSize] = useState(10);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -258,8 +259,7 @@ export function BranchesPage() {
     setPage(1);
   }, [searchQuery, statusFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredBranches.length / pageSize));
-  const paginatedBranches = filteredBranches.slice((page - 1) * pageSize, page * pageSize);
+  const paginatedBranches = paginate(filteredBranches, page, pageSize);
 
   // Thống kê nhanh
   const stats = useMemo(() => {
@@ -652,49 +652,17 @@ export function BranchesPage() {
             </div>
 
             {/* Phân trang */}
-            {totalPages > 1 && (
-              <div className="p-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
-                <div>
-                  Hiển thị {(page - 1) * pageSize + 1} - {Math.min(page * pageSize, filteredBranches.length)} trong tổng số {filteredBranches.length} chi nhánh
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-8 px-2.5 rounded-lg text-xs font-semibold"
-                  >
-                    Trước
-                  </Button>
-
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPage(p)}
-                      className={`h-8 w-8 rounded-lg text-xs font-bold transition-all ${
-                        p === page
-                          ? "bg-primary text-white shadow-xs"
-                          : "text-foreground hover:bg-surface-soft border border-border/60"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="h-8 px-2.5 rounded-lg text-xs font-semibold"
-                  >
-                    Sau
-                  </Button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={filteredBranches.length}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              className="px-4 py-3 border-t border-border bg-surface-soft/40"
+            />
           </>
         )}
       </Card>

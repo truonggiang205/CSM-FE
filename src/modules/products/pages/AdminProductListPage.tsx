@@ -146,7 +146,7 @@ export function AdminProductListPage() {
   const pageParam = parseInt(searchParams.get("page") || "1", 10);
   const page = isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
   const sizeParam = parseInt(searchParams.get("size") || "10", 10);
-  const pageSize = [5, 10, 20, 50].includes(sizeParam) ? sizeParam : 10;
+  const pageSize = [10, 20, 50].includes(sizeParam) ? sizeParam : 10;
 
   // Xem chi tiết, tạm ngưng / mở bán lại
   const [viewingProduct, setViewingProduct] = useState<Product | null>(null);
@@ -919,7 +919,7 @@ export function AdminProductListPage() {
             total={filteredProducts.length}
             onPageChange={(p) => updateSearchParam("page", String(p))}
             onPageSizeChange={(size) => updateSearchParam("size", String(size))}
-            unit="sản phẩm"
+            className="pt-3 border-t border-border"
           />
         )}
       </Card>

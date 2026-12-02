@@ -42,6 +42,7 @@ import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
 import { Skeleton } from "../../../components/ui/Skeleton";
+import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { StockTransactionRecord } from "../../../types/inventory";
 
@@ -148,16 +149,19 @@ export function InventoryPage() {
     }
   }, [activeTab, loadTransactions]);
 
-  // Phân trang danh sách tồn kho
+  // Phân trang danh sách tồn kho & lịch sử giao dịch
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState(10);
+  const [txPage, setTxPage] = useState(1);
+  const [txPageSize, setTxPageSize] = useState(10);
 
   useEffect(() => {
     setPage(1);
   }, [searchTerm, statusFilter, activeBranchId, sortField, sortOrder]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredInventory.length / pageSize));
-  const paginatedInventory = filteredInventory.slice((page - 1) * pageSize, page * pageSize);
+  const paginatedInventory = paginate(filteredInventory, page, pageSize);
+  const orderedTransactions = useMemo(() => [...transactions].reverse(), [transactions]);
+  const paginatedTransactions = paginate(orderedTransactions, txPage, txPageSize);
 
   const handleToggleSort = (field: "name" | "quantity" | "available") => {
     const nextOrder = sortField === field && sortOrder === "asc" ? "desc" : "asc";
@@ -605,33 +609,17 @@ export function InventoryPage() {
             </div>
 
             {/* Phân trang */}
-            {totalPages > 1 && (
-              <div className="p-4 border-t border-border flex items-center justify-between text-xs bg-surface-soft/40">
-                <span className="text-muted">
-                  Trang <b>{page}</b> / <b>{totalPages}</b> ({filteredInventory.length} mặt hàng)
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="rounded-xl h-8 text-xs font-semibold"
-                  >
-                    &larr; Trước
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="rounded-xl h-8 text-xs font-semibold"
-                  >
-                    Sau &rarr;
-                  </Button>
-                </div>
-              </div>
-            )}
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              total={filteredInventory.length}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
+              className="px-4 py-3 border-t border-border bg-surface-soft/40"
+            />
           </Card>
         </>
       ) : (
@@ -689,7 +677,7 @@ export function InventoryPage() {
                     </td>
                   </tr>
                 ) : (
-                  transactions.slice(-25).reverse().map((tx) => {
+                  paginatedTransactions.map((tx) => {
                     const isPlus = tx.type === "IN";
                     const isMinus = tx.type === "OUT";
                     return (
@@ -740,6 +728,19 @@ export function InventoryPage() {
               </tbody>
             </table>
           </div>
+          {!loadingTx && (
+            <Pagination
+              page={txPage}
+              pageSize={txPageSize}
+              total={orderedTransactions.length}
+              onPageChange={setTxPage}
+              onPageSizeChange={(size) => {
+                setTxPageSize(size);
+                setTxPage(1);
+              }}
+              className="px-4 py-3 border-t border-border bg-surface-soft/40"
+            />
+          )}
         </Card>
       )}
 
