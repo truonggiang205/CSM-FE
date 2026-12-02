@@ -73,7 +73,7 @@ export function AdminFlashSaleListPage() {
   const [sortBy, setSortBy] = useState<"START_DESC" | "START_ASC" | "CREATED_DESC" | "NAME_ASC">("START_DESC");
   const [pageError, setPageError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   const [detailCampaign, setDetailCampaign] = useState<FlashSaleCampaign | null>(null);
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
 
@@ -867,8 +867,7 @@ export function AdminFlashSaleListPage() {
             setPageSize(size);
             setPage(1);
           }}
-          unit="ca"
-          className="pt-2"
+          className="pt-3 border-t border-border"
         />
       </div>
 

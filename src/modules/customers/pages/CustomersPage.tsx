@@ -19,6 +19,7 @@ import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Badge } from "../../../components/ui/Badge";
+import { Pagination, paginate } from "../../../components/ui/Pagination";
 
 export function CustomersPage() {
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -29,7 +30,7 @@ export function CustomersPage() {
 
   // Phân trang
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState(10);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -74,8 +75,7 @@ export function CustomersPage() {
     setPage(1);
   }, [searchQuery, selectedRole]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
-  const paginatedUsers = filteredUsers.slice((page - 1) * pageSize, page * pageSize);
+  const paginatedUsers = paginate(filteredUsers, page, pageSize);
 
   // Thống kê người dùng theo vai trò
   const counts = useMemo(() => {
@@ -325,53 +325,17 @@ export function CustomersPage() {
         </div>
 
         {/* Phân trang người dùng */}
-        <div className="p-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted bg-surface-soft/40">
-          <div>
-            Trang <b className="text-foreground">{page}</b> / <b className="text-foreground">{totalPages}</b> (Tổng <b className="text-foreground">{filteredUsers.length}</b> người dùng)
-          </div>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-xl h-8 text-xs font-semibold"
-              >
-                &larr; Trước
-              </Button>
-              <div className="flex items-center gap-1 px-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
-                  .map((p, idx, arr) => (
-                    <span key={p} className="flex items-center">
-                      {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-1 text-muted">...</span>}
-                      <button
-                        type="button"
-                        onClick={() => setPage(p)}
-                        className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          page === p
-                            ? "bg-primary text-white shadow-2xs"
-                            : "text-muted hover:text-foreground hover:bg-surface"
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    </span>
-                  ))}
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-xl h-8 text-xs font-semibold"
-              >
-                Sau &rarr;
-              </Button>
-            </div>
-          )}
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={filteredUsers.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          className="px-4 py-3 border-t border-border bg-surface-soft/40"
+        />
       </Card>
     </div>
   );

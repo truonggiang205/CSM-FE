@@ -488,8 +488,7 @@ export function AdminVoucherListPage() {
           total={filteredVouchers.length}
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
-          unit="voucher"
-          className="border-t border-border px-5 py-3"
+          className="border-t border-border px-4 py-3 bg-surface-soft/40"
         />
       </div>
 
