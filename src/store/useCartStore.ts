@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { registerUserScopedReset } from "./useAuthStore";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { Product } from "../types/product";
 import { Combo } from "../api/comboApi";
@@ -214,3 +215,6 @@ export const useCartStore = create<CartState>()(
     }
   )
 );
+
+// Đăng xuất / đổi tài khoản: giỏ hàng của tài khoản cũ không đi theo sang tài khoản sau
+registerUserScopedReset(() => useCartStore.setState({ items: [], isOpen: false }));

@@ -359,7 +359,7 @@ export function SpinWheel() {
               <span>
                 {hasSpunToday
                   ? "Bạn đã dùng hết lượt quay hôm nay. Hãy quay lại vào ngày mai nhé!"
-                  : "Mỗi khách hàng có 1 lượt quay miễn phí mỗi ngày (lưu tại trình duyệt)."}
+                  : "Bạn có 1 lần quay mỗi ngày."}
               </span>
             </div>
 

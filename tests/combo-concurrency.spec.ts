@@ -1,4 +1,5 @@
 import { test, expect, APIRequestContext } from "@playwright/test";
+import { registerViaApi } from "./helpers/register";
 
 /**
  * Issue #25: nhiều khách đặt cùng lúc combo/sản phẩm chỉ còn số lượng giới hạn.
@@ -22,8 +23,10 @@ async function login(request: APIRequestContext, email: string, password: string
 
 async function registerCustomer(request: APIRequestContext, idx: number, stamp: number) {
   const email = `cust_race_${stamp}_${idx}@csm.vn`;
-  const res = await request.post(`${API_URL}/auth/register`, {
-    data: { fullName: `Khách đua ${idx}`, email, password: "Password@123" },
+  const res = await registerViaApi(request, API_URL, {
+    fullName: `Khách đua ${idx}`,
+    email,
+    password: "Password@123",
   });
   expect(res.ok(), `Đăng ký ${email} thất bại: ${res.status()}`).toBeTruthy();
   return (await res.json()).accessToken as string;

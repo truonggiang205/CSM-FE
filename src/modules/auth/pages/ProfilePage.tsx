@@ -494,6 +494,7 @@ function PasswordField({
 }
 
 function ChangePasswordCard() {
+  const setTokens = useAuthStore((s) => s.setTokens);
   const [isOpen, setIsOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -512,10 +513,12 @@ function ChangePasswordCard() {
 
   const mutation = useMutation({
     mutationFn: authApi.changePassword,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Server đã thu hồi các phiên cũ: dùng cặp token mới cho phiên hiện tại
+      if (data.accessToken) setTokens(data.accessToken, data.refreshToken);
       reset();
       setIsOpen(false);
-      setSuccessMsg("Đổi mật khẩu thành công! Lần đăng nhập sau hãy dùng mật khẩu mới nhé 🔐");
+      setSuccessMsg("Đổi mật khẩu thành công! Các thiết bị khác đã được đăng xuất 🔐");
     },
     onError: (err) => setFormError(getErrorMessage(err, "Không thể đổi mật khẩu. Vui lòng thử lại.")),
   });
@@ -532,8 +535,9 @@ function ChangePasswordCard() {
 
   return (
     <section
+      id="doi-mat-khau"
       aria-labelledby="password-title"
-      className="bg-surface border border-border rounded-3xl p-6 shadow-card space-y-4"
+      className="bg-surface border border-border rounded-3xl p-6 shadow-card space-y-4 scroll-mt-28"
     >
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-border/70">
         <h2 id="password-title" className="text-base font-bold text-foreground flex items-center gap-2">
@@ -845,6 +849,16 @@ export function ProfilePage() {
     logout();
     navigate("/login");
   };
+
+  // Vào từ menu tài khoản "Đổi mật khẩu" (#doi-mat-khau): cuộn tới thẻ bảo mật và đặt con trỏ vào ô mật khẩu
+  useEffect(() => {
+    if (!profile || location.hash !== "#doi-mat-khau") return;
+    const id = window.setTimeout(() => {
+      document.getElementById("doi-mat-khau")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("pw-current")?.focus({ preventScroll: true });
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [profile, location.hash]);
 
   if (isLoading) {
     return (

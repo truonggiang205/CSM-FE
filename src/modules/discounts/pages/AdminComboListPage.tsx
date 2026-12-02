@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Layers,
   Plus,
-  RefreshCw,
   Search,
   ToggleLeft,
   ToggleRight,
@@ -30,6 +28,8 @@ import { branchApi } from "../../../api/branchApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { NumberInput } from "../../../components/ui/NumberInput";
+import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
+import { FilterTabs } from "../../../components/admin/FilterTabs";
 import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
 import { formatDateTimeVN, toDateTimeLocalValue } from "../../../lib/datetime";
@@ -479,73 +479,55 @@ export function AdminComboListPage() {
   }, [combos, searchQuery, statusFilter]);
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-2xl bg-primary-tint border border-primary/25 flex items-center justify-center text-primary">
-              <Layers className="w-5 h-5" />
-            </span>
-            <span>Quản Lý Combo Khuyến Mãi</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-muted mt-1">
-            Tạo các gói Combo ghép món ưu đãi để tăng giá trị đơn hàng (Up-sell & Cross-sell).
-          </p>
-        </div>
+    <div className="max-w-7xl mx-auto space-y-4">
+      <PageHeader
+        title="Combo"
+        actions={
+          <>
+            <RefreshButton
+              onClick={() => {
+                fetchCombos();
+                fetchStock();
+              }}
+              loading={loading}
+              label="Làm mới danh sách combo"
+            />
+            <Button onClick={openCreateModal} className="h-9 rounded-xl gap-1.5 text-sm font-semibold">
+              <Plus className="w-4 h-4" />
+              <span>Tạo combo</span>
+            </Button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              fetchCombos();
-              fetchStock();
-            }}
-            className="rounded-xl gap-1.5"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Làm mới</span>
-          </Button>
-          <Button onClick={openCreateModal} className="rounded-xl gap-1.5 shadow-sm">
-            <Plus className="w-4 h-4" />
-            <span>Tạo Combo Mới</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <Card className="p-4 flex flex-col sm:flex-row gap-3 items-center justify-between rounded-2xl">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+      <div className="flex flex-col md:flex-row gap-3 md:items-center">
+        <FilterTabs
+          options={[
+            { value: "ALL", label: "Tất cả", count: combos.length },
+            { value: "ACTIVE", label: "Đang mở bán", count: combos.filter((c) => c.is_active).length, tone: "success" },
+            { value: "INACTIVE", label: "Tạm tắt", count: combos.filter((c) => !c.is_active).length },
+          ]}
+          value={statusFilter}
+          onChange={(v) => {
+            setStatusFilter(v as typeof statusFilter);
+            setPage(1);
+          }}
+          ariaLabel="Lọc combo theo trạng thái"
+        />
+        <div className="relative w-full md:w-64 md:ml-auto">
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
-            placeholder="Tìm theo tên combo..."
+            placeholder="Tìm tên combo…"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setPage(1);
             }}
-            className="pl-10 rounded-xl bg-surface-soft text-xs"
+            aria-label="Tìm combo"
+            className="pl-9 h-9 rounded-xl text-sm"
           />
         </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          {(["ALL", "ACTIVE", "INACTIVE"] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                statusFilter === st
-                  ? "bg-primary-tint text-primary-dark border-primary/30"
-                  : "bg-surface text-muted border-border hover:bg-surface-soft"
-              }`}
-            >
-              {st === "ALL" ? "Tất cả" : st === "ACTIVE" ? "Đang mở bán" : "Tạm tắt"}
-            </button>
-          ))}
-        </div>
-      </Card>
+      </div>
 
       {/* Combo List */}
       {loading ? (
@@ -558,7 +540,7 @@ export function AdminComboListPage() {
         <Card className="p-12 text-center rounded-3xl space-y-3">
           <Package className="w-10 h-10 text-muted mx-auto" />
           <h3 className="font-bold text-base text-foreground">Chưa có Combo nào</h3>
-          <p className="text-xs text-muted">Nhấn "+ Tạo Combo Mới" để thiết lập gói combo đầu tiên.</p>
+          <p className="text-xs text-muted">Bấm "Tạo combo" để thêm gói đầu tiên.</p>
         </Card>
       ) : (
         <div className="space-y-4">

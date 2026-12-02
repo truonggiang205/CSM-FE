@@ -36,60 +36,6 @@ import { Skeleton } from "../../../components/ui/Skeleton";
 import { ProductCard } from "../components/ProductCard";
 import { ProductImage } from "../../../components/ui/ProductImage";
 
-export interface ProductExtraDetails {
-  origin: string;
-  brand: string;
-  manufacturer: string;
-  certification: string;
-  servingSize: string;
-  calories: string;
-  protein: string;
-  carbs: string;
-  fat: string;
-  sodium: string;
-  sugar: string;
-  ingredients: string[];
-  storageInstructions: string[];
-  usageInstructions: string[];
-  warnings: string[];
-}
-
-const mockDefaultProductExtra: ProductExtraDetails = {
-  origin: "Việt Nam",
-  brand: "CSM Select / Premium Local",
-  manufacturer: "Công ty Cổ phần Thực phẩm Tiện lợi CSM Việt Nam",
-  certification: "HACCP & ISO 22000:2018, Chuẩn Vệ sinh An toàn Thực phẩm",
-  servingSize: "100g / 1 phần ăn",
-  calories: "215 kcal",
-  protein: "7.8 g",
-  carbs: "28.5 g",
-  fat: "4.2 g",
-  sodium: "320 mg",
-  sugar: "5.1 g",
-  ingredients: [
-    "Nguyên liệu tươi chọn lọc loại 1",
-    "Nước tinh khiết qua hệ thống lọc RO",
-    "Gia vị tự nhiên tiêu chuẩn cao cấp",
-    "Không sử dụng phẩm màu tổng hợp độc hại",
-    "Không chất bảo quản vượt ngưỡng cho phép",
-  ],
-  storageInstructions: [
-    "Bảo quản ở nhiệt độ 2°C - 8°C (đối với thực phẩm tươi & đồ mát)",
-    "Nhiệt độ phòng thoáng mát 22°C - 26°C (đối với đồ khô & bánh kẹo)",
-    "Tránh ánh nắng mặt trời chiếu trực tiếp",
-    "Sau khi mở bao bì, nên sử dụng trong vòng 24 giờ",
-  ],
-  usageInstructions: [
-    "Dùng trực tiếp sau khi mở bao bì hoặc hâm nóng bằng lò vi sóng trong 1-2 phút",
-    "Ngon hơn khi dùng kèm đồ uống ướp lạnh CSM",
-    "Kiểm tra hạn sử dụng in trên bao bì trước khi dùng",
-  ],
-  warnings: [
-    "Không sử dụng sản phẩm khi quá hạn sử dụng hoặc bao bì bị rách, xẹp",
-    "Sản phẩm có thể chứa thành phần đậu phộng, trứng hoặc sữa đối với người có cơ địa dị ứng",
-  ],
-};
-
 type DetailTab = "description" | "nutrition" | "storage";
 
 export function ProductDetailPage() {
@@ -365,6 +311,39 @@ export function ProductDetailPage() {
     ? Math.round(((originalPrice - salePrice) / originalPrice) * 100)
     : 0;
 
+
+  // ===== Thông tin chi tiết thật của sản phẩm (admin nhập ở form sản phẩm) =====
+  const details = product.details || {};
+  const lines = (v?: string) => (v || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  const originFacts = [
+    { label: "Xuất xứ", value: details.origin },
+    { label: "Thương hiệu", value: details.brand },
+    { label: "Nhà sản xuất", value: details.manufacturer },
+    { label: "Chứng nhận", value: details.certification },
+  ].filter((f): f is { label: string; value: string } => Boolean(f.value));
+  const nutritionFacts = [
+    { label: "Năng lượng", value: details.calories },
+    { label: "Chất đạm", value: details.protein },
+    { label: "Carbohydrate", value: details.carbs },
+    { label: "Chất béo", value: details.fat },
+    { label: "Natri", value: details.sodium },
+    { label: "Đường", value: details.sugar },
+  ].filter((f): f is { label: string; value: string } => Boolean(f.value));
+  const ingredients = lines(details.ingredients);
+  const storageLines = lines(details.storage);
+  const usageLines = lines(details.usage);
+  const warningLines = lines(details.warnings);
+  const detailTabs: { key: DetailTab; label: string; icon: typeof Info }[] = [
+    { key: "description", label: "Mô tả & Nguồn gốc", icon: Info },
+    ...(nutritionFacts.length > 0 || ingredients.length > 0
+      ? [{ key: "nutrition" as DetailTab, label: "Dinh dưỡng & Thành phần", icon: Sparkles }]
+      : []),
+    ...(storageLines.length > 0 || usageLines.length > 0 || warningLines.length > 0
+      ? [{ key: "storage" as DetailTab, label: "Bảo quản & Sử dụng", icon: HeartHandshake }]
+      : []),
+  ];
+  const currentTab: DetailTab = detailTabs.some((t) => t.key === activeTab) ? activeTab : "description";
+
   return (
     <div className="container mx-auto px-4 sm:px-6 py-8 max-w-6xl space-y-10">
       {/* ================= BREADCRUMBS ================= */}
@@ -476,12 +455,16 @@ export function ProductDetailPage() {
 
             {/* Rating & Stock Summary */}
             <div className="flex flex-wrap items-center gap-3 mb-6">
-              <div className="flex items-center px-2.5 py-0.5 rounded-full bg-warning-pastel border border-warning/25 text-warning-dark text-xs font-bold">
-                <Star className="w-3.5 h-3.5 fill-current mr-1 text-amber-500" />
-                <span>4.8</span>
-                <span className="text-muted font-normal ml-1">(120 đánh giá)</span>
-              </div>
-              <span className="text-muted text-xs">&bull;</span>
+              {typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0 && (
+                <>
+                  <div className="flex items-center px-2.5 py-0.5 rounded-full bg-warning-pastel border border-warning/25 text-warning-dark text-xs font-bold">
+                    <Star className="w-3.5 h-3.5 fill-current mr-1 text-amber-500" />
+                    <span>{product.rating}</span>
+                    <span className="text-muted font-normal ml-1">({product.reviewsCount} đánh giá)</span>
+                  </div>
+                  <span className="text-muted text-xs">&bull;</span>
+                </>
+              )}
 
               {/* Tồn kho tại chi nhánh đang chọn */}
               {isOutOfStock ? (
@@ -653,47 +636,32 @@ export function ProductDetailPage() {
       </div>
 
       {/* ================= DETAILED TABS SECTION ================= */}
+      {/* Chỉ hiện tab có dữ liệu thật do admin nhập ở form sản phẩm (products.details) */}
       <div className="bg-surface rounded-3xl border border-border shadow-card p-6 sm:p-8 space-y-6">
         {/* Tab Headers */}
         <div className="flex items-center gap-2 border-b border-border/80 pb-3 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab("description")}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-              activeTab === "description"
-                ? "bg-primary text-white shadow-xs"
-                : "text-muted hover:bg-surface-soft hover:text-foreground"
-            }`}
-          >
-            <Info className="w-4 h-4" />
-            <span>Mô tả & Nguồn gốc</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("nutrition")}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-              activeTab === "nutrition"
-                ? "bg-primary text-white shadow-xs"
-                : "text-muted hover:bg-surface-soft hover:text-foreground"
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Dinh dưỡng & Thành phần</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("storage")}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
-              activeTab === "storage"
-                ? "bg-primary text-white shadow-xs"
-                : "text-muted hover:bg-surface-soft hover:text-foreground"
-            }`}
-          >
-            <HeartHandshake className="w-4 h-4" />
-            <span>Bảo quản & Sử dụng</span>
-          </button>
+          {detailTabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold transition-all flex items-center gap-2 ${
+                  currentTab === tab.key
+                    ? "bg-primary text-white shadow-xs"
+                    : "text-muted hover:bg-surface-soft hover:text-foreground"
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Tab Content */}
         <AnimatePresence mode="wait">
-          {activeTab === "description" && (
+          {currentTab === "description" && (
             <motion.div
               key="desc"
               initial={{ opacity: 0, y: 8 }}
@@ -702,32 +670,21 @@ export function ProductDetailPage() {
               className="space-y-4 text-xs sm:text-sm leading-relaxed text-muted"
             >
               <h3 className="font-bold text-foreground text-base">Thông Tin Chi Tiết Sản Phẩm</h3>
-              <p>
-                {product.description ||
-                  "Sản phẩm được tuyển chọn nghiêm ngặt theo tiêu chuẩn an toàn thực phẩm quốc tế. Quy trình kiểm định khép kín từ khâu tiếp nhận nguyên liệu đến lưu trữ tại hệ thống tủ mát đạt chuẩn tại các cửa hàng CSM trên toàn hệ thống."}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70">
-                  <span className="block text-[11px] text-muted">Xuất xứ:</span>
-                  <span className="font-bold text-foreground">{mockDefaultProductExtra.origin}</span>
+              <p className="whitespace-pre-line">{product.description || "Cửa hàng chưa cập nhật mô tả cho sản phẩm này."}</p>
+              {originFacts.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
+                  {originFacts.map((f) => (
+                    <div key={f.label} className="p-3.5 rounded-2xl bg-surface-soft border border-border/70">
+                      <span className="block text-[11px] text-muted">{f.label}:</span>
+                      <span className="font-bold text-foreground">{f.value}</span>
+                    </div>
+                  ))}
                 </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70">
-                  <span className="block text-[11px] text-muted">Thương hiệu:</span>
-                  <span className="font-bold text-foreground">{mockDefaultProductExtra.brand}</span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70">
-                  <span className="block text-[11px] text-muted">Nhà sản xuất:</span>
-                  <span className="font-bold text-foreground">{mockDefaultProductExtra.manufacturer}</span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70">
-                  <span className="block text-[11px] text-muted">Chứng nhận tiêu chuẩn:</span>
-                  <span className="font-bold text-foreground">{mockDefaultProductExtra.certification}</span>
-                </div>
-              </div>
+              )}
             </motion.div>
           )}
 
-          {activeTab === "nutrition" && (
+          {currentTab === "nutrition" && (
             <motion.div
               key="nutr"
               initial={{ opacity: 0, y: 8 }}
@@ -735,62 +692,35 @@ export function ProductDetailPage() {
               exit={{ opacity: 0, y: -8 }}
               className="space-y-4 text-xs sm:text-sm"
             >
-              <h3 className="font-bold text-foreground text-base">
-                Giá Trị Dinh Dưỡng ({mockDefaultProductExtra.servingSize})
-              </h3>
-              {/* Nutrition grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Năng lượng</span>
-                  <span className="font-black text-foreground text-base text-primary-dark">
-                    {mockDefaultProductExtra.calories}
-                  </span>
+              {nutritionFacts.length > 0 && (
+                <>
+                  <h3 className="font-bold text-foreground text-base">
+                    Giá Trị Dinh Dưỡng{details.servingSize ? ` (${details.servingSize})` : ""}
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                    {nutritionFacts.map((f) => (
+                      <div key={f.label} className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
+                        <span className="block text-[11px] text-muted">{f.label}</span>
+                        <span className="font-black text-foreground text-base">{f.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {ingredients.length > 0 && (
+                <div className={nutritionFacts.length > 0 ? "pt-3" : ""}>
+                  <h4 className="font-bold text-foreground mb-2">Thành phần nguyên liệu:</h4>
+                  <ul className="list-disc list-inside space-y-1 text-muted text-xs sm:text-sm">
+                    {ingredients.map((ing, i) => (
+                      <li key={i}>{ing}</li>
+                    ))}
+                  </ul>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Chất đạm (Protein)</span>
-                  <span className="font-black text-foreground text-base">
-                    {mockDefaultProductExtra.protein}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Carbohydrate</span>
-                  <span className="font-black text-foreground text-base">
-                    {mockDefaultProductExtra.carbs}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Chất béo (Fat)</span>
-                  <span className="font-black text-foreground text-base">
-                    {mockDefaultProductExtra.fat}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Natri (Sodium)</span>
-                  <span className="font-black text-foreground text-base">
-                    {mockDefaultProductExtra.sodium}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-surface-soft border border-border/70 text-center">
-                  <span className="block text-[11px] text-muted">Đường (Sugar)</span>
-                  <span className="font-black text-foreground text-base">
-                    {mockDefaultProductExtra.sugar}
-                  </span>
-                </div>
-              </div>
-
-              {/* Ingredients list */}
-              <div className="pt-3">
-                <h4 className="font-bold text-foreground mb-2">Thành phần nguyên liệu:</h4>
-                <ul className="list-disc list-inside space-y-1 text-muted text-xs sm:text-sm">
-                  {mockDefaultProductExtra.ingredients.map((ing, i) => (
-                    <li key={i}>{ing}</li>
-                  ))}
-                </ul>
-              </div>
+              )}
             </motion.div>
           )}
 
-          {activeTab === "storage" && (
+          {currentTab === "storage" && (
             <motion.div
               key="storage"
               initial={{ opacity: 0, y: 8 }}
@@ -798,31 +728,27 @@ export function ProductDetailPage() {
               exit={{ opacity: 0, y: -8 }}
               className="space-y-4 text-xs sm:text-sm text-muted"
             >
-              <h3 className="font-bold text-foreground text-base">Hướng Dẫn Bảo Quản & Hướng Dẫn Sử Dụng</h3>
+              <h3 className="font-bold text-foreground text-base">Hướng Dẫn Bảo Quản & Sử Dụng</h3>
               <div className="space-y-3">
-                <div className="p-4 rounded-2xl bg-surface-soft border border-border/70 space-y-2">
-                  <h4 className="font-bold text-foreground flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-primary" />
-                    Điều kiện bảo quản khuyến nghị:
-                  </h4>
-                  <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm">
-                    {mockDefaultProductExtra.storageInstructions.map((ins, i) => (
-                      <li key={i}>{ins}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-surface-soft border border-border/70 space-y-2">
-                  <h4 className="font-bold text-foreground flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-accent" />
-                    Cách thức sử dụng:
-                  </h4>
-                  <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm">
-                    {mockDefaultProductExtra.usageInstructions.map((ins, i) => (
-                      <li key={i}>{ins}</li>
-                    ))}
-                  </ul>
-                </div>
+                {[
+                  { title: "Điều kiện bảo quản:", items: storageLines, icon: <ShieldCheck className="w-4 h-4 text-primary" /> },
+                  { title: "Cách sử dụng:", items: usageLines, icon: <CheckCircle2 className="w-4 h-4 text-accent" /> },
+                  { title: "Lưu ý:", items: warningLines, icon: <Info className="w-4 h-4 text-warning" /> },
+                ]
+                  .filter((b) => b.items.length > 0)
+                  .map((b) => (
+                    <div key={b.title} className="p-4 rounded-2xl bg-surface-soft border border-border/70 space-y-2">
+                      <h4 className="font-bold text-foreground flex items-center gap-1.5">
+                        {b.icon}
+                        {b.title}
+                      </h4>
+                      <ul className="list-disc list-inside space-y-1 text-xs sm:text-sm">
+                        {b.items.map((ins, i) => (
+                          <li key={i}>{ins}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
               </div>
             </motion.div>
           )}

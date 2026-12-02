@@ -33,9 +33,11 @@ import { Button } from "../components/ui/Button";
 import { BranchSelector } from "../components/branch/BranchSelector";
 import { AnnouncementBar } from "../components/storefront/AnnouncementBar";
 import { UserAvatar } from "../components/ui/UserAvatar";
+import { AccountMenu } from "../components/storefront/AccountMenu";
 import { PromoPopup } from "../components/storefront/PromoPopup";
 import apiClient from "../api/apiClient";
 import { useCartFlashSaleSync } from "../hooks/useCartFlashSaleSync";
+import { useStoreSettings } from "../hooks/useStoreSettings";
 
 export default function PublicLayout() {
   const { toggleCart, getTotalItems } = useCartStore();
@@ -56,6 +58,8 @@ export default function PublicLayout() {
 
   // Newsletter state
   const [newsletterEmail, setNewsletterEmail] = useState("");
+  // Hotline, email, giờ mở cửa do admin cấu hình ở trang Cài đặt
+  const { settings: storeSettings } = useStoreSettings();
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
   // Close mobile drawer & scroll to top on route change
@@ -151,7 +155,8 @@ export default function PublicLayout() {
               <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-primary-tint border border-primary/25 flex items-center justify-center text-primary shadow-xs transition-transform duration-200 group-hover:scale-105">
                 <Store className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
               </div>
-              <div className="flex flex-col">
+              {/* Điện thoại hẹp chỉ giữ biểu tượng logo để header đủ chỗ cho chi nhánh, giỏ hàng và tài khoản */}
+              <div className="hidden sm:flex flex-col">
                 <span className="font-extrabold text-base sm:text-lg text-foreground tracking-tight group-hover:text-primary transition-colors flex items-center gap-1">
                   CSM <span className="text-primary font-black">Store</span>
                 </span>
@@ -188,34 +193,6 @@ export default function PublicLayout() {
                 <Zap className="w-3.5 h-3.5 fill-current text-accent" />
                 <span>Ưu Đãi</span>
               </NavLink>
-              {isAuthenticated && (
-                <NavLink
-                  to="/orders"
-                  className={({ isActive }) =>
-                    `relative px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl ${
-                      isActive
-                        ? "text-primary font-bold after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:bg-primary after:rounded-full"
-                        : "text-muted hover:text-primary"
-                    }`
-                  }
-                >
-                  Đơn hàng của tôi
-                </NavLink>
-              )}
-              {isAuthenticated && user?.role !== "CUSTOMER" && (
-                <NavLink
-                  to="/admin"
-                  className={({ isActive }) =>
-                    `text-xs px-3 py-1.5 rounded-full font-bold transition-all border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                      isActive
-                        ? "bg-primary text-white border-primary shadow-xs"
-                        : "bg-pastel-mint text-primary-dark border-primary/25 hover:bg-primary-tint"
-                    }`
-                  }
-                >
-                  Khu vực Quản trị
-                </NavLink>
-              )}
             </nav>
           </div>
 
@@ -274,33 +251,9 @@ export default function PublicLayout() {
               )}
             </Button>
 
-            {/* Auth status (Desktop) */}
+            {/* Tài khoản: gom hồ sơ, đơn hàng, khu quản trị, đăng xuất vào một menu xổ */}
             {isAuthenticated ? (
-              <div className="hidden sm:flex items-center gap-2">
-                <Link
-                  to="/profile"
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-xl hover:bg-surface-soft text-foreground flex items-center gap-1.5 border border-border/60 transition-colors"
-                  title="Hồ sơ tài khoản"
-                  aria-label="Xem thông tin tài khoản"
-                >
-                  <UserAvatar
-                    avatarUrl={user?.avatarUrl}
-                    name={user?.fullName}
-                    email={user?.email}
-                    className="w-5 h-5 rounded-md text-[9px] border-primary/20"
-                  />
-                  <span className="truncate max-w-[100px]">{user?.fullName || user?.name || user?.email?.split("@")[0] || "Tôi"}</span>
-                </Link>
-                <button
-                  onClick={logout}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-xl text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all focus-visible:ring-2 focus-visible:ring-rose-500 flex items-center gap-1 cursor-pointer"
-                  title="Đăng xuất khỏi hệ thống"
-                  aria-label="Đăng xuất khỏi hệ thống"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Thoát</span>
-                </button>
-              </div>
+              <AccountMenu user={user} onLogout={logout} />
             ) : (
               <Link
                 to="/login"
@@ -481,12 +434,17 @@ export default function PublicLayout() {
                 {isAuthenticated ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2.5 px-2">
-                      <div className="w-8 h-8 rounded-full bg-primary-tint text-primary-dark font-bold flex items-center justify-center text-xs border border-primary/20">
-                        {user?.email?.charAt(0).toUpperCase() || "U"}
-                      </div>
+                      <UserAvatar
+                        avatarUrl={user?.avatarUrl}
+                        name={user?.fullName}
+                        email={user?.email}
+                        className="w-9 h-9 rounded-xl text-xs"
+                      />
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold truncate text-foreground">{user?.email}</p>
-                        <p className="text-[10px] text-muted">{user?.role}</p>
+                        <p className="text-xs font-bold truncate text-foreground">
+                          {user?.fullName || user?.email?.split("@")[0]}
+                        </p>
+                        <p className="text-[10px] text-muted truncate">{user?.email}</p>
                       </div>
                     </div>
                     <button
@@ -654,15 +612,15 @@ export default function PublicLayout() {
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Phone className="w-4 h-4 text-primary shrink-0" />
-                  <span>Hotline đặt hàng: <strong className="text-foreground font-semibold">1900 8888</strong> (24/7)</span>
+                  <span>Hotline đặt hàng: <strong className="text-foreground font-semibold">{storeSettings.hotline}</strong></span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-primary shrink-0" />
-                  <span>Email hỗ trợ: <span className="text-foreground">cskh@csm.vn</span></span>
+                  <span>Email hỗ trợ: <span className="text-foreground">{storeSettings.supportEmail}</span></span>
                 </li>
                 <li className="flex items-center gap-2 pt-1">
                   <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                  <span className="font-semibold text-success-dark">Giờ hoạt động: Mở cửa 24/7 cả năm</span>
+                  <span className="font-semibold text-success-dark">Giờ hoạt động: {storeSettings.openingHours}</span>
                 </li>
               </ul>
             </div>
@@ -747,7 +705,17 @@ export default function PublicLayout() {
                 🌱 Thực phẩm sạch đạt chuẩn ISO 22000
               </span>
               <span className="text-border hidden sm:inline">&bull;</span>
-              <span className="text-muted">Hỗ trợ COD &bull; MoMo &bull; ZaloPay &bull; ATM</span>
+              <span className="text-muted">
+                Hỗ trợ{" "}
+                {[
+                  storeSettings.enableCod && "COD",
+                  storeSettings.enableMomo && "MoMo",
+                  storeSettings.enableZalopay && "ZaloPay",
+                  storeSettings.enableAtm && "ATM",
+                ]
+                  .filter(Boolean)
+                  .join(" • ")}
+              </span>
             </div>
           </div>
         </div>

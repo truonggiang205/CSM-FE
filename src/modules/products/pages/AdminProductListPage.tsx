@@ -4,7 +4,6 @@ import {
   Package,
   Plus,
   Search,
-  Edit2,
   Trash2,
   Upload,
   RefreshCw,
@@ -12,20 +11,22 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Tag,
   ShieldAlert,
   Eye,
   PauseCircle,
   PlayCircle,
 } from "lucide-react";
 import { productApi } from "../../../api/productApi";
-import { Product, Category } from "../../../types/product";
+import { Product, Category, ProductDetails } from "../../../types/product";
 import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Label } from "../../../components/ui/Label";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
+import { FilterTabs } from "../../../components/admin/FilterTabs";
+import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
 import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { ProductSearchSelect } from "../../../components/ui/ProductSearchSelect";
 import { getStockSummaries, StockSummary } from "../../../lib/stock";
@@ -43,7 +44,32 @@ interface ProductFormData {
   description: string;
   image_url: string;
   is_active: boolean;
+  /** Thông tin chi tiết cho trang sản phẩm (tuỳ chọn). */
+  details: ProductDetails;
 }
+
+/** Các ô "Thông tin chi tiết" trong form; giới hạn ký tự khớp DTO phía BE. */
+const DETAIL_TEXT_FIELDS: { key: keyof ProductDetails; label: string; max: number; placeholder: string }[] = [
+  { key: "origin", label: "Xuất xứ", max: 100, placeholder: "Việt Nam" },
+  { key: "brand", label: "Thương hiệu", max: 100, placeholder: "Vinamilk" },
+  { key: "manufacturer", label: "Nhà sản xuất", max: 200, placeholder: "Công ty CP Sữa Việt Nam" },
+  { key: "certification", label: "Chứng nhận", max: 200, placeholder: "ISO 22000" },
+];
+const DETAIL_LIST_FIELDS: { key: keyof ProductDetails; label: string }[] = [
+  { key: "ingredients", label: "Thành phần" },
+  { key: "storage", label: "Hướng dẫn bảo quản" },
+  { key: "usage", label: "Hướng dẫn sử dụng" },
+  { key: "warnings", label: "Lưu ý" },
+];
+const DETAIL_NUTRITION_FIELDS: { key: keyof ProductDetails; label: string; max: number; placeholder: string }[] = [
+  { key: "servingSize", label: "Khẩu phần", max: 50, placeholder: "1 hộp 180ml" },
+  { key: "calories", label: "Năng lượng", max: 30, placeholder: "120 kcal" },
+  { key: "protein", label: "Chất đạm", max: 30, placeholder: "5 g" },
+  { key: "carbs", label: "Carbohydrate", max: 30, placeholder: "18 g" },
+  { key: "fat", label: "Chất béo", max: 30, placeholder: "3 g" },
+  { key: "sodium", label: "Natri", max: 30, placeholder: "80 mg" },
+  { key: "sugar", label: "Đường", max: 30, placeholder: "12 g" },
+];
 
 const emptyFormData: ProductFormData = {
   name: "",
@@ -53,6 +79,7 @@ const emptyFormData: ProductFormData = {
   description: "",
   image_url: "",
   is_active: true,
+  details: {},
 };
 
 /** Giới hạn nhập liệu — khớp với kiểm tra ở BE (product-service). */
@@ -360,6 +387,7 @@ export function AdminProductListPage() {
       description: p.description || "",
       image_url: p.images?.[0] && !p.images[0].startsWith("/uploads/") ? p.images[0] : "",
       is_active: p.isActive !== false,
+      details: { ...(p.details || {}) },
     });
     setFieldErrors({});
     setFormSubmitted(false);
@@ -463,6 +491,7 @@ export function AdminProductListPage() {
           category_id: formData.category_id || undefined,
           description: formData.description.trim() || undefined,
           image_url: formData.image_url.trim() || undefined,
+          details: formData.details,
         });
 
         // Tải ảnh qua POST /products/:id/image nếu có chọn file
@@ -496,6 +525,7 @@ export function AdminProductListPage() {
           category_id: formData.category_id || undefined,
           description: formData.description.trim() || undefined,
           image_url: formData.image_url.trim() || undefined,
+          details: formData.details,
         });
 
         // Tải ảnh qua POST /products/:id/image nếu có chọn file
@@ -579,38 +609,21 @@ export function AdminProductListPage() {
 
   return (
     <div className="space-y-6">
-      {/* Tiêu đề & nút hành động */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Package className="w-6 h-6 text-primary" /> Quản lý Sản phẩm
-          </h1>
-          <p className="text-sm text-muted">
-            Quản lý danh mục hàng hóa, bảng giá niêm yết và thông tin chi tiết các mặt hàng trong chuỗi CSM
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={fetchData}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-xl"
-            aria-label="Làm mới danh sách sản phẩm"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            Làm mới
-          </Button>
-
-          <Button
-            onClick={handleOpenCreateModal}
-            className="flex items-center gap-2 rounded-xl shadow-sm"
-            aria-label="Thêm sản phẩm mới"
-          >
-            <Plus className="w-4 h-4" /> Thêm sản phẩm
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Sản phẩm"
+        actions={
+          <>
+            <RefreshButton onClick={fetchData} loading={loading} label="Làm mới danh sách sản phẩm" />
+            <Button
+              onClick={handleOpenCreateModal}
+              className="h-9 flex items-center gap-1.5 rounded-xl text-sm font-semibold"
+              aria-label="Thêm sản phẩm mới"
+            >
+              <Plus className="w-4 h-4" /> Thêm sản phẩm
+            </Button>
+          </>
+        }
+      />
 
       {/* Thông báo Toast */}
       {toastMsg && (
@@ -631,40 +644,24 @@ export function AdminProductListPage() {
         </div>
       )}
 
-      {/* Thẻ chỉ số theo trạng thái — bấm để lọc nhanh */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {(
-          [
-            { key: "ALL", label: "Tổng sản phẩm", value: stats.total, icon: <Package className="w-5 h-5" />, tone: "bg-primary-tint text-primary" },
-            { key: "ACTIVE", label: "Đang bán", value: stats.active, icon: <CheckCircle2 className="w-5 h-5" />, tone: "bg-emerald-500/10 text-emerald-600" },
-            { key: "INACTIVE", label: "Tạm ngưng", value: stats.inactive, icon: <PauseCircle className="w-5 h-5" />, tone: "bg-slate-500/10 text-slate-600" },
-          ] as const
-        ).map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            onClick={() => updateSearchParam("status", c.key)}
-            className={`p-4 bg-surface border rounded-2xl flex items-center gap-3 text-left transition-colors ${
-              statusFilter === c.key ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-primary/40"
-            }`}
-          >
-            <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${c.tone}`}>{c.icon}</span>
-            <span>
-              <span className="block text-xs text-muted font-medium">{c.label}</span>
-              <span className="block text-xl font-bold text-foreground">{loading ? "..." : c.value}</span>
-            </span>
-          </button>
-        ))}
-      </div>
-
       {/* Thanh công cụ tìm kiếm và lọc */}
       <Card className="p-4 bg-surface border-border rounded-2xl space-y-4 shadow-2xs">
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
+          <FilterTabs
+            options={[
+              { value: "ALL", label: "Tất cả", count: stats.total },
+              { value: "ACTIVE", label: "Đang bán", count: stats.active, tone: "success" },
+              { value: "INACTIVE", label: "Tạm ngưng", count: stats.inactive },
+            ]}
+            value={statusFilter}
+            onChange={(v) => updateSearchParam("status", v)}
+            ariaLabel="Lọc sản phẩm theo trạng thái"
+          />
+          <div className="relative flex-1 lg:max-w-sm lg:ml-auto">
             <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <Input
               type="text"
-              placeholder="Tìm theo tên sản phẩm, mã SKU..."
+              placeholder="Tìm tên hoặc mã SKU…"
               value={searchQuery}
               onChange={(e) => updateSearchParam("search", e.target.value)}
               className="pl-9 pr-9 rounded-xl text-sm"
@@ -684,16 +681,7 @@ export function AdminProductListPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <select
-              value={statusFilter}
-              onChange={(e) => updateSearchParam("status", e.target.value)}
-              className="h-9 px-3 rounded-xl bg-surface border border-border text-foreground text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-              aria-label="Lọc theo trạng thái"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang bán</option>
-              <option value="INACTIVE">Tạm ngưng</option>
-            </select>
+
             <ProductSearchSelect
               className="w-full sm:w-60"
               options={[{ id: "ALL", name: "Tất cả danh mục" }, ...categories.map((c) => ({ id: c.id, name: c.name }))]}
@@ -725,17 +713,16 @@ export function AdminProductListPage() {
 
         {/* Bảng dữ liệu sản phẩm */}
         {!fetchError && (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-soft text-muted text-xs uppercase font-semibold border-b border-border">
+          <div className="relative overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="bg-surface-soft text-muted text-xs font-medium border-b border-border">
                 <tr>
-                  <th className="px-4 py-3">Sản phẩm</th>
-                  <th className="px-4 py-3">Mã SKU</th>
-                  <th className="px-4 py-3">Danh mục</th>
-                  <th className="px-4 py-3">Giá niêm yết</th>
-                  <th className="px-4 py-3">Tồn kho</th>
-                  <th className="px-4 py-3">Trạng thái</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="px-4 py-2.5 font-medium">Sản phẩm</th>
+                  <th className="px-4 py-2.5 font-medium">Danh mục</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Giá</th>
+                  <th className="px-4 py-2.5 font-medium">Tồn kho</th>
+                  <th className="px-4 py-2.5 font-medium">Trạng thái</th>
+                  <th className="px-4 py-2.5"><span className="sr-only">Thao tác</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -750,9 +737,6 @@ export function AdminProductListPage() {
                             <div className="h-3 bg-surface-soft rounded-md w-1/2" />
                           </div>
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="h-5 bg-surface-soft rounded w-20" />
                       </td>
                       <td className="px-4 py-3">
                         <div className="h-5 bg-surface-soft rounded-full w-24" />
@@ -773,7 +757,7 @@ export function AdminProductListPage() {
                   ))
                 ) : filteredProducts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-12 text-center text-muted">
+                    <td colSpan={6} className="px-4 py-12 text-center text-muted">
                       <Package className="w-10 h-10 text-muted/60 mx-auto mb-2" />
                       <p className="font-semibold text-foreground">Không tìm thấy sản phẩm nào</p>
                       <p className="text-xs text-muted mt-1">
@@ -807,99 +791,58 @@ export function AdminProductListPage() {
                                 (e.target as HTMLElement).style.display = "none";
                               }}
                             />
-                            <div className="min-w-0 max-w-[220px]">
+                            <div className="min-w-0 max-w-[360px]">
                               <button
                                 type="button"
                                 onClick={() => setViewingProduct(p)}
-                                className="block w-full text-left font-semibold text-foreground truncate hover:text-primary"
+                                className="block w-full text-left font-medium text-foreground hover:text-primary line-clamp-2"
                                 title={p.name}
                               >
                                 {p.name}
                               </button>
-                              <p className="text-xs text-muted truncate" title={p.description || undefined}>
-                                {p.description || "Chưa có mô tả"}
-                              </p>
+                              <p className="text-xs text-muted font-mono">{p.sku || `SKU-${p.id.slice(0, 6)}`}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs text-muted">
-                          <span
-                            className="inline-block max-w-[140px] truncate align-middle px-2 py-0.5 rounded bg-surface-soft border border-border"
-                            title={p.sku || undefined}
-                          >
-                            {p.sku || `SKU-${p.id.slice(0, 6)}`}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className="inline-flex items-center gap-1 max-w-[160px] px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-tint text-primary-dark border border-primary/20"
-                            title={p.category?.name}
-                          >
-                            <Tag className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{p.category?.name || "Hàng tổng hợp"}</span>
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 font-bold text-foreground">
+                        <td className="px-4 py-3 text-sm text-foreground">{p.category?.name || "Hàng tổng hợp"}</td>
+                        <td className="px-4 py-3 font-semibold text-foreground text-right tabular-nums whitespace-nowrap">
                           {formatPrice(p.price)}
                         </td>
                         <td className="px-4 py-3 text-xs">{renderStock(p.id)}</td>
                         <td className="px-4 py-3">
                           {p.isActive === false ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-300 whitespace-nowrap">
-                              <PauseCircle className="w-3.5 h-3.5" /> Tạm ngưng
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-surface-soft text-muted border border-border whitespace-nowrap">
+                              Tạm ngưng
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 whitespace-nowrap">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Đang bán
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success-pastel text-success-dark whitespace-nowrap">
+                              Đang bán
                             </span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setViewingProduct(p)}
-                              className="h-8 w-8 p-0 text-muted hover:text-foreground rounded-lg"
-                              title="Xem chi tiết"
-                              aria-label={`Xem chi tiết ${p.name}`}
-                            >
-                              <Eye className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setStatusTarget(p)}
-                              className="h-8 w-8 p-0 text-muted hover:text-foreground rounded-lg"
-                              title={p.isActive === false ? "Mở bán lại" : "Tạm ngưng bán"}
-                              aria-label={p.isActive === false ? `Mở bán lại ${p.name}` : `Tạm ngưng ${p.name}`}
-                            >
-                              {p.isActive === false ? (
-                                <PlayCircle className="w-4 h-4 text-emerald-600" />
-                              ) : (
-                                <PauseCircle className="w-4 h-4" />
-                              )}
-                            </Button>
-                            <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
                               onClick={() => handleOpenEditModal(p)}
-                              className="h-8 w-8 p-0 text-muted hover:text-foreground rounded-lg"
-                              title="Chỉnh sửa sản phẩm"
-                              aria-label={`Chỉnh sửa ${p.name}`}
+                              className="h-8 px-3 rounded-lg text-xs font-semibold"
+                              aria-label={`Sửa ${p.name}`}
                             >
-                              <Edit2 className="w-4 h-4" />
+                              Sửa
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setDeletingProduct(p)}
-                              className="h-8 w-8 p-0 text-muted hover:text-danger rounded-lg"
-                              title="Xóa sản phẩm"
-                              aria-label={`Xóa ${p.name}`}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            <RowActionsMenu
+                              label={`Thao tác khác cho ${p.name}`}
+                              actions={[
+                                { label: "Xem chi tiết", icon: Eye, onClick: () => setViewingProduct(p) },
+                                {
+                                  label: p.isActive === false ? "Mở bán lại" : "Tạm ngưng bán",
+                                  icon: p.isActive === false ? PlayCircle : PauseCircle,
+                                  onClick: () => setStatusTarget(p),
+                                },
+                                { label: "Xoá sản phẩm…", icon: Trash2, danger: true, onClick: () => setDeletingProduct(p) },
+                              ]}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -1050,6 +993,66 @@ export function AdminProductListPage() {
                   </span>
                 </div>
               </div>
+
+              {/* Thông tin chi tiết hiển thị ở trang sản phẩm (tuỳ chọn) */}
+              <details className="group rounded-2xl border border-border bg-surface-soft/40" open={Object.keys(formData.details).some((k) => formData.details[k as keyof ProductDetails])}>
+                <summary className="cursor-pointer select-none px-3.5 py-2.5 text-sm font-semibold text-foreground">
+                  Thông tin chi tiết cho trang sản phẩm <span className="font-normal text-muted">(tuỳ chọn)</span>
+                </summary>
+                <div className="px-3.5 pb-3.5 space-y-3">
+                  <p className="text-[11px] text-muted">
+                    Ô nào để trống thì trang khách không hiện mục đó. Các ô nhiều dòng: mỗi ý một dòng.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {DETAIL_TEXT_FIELDS.map((f) => (
+                      <div key={f.key} className="space-y-1">
+                        <Label htmlFor={`detail-${f.key}`} className="text-xs">{f.label}</Label>
+                        <Input
+                          id={`detail-${f.key}`}
+                          maxLength={f.max}
+                          placeholder={f.placeholder}
+                          value={formData.details[f.key] || ""}
+                          onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                          className="rounded-xl h-9 text-sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {DETAIL_LIST_FIELDS.map((f) => (
+                      <div key={f.key} className="space-y-1">
+                        <Label htmlFor={`detail-${f.key}`} className="text-xs">{f.label}</Label>
+                        <textarea
+                          id={`detail-${f.key}`}
+                          rows={3}
+                          maxLength={1000}
+                          value={formData.details[f.key] || ""}
+                          onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                          className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-foreground text-sm focus:outline-hidden focus:ring-2 focus:ring-primary/20 resize-y"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-foreground mb-1.5">Giá trị dinh dưỡng</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {DETAIL_NUTRITION_FIELDS.map((f) => (
+                        <div key={f.key} className="space-y-1">
+                          <Label htmlFor={`detail-${f.key}`} className="text-[11px] text-muted">{f.label}</Label>
+                          <Input
+                            id={`detail-${f.key}`}
+                            maxLength={f.max}
+                            placeholder={f.placeholder}
+                            value={formData.details[f.key] || ""}
+                            onChange={(e) => updateForm({ details: { ...formData.details, [f.key]: e.target.value } })}
+                            className="rounded-xl h-9 text-sm"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </details>
 
               {/* Phần quản lý hình ảnh & tải tệp ảnh */}
               <div

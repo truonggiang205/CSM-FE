@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { Outlet, Link, useLocation } from "react-router-dom";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import {
   LayoutDashboard,
   Package,
@@ -19,15 +20,20 @@ import {
   LayoutTemplate,
   Zap,
   Layers,
+  ChevronsUpDown,
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { UserAvatar } from "../components/ui/UserAvatar";
+import { branchApi } from "../api/branchApi";
+import { orderApi } from "../api/orderApi";
 
 interface NavItem {
   name: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   allowedRoles: string[];
+  /** Hiện số việc cần làm cạnh mục menu */
+  badge?: "pendingOrders";
 }
 
 interface NavGroup {
@@ -35,122 +41,214 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const ALL_ROLES = ["STAFF", "BRANCH_MANAGER", "ADMIN"];
+
 const NAV_GROUPS: NavGroup[] = [
   {
-    groupName: "Tổng quan",
+    groupName: "",
+    items: [{ name: "Tổng quan", href: "/admin", icon: LayoutDashboard, allowedRoles: ALL_ROLES }],
+  },
+  {
+    groupName: "Bán hàng",
     items: [
-      {
-        name: "Dashboard",
-        href: "/admin",
-        icon: LayoutDashboard,
-        allowedRoles: ["STAFF", "BRANCH_MANAGER", "ADMIN"],
-      },
+      { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag, allowedRoles: ALL_ROLES, badge: "pendingOrders" },
+      { name: "Tồn kho", href: "/admin/inventory", icon: Store, allowedRoles: ALL_ROLES },
     ],
   },
   {
-    groupName: "Bán hàng & Vận hành",
+    groupName: "Hàng hoá & khuyến mãi",
     items: [
-      {
-        name: "Đơn hàng",
-        href: "/admin/orders",
-        icon: ShoppingBag,
-        allowedRoles: ["STAFF", "BRANCH_MANAGER", "ADMIN"],
-      },
-      {
-        name: "Quản lý tồn kho",
-        href: "/admin/inventory",
-        icon: Store,
-        allowedRoles: ["BRANCH_MANAGER", "ADMIN"],
-      },
-      {
-        name: "Giao diện trang chủ",
-        href: "/admin/storefront",
-        icon: LayoutTemplate,
-        allowedRoles: ["BRANCH_MANAGER", "ADMIN"],
-      },
+      { name: "Sản phẩm", href: "/admin/products", icon: Package, allowedRoles: ["ADMIN"] },
+      { name: "Voucher", href: "/admin/vouchers", icon: Tag, allowedRoles: ["ADMIN"] },
+      { name: "Giờ vàng", href: "/admin/flash-sales", icon: Zap, allowedRoles: ["ADMIN"] },
+      { name: "Combo", href: "/admin/combos", icon: Layers, allowedRoles: ["ADMIN"] },
     ],
   },
   {
-    groupName: "Quản trị hệ thống",
+    groupName: "Cửa hàng",
     items: [
-      {
-        name: "Quản lý sản phẩm",
-        href: "/admin/products",
-        icon: Package,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Khuyến mãi & Voucher",
-        href: "/admin/vouchers",
-        icon: Tag,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Quản lý Giờ Vàng",
-        href: "/admin/flash-sales",
-        icon: Zap,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Quản lý Combo",
-        href: "/admin/combos",
-        icon: Layers,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Quản lý chi nhánh",
-        href: "/admin/branches",
-        icon: Building2,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Quản lý người dùng",
-        href: "/admin/customers",
-        icon: Users,
-        allowedRoles: ["ADMIN"],
-      },
-      {
-        name: "Cài đặt",
-        href: "/admin/settings",
-        icon: Settings,
-        allowedRoles: ["ADMIN"],
-      },
+      { name: "Giao diện trang chủ", href: "/admin/storefront", icon: LayoutTemplate, allowedRoles: ["BRANCH_MANAGER", "ADMIN"] },
+      { name: "Chi nhánh", href: "/admin/branches", icon: Building2, allowedRoles: ["ADMIN"] },
+      { name: "Người dùng", href: "/admin/customers", icon: Users, allowedRoles: ["ADMIN"] },
+      { name: "Cài đặt", href: "/admin/settings", icon: Settings, allowedRoles: ["ADMIN"] },
     ],
   },
 ];
 
 // Bản đồ tên hiển thị cho Breadcrumb
 const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string }; title: string }> = {
-  "/admin": { title: "Tổng quan hệ thống" },
-  "/admin/orders": { parent: { title: "Vận hành", href: "/admin/orders" }, title: "Quản lý đơn hàng" },
-  "/admin/inventory": { parent: { title: "Vận hành", href: "/admin/inventory" }, title: "Quản lý tồn kho" },
-  "/admin/inventory/restock": { parent: { title: "Quản lý tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
-  "/admin/storefront": { parent: { title: "Vận hành", href: "/admin/storefront" }, title: "Giao diện trang chủ" },
-  "/admin/products": { parent: { title: "Hệ thống", href: "/admin/products" }, title: "Quản lý sản phẩm" },
-  "/admin/vouchers": { parent: { title: "Hệ thống", href: "/admin/vouchers" }, title: "Quản lý voucher" },
-  "/admin/flash-sales": { parent: { title: "Hệ thống", href: "/admin/flash-sales" }, title: "Quản lý Giờ Vàng" },
-  "/admin/combos": { parent: { title: "Hệ thống", href: "/admin/combos" }, title: "Quản lý Combo" },
-  "/admin/branches": { parent: { title: "Hệ thống", href: "/admin/branches" }, title: "Quản lý chi nhánh" },
-  "/admin/customers": { parent: { title: "Hệ thống", href: "/admin/customers" }, title: "Quản lý người dùng" },
-  "/admin/settings": { parent: { title: "Hệ thống", href: "/admin/settings" }, title: "Cài đặt cấu hình" },
-  "/admin/profile": { parent: { title: "Tài khoản", href: "/admin/profile" }, title: "Hồ sơ của tôi" },
+  "/admin": { title: "Tổng quan" },
+  "/admin/orders": { title: "Đơn hàng" },
+  "/admin/inventory": { title: "Tồn kho" },
+  "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
+  "/admin/storefront": { title: "Giao diện trang chủ" },
+  "/admin/products": { title: "Sản phẩm" },
+  "/admin/vouchers": { title: "Voucher" },
+  "/admin/flash-sales": { title: "Giờ vàng" },
+  "/admin/combos": { title: "Combo" },
+  "/admin/branches": { title: "Chi nhánh" },
+  "/admin/customers": { title: "Người dùng" },
+  "/admin/settings": { title: "Cài đặt" },
+  "/admin/profile": { title: "Hồ sơ của tôi" },
 };
 
-function getRoleLabel(role?: string, branchId?: string): { title: string; badge: string } {
-  if (role === "ADMIN") {
-    return { title: "Quản trị viên toàn chuỗi", badge: "ADMIN" };
-  }
-  if (role === "BRANCH_MANAGER") {
-    return { title: `Quản lý ${branchId ? `chi nhánh ${branchId}` : "chi nhánh"}`, badge: "MANAGER" };
-  }
-  if (role === "STAFF") {
-    return { title: "Nhân viên bán hàng", badge: "STAFF" };
-  }
-  return { title: "Người dùng", badge: "USER" };
+function getRoleLabel(role?: string): string {
+  if (role === "ADMIN") return "Admin";
+  if (role === "BRANCH_MANAGER") return "Quản lý";
+  if (role === "STAFF") return "Nhân viên";
+  return "Người dùng";
+}
+
+/** Thẻ tài khoản ở chân sidebar: bấm để mở menu Hồ sơ / Về cửa hàng / Đăng xuất. */
+function AccountMenu({ roleLine, onNavigate }: { roleLine: string; onNavigate?: () => void }) {
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const go = (href: string) => {
+    setOpen(false);
+    onNavigate?.();
+    navigate(href);
+  };
+
+  const itemCls =
+    "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-left transition-colors focus-visible:outline-none";
+
+  return (
+    <div ref={wrapRef} className="relative">
+      {open && (
+        <div
+          role="menu"
+          aria-label="Tài khoản"
+          className="absolute bottom-full left-0 right-0 mb-2 bg-surface border border-border rounded-xl shadow-xl p-1 z-10"
+        >
+          <button type="button" role="menuitem" onClick={() => go("/admin/profile")} className={`${itemCls} text-foreground hover:bg-surface-soft focus-visible:bg-surface-soft`}>
+            <UserCog className="w-4 h-4 text-muted" />
+            Hồ sơ của tôi
+          </button>
+          <button type="button" role="menuitem" onClick={() => go("/")} className={`${itemCls} text-foreground hover:bg-surface-soft focus-visible:bg-surface-soft`}>
+            <Store className="w-4 h-4 text-muted" />
+            Về cửa hàng
+          </button>
+          <div className="my-1 border-t border-border" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              logout();
+              window.location.href = "/";
+            }}
+            className={`${itemCls} text-danger-dark hover:bg-danger-pastel focus-visible:bg-danger-pastel`}
+          >
+            <LogOut className="w-4 h-4" />
+            Đăng xuất
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Mở menu tài khoản"
+        className={`w-full flex items-center gap-2.5 p-2 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+          open ? "bg-surface-soft border-border" : "border-transparent hover:bg-surface-soft hover:border-border"
+        }`}
+      >
+        <UserAvatar
+          avatarUrl={user?.avatarUrl}
+          name={user?.fullName}
+          email={user?.email}
+          className="w-8 h-8 rounded-lg text-[11px] shrink-0"
+        />
+        <span className="flex flex-col min-w-0 flex-1">
+          <span className="text-sm font-semibold truncate text-foreground">
+            {user?.fullName || user?.email || "Người vận hành"}
+          </span>
+          <span className="text-xs text-muted truncate">{roleLine}</span>
+        </span>
+        <ChevronsUpDown className="w-4 h-4 text-muted shrink-0" />
+      </button>
+    </div>
+  );
+}
+
+function NavLinks({
+  groups,
+  isLinkActive,
+  badges,
+  onNavigate,
+}: {
+  groups: NavGroup[];
+  isLinkActive: (href: string) => boolean;
+  badges: Partial<Record<NonNullable<NavItem["badge"]>, number>>;
+  onNavigate?: () => void;
+}) {
+  return (
+    <>
+      {groups.map((group, gi) => (
+        <div key={group.groupName || gi} className="space-y-0.5">
+          {group.groupName && (
+            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">
+              {group.groupName}
+            </p>
+          )}
+          {group.items.map((item) => {
+            const isActive = isLinkActive(item.href);
+            const Icon = item.icon;
+            const count = item.badge ? badges[item.badge] : undefined;
+            return (
+              <Link
+                key={item.href}
+                to={item.href}
+                onClick={onNavigate}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                  isActive
+                    ? "bg-primary-tint text-primary-dark font-semibold"
+                    : "text-muted hover:bg-surface-soft hover:text-foreground"
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-primary" : "text-muted"}`} />
+                  <span className="truncate">{item.name}</span>
+                </span>
+                {!!count && (
+                  <span
+                    className="min-w-[1.5rem] px-1.5 rounded-full text-[11px] font-bold text-center tabular-nums bg-warning-pastel text-warning-dark"
+                    aria-label={`${count} đơn cần xử lý`}
+                  >
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      ))}
+    </>
+  );
 }
 
 export default function AdminLayout() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -171,7 +269,32 @@ export default function AdminLayout() {
   }, [location.pathname, location.search]);
 
   const userRole = user?.role || "";
-  const roleInfo = getRoleLabel(user?.role, user?.branch_id ?? undefined);
+  const branchId = user?.branch_id ?? undefined;
+
+  // Tên chi nhánh thật thay vì mã br-01
+  const { data: branches = [] } = useQuery({
+    queryKey: ["branches"],
+    queryFn: () => branchApi.getBranches(),
+    enabled: !!branchId,
+    staleTime: 5 * 60 * 1000,
+  });
+  const branchName = branchId ? branches.find((b) => b.id === branchId)?.name ?? branchId : undefined;
+  const roleLine = `${getRoleLabel(userRole)} · ${branchName ?? "Toàn chuỗi"}`;
+
+  // Số đơn cần xử lý (chờ xác nhận + chờ giao) cho huy hiệu cạnh menu "Đơn hàng"
+  const { data: pendingOrders = 0 } = useQuery({
+    queryKey: ["admin-nav", "pending-orders", userRole, branchId],
+    queryFn: async () => {
+      const [p, c] = await Promise.all([
+        orderApi.getAllOrders({ status: "PENDING", limit: 1, ...(branchId ? { branchId } : {}) }),
+        orderApi.getAllOrders({ status: "CONFIRMED", limit: 1, ...(branchId ? { branchId } : {}) }),
+      ]);
+      return (p.total || 0) + (c.total || 0);
+    },
+    enabled: !!userRole,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+  });
 
   // Lọc menu theo role hiện tại
   const visibleGroups = useMemo(() => {
@@ -188,7 +311,7 @@ export default function AdminLayout() {
 
     // Nếu là subroute (ví dụ /admin/orders/123)
     if (location.pathname.startsWith("/admin/orders/")) {
-      return { parent: { title: "Quản lý đơn hàng", href: "/admin/orders" }, title: "Chi tiết đơn hàng" };
+      return { parent: { title: "Đơn hàng", href: "/admin/orders" }, title: "Chi tiết đơn hàng" };
     }
     return { title: "Quản trị CSM" };
   }, [location.pathname]);
@@ -200,191 +323,83 @@ export default function AdminLayout() {
     return location.pathname.startsWith(href);
   };
 
+  const badges = { pendingOrders };
+
+  const logo = (
+    <span className="flex items-center gap-2 font-bold text-base text-foreground">
+      <span className="w-8 h-8 rounded-xl bg-primary-tint flex items-center justify-center text-sm">🌱</span>
+      <span>
+        CSM <span className="text-primary font-black">Admin</span>
+      </span>
+    </span>
+  );
+
   return (
     <div className="min-h-screen flex bg-background text-foreground overflow-x-clip">
       {/* Sidebar Desktop: cố định theo viewport, menu tự cuộn riêng khi dài */}
       <aside
-        className="w-64 bg-surface border-r border-border hidden md:flex flex-col shadow-[2px_0_12px_rgba(78,159,118,0.03)] h-dvh fixed inset-y-0 left-0 z-30"
+        className="w-60 bg-surface border-r border-border hidden md:flex flex-col h-dvh fixed inset-y-0 left-0 z-30"
         aria-label="Thanh điều hướng quản trị"
       >
-        <div className="h-16 flex items-center justify-between px-6 border-b border-border shrink-0">
+        <div className="h-14 flex items-center px-5 shrink-0">
           <Link
             to="/admin"
-            className="flex items-center gap-2 font-bold text-lg text-foreground focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+            className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             aria-label="Về trang tổng quan CSM Admin"
           >
-            <span className="w-8 h-8 rounded-xl bg-primary-tint border border-primary/20 flex items-center justify-center text-primary text-sm shadow-2xs">
-              🌱
-            </span>
-            <span>
-              CSM <span className="text-primary font-black">Admin</span>
-            </span>
+            {logo}
           </Link>
         </div>
 
-        <div className="px-4 pt-3 pb-2 shrink-0">
-          <Link
-            to="/"
-            className="flex items-center justify-center gap-2 py-1.5 px-3 text-xs font-semibold text-primary-dark bg-primary-tint/60 hover:bg-primary-tint rounded-xl border border-primary/20 transition-all shadow-2xs focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Quay lại cửa hàng khách hàng"
-          >
-            &larr; Về cửa hàng chính
-          </Link>
-        </div>
-
-        {/* Danh sách menu phân nhóm theo role */}
-        <nav
-          className="flex-1 px-3 py-2 flex flex-col gap-4 overflow-y-auto"
-          aria-label="Menu quản trị máy tính"
-        >
-          {visibleGroups.map((group) => (
-            <div key={group.groupName} className="space-y-1">
-              <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-muted/80">
-                {group.groupName}
-              </p>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const isActive = isLinkActive(item.href);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      to={item.href}
-                      aria-current={isActive ? "page" : undefined}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl text-sm font-semibold transition-all focus-visible:ring-2 focus-visible:ring-primary ${
-                        isActive
-                          ? "bg-primary-tint text-primary-dark font-bold border border-primary/25 shadow-2xs"
-                          : "text-muted hover:bg-surface-soft hover:text-foreground border border-transparent"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className={`w-4 h-4 ${isActive ? "text-primary" : "text-muted"}`} />
-                        <span>{item.name}</span>
-                      </span>
-                      {isActive && <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        <nav className="flex-1 px-3 py-2 flex flex-col gap-4 overflow-y-auto" aria-label="Menu quản trị máy tính">
+          <NavLinks groups={visibleGroups} isLinkActive={isLinkActive} badges={badges} />
         </nav>
 
-        {/* Thẻ định danh người dùng và nút đăng xuất */}
-        <div className="p-3.5 border-t border-border space-y-2.5 shrink-0 bg-surface">
-          <Link
-            to="/admin/profile"
-            title="Xem và chỉnh sửa hồ sơ của tôi"
-            aria-label="Hồ sơ của tôi"
-            className={`block p-2.5 rounded-2xl border transition-all group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-              location.pathname === "/admin/profile"
-                ? "bg-primary-tint/60 border-primary/30"
-                : "bg-surface-soft border-border/60 hover:border-primary/30 hover:bg-primary-tint/30"
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <UserAvatar
-                avatarUrl={user?.avatarUrl}
-                name={user?.fullName}
-                email={user?.email}
-                className="w-8 h-8 rounded-xl text-[11px]"
-              />
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-xs font-bold truncate text-foreground">
-                  {user?.fullName || user?.email || "Người vận hành"}
-                </span>
-                <span className="text-[10px] font-semibold text-primary-dark truncate">
-                  {roleInfo.title}
-                </span>
-              </div>
-              <UserCog className="w-3.5 h-3.5 text-muted group-hover:text-primary shrink-0 transition-colors" />
-            </div>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => {
-              logout();
-              window.location.href = "/";
-            }}
-            className="flex items-center justify-center gap-2 px-3 py-2 w-full rounded-xl text-xs font-semibold text-danger-dark bg-danger-pastel/70 hover:bg-danger-pastel border border-danger/25 transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-danger"
-            aria-label="Đăng xuất khỏi hệ thống"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Đăng xuất
-          </button>
+        <div className="p-3 border-t border-border shrink-0">
+          <AccountMenu roleLine={roleLine} />
         </div>
       </aside>
 
       {/* Vùng nội dung chính */}
-      <main className="flex-1 min-w-0 md:pl-64 flex flex-col min-h-screen overflow-x-clip">
+      <main className="flex-1 min-w-0 md:pl-60 flex flex-col min-h-screen overflow-x-clip">
         {/* Header Mobile */}
-        <header className="h-16 bg-surface/90 backdrop-blur-md border-b border-border flex items-center justify-between px-4 md:hidden sticky top-0 z-40">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 rounded-xl text-foreground hover:bg-surface-soft min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label={isMobileMenuOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
-              aria-expanded={isMobileMenuOpen}
-            >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-            <span className="font-bold text-base text-foreground flex items-center gap-1.5">
-              <span>🌱</span>
-              <span>
-                CSM <span className="text-primary font-black">Admin</span>
-              </span>
-            </span>
-          </div>
-
-          <Link
-            to="/"
-            className="text-xs font-semibold text-primary-dark hover:text-primary bg-primary-tint/60 px-2.5 py-1.5 rounded-xl border border-primary/20 flex items-center gap-1"
-            aria-label="Quay lại cửa hàng mua sắm"
+        <header className="h-14 bg-surface/90 backdrop-blur-md border-b border-border flex items-center gap-2 px-3 md:hidden sticky top-0 z-40">
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-2 rounded-xl text-foreground hover:bg-surface-soft min-h-[40px] min-w-[40px] flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={isMobileMenuOpen ? "Đóng menu quản trị" : "Mở menu quản trị"}
+            aria-expanded={isMobileMenuOpen}
           >
-            <Store className="w-3.5 h-3.5" />
-            <span>Về cửa hàng</span>
-          </Link>
+            {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+          {logo}
         </header>
 
-        {/* Thanh Breadcrumb & Role Banner */}
-        <div className="bg-surface/50 border-b border-border/80 px-4 sm:px-6 md:px-8 py-2.5 flex items-center justify-between text-xs text-muted">
+        {/* Breadcrumb (ẩn ở trang Tổng quan vì chỉ có 1 cấp) */}
+        <div className={`px-4 sm:px-6 md:px-8 pt-4 text-xs text-muted ${location.pathname === "/admin" ? "hidden" : ""}`}>
           <nav aria-label="Thanh điều hướng phân cấp (Breadcrumb)" className="flex items-center gap-1.5 flex-wrap">
-            <Link
-              to="/admin"
-              className="flex items-center gap-1 hover:text-foreground transition-colors font-medium"
-            >
+            <Link to="/admin" className="flex items-center gap-1 hover:text-foreground transition-colors font-medium">
               <Home className="w-3.5 h-3.5" />
               <span>Quản trị</span>
             </Link>
             {currentBreadcrumb.parent && (
               <>
                 <ChevronRight className="w-3 h-3 text-muted/60" />
-                <Link
-                  to={currentBreadcrumb.parent.href}
-                  className="hover:text-foreground transition-colors font-medium"
-                >
+                <Link to={currentBreadcrumb.parent.href} className="hover:text-foreground transition-colors font-medium">
                   {currentBreadcrumb.parent.title}
                 </Link>
               </>
             )}
-            <ChevronRight className="w-3 h-3 text-muted/60" />
-            <span className="font-bold text-foreground truncate max-w-[200px] sm:max-w-none">
-              {currentBreadcrumb.title}
-            </span>
-          </nav>
-
-          <div className="hidden sm:flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-tint text-primary-dark border border-primary/20">
-              {roleInfo.badge}
-            </span>
-            {user?.branch_id && (
-              <span className="text-xs text-muted font-medium">
-                Kho: <b className="text-foreground">{user.branch_id}</b>
-              </span>
+            {location.pathname !== "/admin" && (
+              <>
+                <ChevronRight className="w-3 h-3 text-muted/60" />
+                <span className="font-semibold text-foreground truncate max-w-[200px] sm:max-w-none">
+                  {currentBreadcrumb.title}
+                </span>
+              </>
             )}
-          </div>
+          </nav>
         </div>
 
         {/* Ngăn kéo Menu Mobile */}
@@ -405,13 +420,8 @@ export default function AdminLayout() {
                 transition={{ duration: 0.25, ease: "easeOut" }}
                 className="relative w-[280px] max-w-[85vw] bg-surface h-full shadow-2xl flex flex-col z-10 border-r border-border"
               >
-                <div className="h-16 px-4 border-b border-border flex items-center justify-between">
-                  <span className="font-bold text-base text-foreground flex items-center gap-1.5">
-                    <span>🌱</span>
-                    <span>
-                      CSM <span className="text-primary font-black">Admin</span>
-                    </span>
-                  </span>
+                <div className="h-14 px-4 border-b border-border flex items-center justify-between">
+                  {logo}
                   <button
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-surface-soft min-h-[40px] min-w-[40px] flex items-center justify-center"
@@ -421,90 +431,17 @@ export default function AdminLayout() {
                   </button>
                 </div>
 
-                <div className="px-4 pt-3 pb-1">
-                  <Link
-                    to="/"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="flex items-center justify-center gap-2 py-2 px-3 text-xs font-semibold text-primary-dark bg-primary-tint/60 hover:bg-primary-tint rounded-xl border border-primary/20 transition-all"
-                  >
-                    <Store className="w-3.5 h-3.5" />
-                    Về cửa hàng mua sắm
-                  </Link>
-                </div>
-
-                <nav
-                  className="flex-1 p-3 space-y-4 overflow-y-auto"
-                  aria-label="Menu quản trị di động"
-                >
-                  {visibleGroups.map((group) => (
-                    <div key={group.groupName} className="space-y-1">
-                      <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-muted/80">
-                        {group.groupName}
-                      </p>
-                      <div className="space-y-0.5">
-                        {group.items.map((item) => {
-                          const isActive = isLinkActive(item.href);
-                          const Icon = item.icon;
-                          return (
-                            <Link
-                              key={item.href}
-                              to={item.href}
-                              onClick={() => setIsMobileMenuOpen(false)}
-                              aria-current={isActive ? "page" : undefined}
-                              className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                                isActive
-                                  ? "bg-primary-tint text-primary-dark font-bold border border-primary/25 shadow-xs"
-                                  : "text-muted hover:bg-surface-soft hover:text-foreground"
-                              }`}
-                            >
-                              <span className="flex items-center gap-2.5">
-                                <Icon className={`w-4 h-4 ${isActive ? "text-primary" : "text-muted"}`} />
-                                <span>{item.name}</span>
-                              </span>
-                              {isActive && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
+                <nav className="flex-1 p-3 flex flex-col gap-4 overflow-y-auto" aria-label="Menu quản trị di động">
+                  <NavLinks
+                    groups={visibleGroups}
+                    isLinkActive={isLinkActive}
+                    badges={badges}
+                    onNavigate={() => setIsMobileMenuOpen(false)}
+                  />
                 </nav>
 
-                <div className="p-4 border-t border-border space-y-3 bg-surface-soft/40 shrink-0">
-                  <Link
-                    to="/admin/profile"
-                    aria-label="Hồ sơ của tôi"
-                    className="block p-3 rounded-2xl bg-surface border border-border/60 hover:border-primary/30 transition-all"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <UserAvatar
-                        avatarUrl={user?.avatarUrl}
-                        name={user?.fullName}
-                        email={user?.email}
-                        className="w-8 h-8 rounded-xl text-[11px]"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold truncate text-foreground">
-                          {user?.fullName || user?.email}
-                        </p>
-                        <p className="text-[10px] text-muted">{roleInfo.title} · Hồ sơ của tôi</p>
-                      </div>
-                      <UserCog className="w-4 h-4 text-muted shrink-0" />
-                    </div>
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      logout();
-                      window.location.href = "/";
-                    }}
-                    className="flex items-center justify-center gap-2 px-3 py-2 w-full rounded-xl text-xs font-semibold text-danger-dark bg-danger-pastel/70 hover:bg-danger-pastel border border-danger/25 transition-all cursor-pointer"
-                    aria-label="Đăng xuất di động"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Đăng xuất
-                  </button>
+                <div className="p-3 border-t border-border shrink-0">
+                  <AccountMenu roleLine={roleLine} onNavigate={() => setIsMobileMenuOpen(false)} />
                 </div>
               </motion.div>
             </div>
@@ -512,8 +449,8 @@ export default function AdminLayout() {
         </AnimatePresence>
 
         {/* Nội dung trang */}
-        <div ref={contentRef} className="flex-1 overflow-auto bg-background p-4 sm:p-6 md:p-8">
-          <AnimatePresence mode="wait" initial={false} onExitComplete={scrollToTop}>
+        <div className={`flex-1 overflow-auto bg-background px-4 sm:px-6 md:px-8 pb-8 ${location.pathname === "/admin" ? "pt-5" : "pt-3"}`}>
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}

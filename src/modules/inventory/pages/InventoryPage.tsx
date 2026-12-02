@@ -55,7 +55,8 @@ export function InventoryPage() {
     branches,
     activeBranchId,
     setActiveBranchId,
-    isBranchManager,
+    isBranchScoped,
+    canRestock,
     stats,
     filteredInventory,
     searchTerm,
@@ -77,7 +78,7 @@ export function InventoryPage() {
 
   // Đồng bộ URL params vào state lúc khởi tạo hoặc khi URL đổi
   useEffect(() => {
-    if (!isBranchManager && urlBranch && urlBranch !== activeBranchId) {
+    if (!isBranchScoped && urlBranch && urlBranch !== activeBranchId) {
       setActiveBranchId(urlBranch);
     }
     if (urlStatus && urlStatus !== statusFilter) {
@@ -93,7 +94,7 @@ export function InventoryPage() {
         setSortOrder(o);
       }
     }
-  }, [urlBranch, urlStatus, urlSearch, urlSort, isBranchManager]);
+  }, [urlBranch, urlStatus, urlSearch, urlSort, isBranchScoped]);
 
   const updateUrlParam = useCallback(
     (updates: Record<string, string | null>) => {
@@ -303,7 +304,7 @@ export function InventoryPage() {
 
         {/* Nút Nhập kho & Chọn chi nhánh */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {!isBranchManager && (
+          {!isBranchScoped && (
             <div ref={branchDropdownRef} className="relative">
               <button
                 type="button"
@@ -358,15 +359,17 @@ export function InventoryPage() {
             </div>
           )}
 
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => openRestockPage()}
-            className="rounded-xl text-xs font-bold flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nhập hàng vào kho</span>
-          </Button>
+          {canRestock && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => openRestockPage()}
+              className="rounded-xl text-xs font-bold flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white shadow-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Nhập hàng vào kho</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -594,7 +597,7 @@ export function InventoryPage() {
                       </div>
                     </th>
                     <th className="px-5 py-3.5 text-center">Trạng thái</th>
-                    <th className="px-5 py-3.5 text-right">Thao tác</th>
+                    {canRestock && <th className="px-5 py-3.5 text-right">Thao tác</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -607,12 +610,12 @@ export function InventoryPage() {
                         <td className="px-5 py-3.5 text-right"><Skeleton className="h-4 w-12 ml-auto" /></td>
                         <td className="px-5 py-3.5 text-right"><Skeleton className="h-4 w-12 ml-auto" /></td>
                         <td className="px-5 py-3.5 text-center"><Skeleton className="h-6 w-20 mx-auto rounded-full" /></td>
-                        <td className="px-5 py-3.5 text-right"><Skeleton className="h-8 w-20 ml-auto rounded-xl" /></td>
+                        {canRestock && <td className="px-5 py-3.5 text-right"><Skeleton className="h-8 w-20 ml-auto rounded-xl" /></td>}
                       </tr>
                     ))
                   ) : filteredInventory.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-6 py-12 text-center text-xs text-muted">
+                      <td colSpan={canRestock ? 7 : 6} className="px-6 py-12 text-center text-xs text-muted">
                         Không tìm thấy sản phẩm nào trong kho chi nhánh này phù hợp với bộ lọc.
                       </td>
                     </tr>
@@ -673,16 +676,18 @@ export function InventoryPage() {
                             )}
                           </td>
 
-                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openRestockPage(item.product_id)}
-                              className="rounded-xl border-primary/25 hover:bg-primary-tint text-primary-dark text-xs font-bold h-8 whitespace-nowrap"
-                            >
-                              + Nhập
-                            </Button>
-                          </td>
+                          {canRestock && (
+                            <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openRestockPage(item.product_id)}
+                                className="rounded-xl border-primary/25 hover:bg-primary-tint text-primary-dark text-xs font-bold h-8 whitespace-nowrap"
+                              >
+                                + Nhập
+                              </Button>
+                            </td>
+                          )}
                         </tr>
                       );
                     })
@@ -733,17 +738,19 @@ export function InventoryPage() {
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openRestockPage(item.product_id)}
-                        className="rounded-xl text-xs font-semibold gap-1.5 h-8 border-primary/30 text-primary-dark hover:bg-primary-tint"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Nhập
-                      </Button>
-                    </div>
+                    {canRestock && (
+                      <div className="flex justify-end pt-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openRestockPage(item.product_id)}
+                          className="rounded-xl text-xs font-semibold gap-1.5 h-8 border-primary/30 text-primary-dark hover:bg-primary-tint"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Nhập
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 );
               })}

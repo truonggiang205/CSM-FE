@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Calendar,
@@ -19,11 +20,14 @@ import {
 import { orderApi, Order, OrderStatus, OrderReview } from "../../../api/orderApi";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { Button } from "../../../components/ui/Button";
+import { branchApi } from "../../../api/branchApi";
+import { useAuthStore } from "../../../store/useAuthStore";
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const currentUser = useAuthStore((s) => s.user);
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +78,7 @@ export function OrderDetailPage() {
     const poll = async () => {
       if (!id) return;
       try {
-        const latest = await orderApi.getOrderById(id);
+        const latest = await orderApi.getMyOrderById(id);
         setOrder(latest);
 
         if (latest.status !== "PENDING") {
@@ -114,7 +118,7 @@ export function OrderDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await orderApi.getOrderById(id);
+      const data = await orderApi.getMyOrderById(id);
       setOrder(data);
       if (data.status === "SHIPPED" || data.status === "PAID") {
         const rev = await orderApi.getOrderReview(id);
@@ -124,20 +128,39 @@ export function OrderDetailPage() {
         startPolling(data);
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || "Không thể tải thông tin đơn hàng.";
-      setError(typeof msg === "string" ? msg : JSON.stringify(msg));
+      setOrder(null);
+      const status = err.response?.status;
+      if (status === 404 || status === 403) {
+        // Trang này chỉ dành cho chủ đơn: đơn của tài khoản khác cũng báo "không tìm thấy"
+        setError("Mã đơn hàng không tồn tại hoặc không thuộc tài khoản đang đăng nhập.");
+      } else {
+        const msg = err.response?.data?.message || err.message || "Không thể tải thông tin đơn hàng.";
+        setError(typeof msg === "string" ? msg : JSON.stringify(msg));
+      }
     } finally {
       setLoading(false);
     }
   }, [id, startPolling]);
 
+  // Tên chi nhánh xử lý đơn (thay cho mã "br-03")
+  const branchId = order?.branch_id;
+  const { data: branch } = useQuery({
+    queryKey: ["branch", branchId],
+    queryFn: () => branchApi.getBranchById(branchId as string),
+    enabled: !!branchId,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+
   // Tự động tải lại khi trang được mount (kể cả khi vừa redirect từ cổng thanh toán mô phỏng quay về)
+  // Đổi tài khoản (vd. đăng nhập ở tab khác) thì tải lại để BE kiểm tra lại chủ đơn
+  const currentUserId = currentUser?.id;
   useEffect(() => {
     fetchOrderDetail(true);
     return () => {
       stopPolling();
     };
-  }, [fetchOrderDetail, stopPolling]);
+  }, [fetchOrderDetail, stopPolling, currentUserId]);
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("vi-VN", {
@@ -391,10 +414,15 @@ export function OrderDetailPage() {
             <span className="text-muted text-[11px] uppercase font-bold tracking-wider">Thông tin nhận hàng</span>
             <div className="flex items-center gap-2 font-semibold text-foreground">
               <MapPin className="w-4 h-4 text-primary shrink-0" />
-              <span>Chi nhánh xử lý: <b>{order.branch_id}</b></span>
+              <span>Chi nhánh xử lý: <b>{branch?.name || order.branch_id}</b></span>
             </div>
+            {branch?.address && <p className="text-muted text-xs pl-6">{branch.address}</p>}
             <p className="text-muted text-xs pl-6">
-              Mã khách hàng: <span className="font-mono text-foreground">{order.user_id}</span>
+              Người đặt:{" "}
+              <span className="font-semibold text-foreground">
+                {currentUser?.fullName || currentUser?.name || currentUser?.email || "Bạn"}
+              </span>
+              {currentUser?.phone ? <> · {currentUser.phone}</> : null}
             </p>
           </div>
 

@@ -61,8 +61,8 @@ export function ProductCard({
   const targetPath = `/products/${product.id}`;
   const displayImage = product.images && product.images[0];
 
-  const computedRating = product.rating || Number((4.3 + ((product.id.charCodeAt(product.id.length - 1) || 5) % 7) * 0.1).toFixed(1));
-  const computedReviews = product.reviewsCount || (40 + ((product.id.charCodeAt(0) || 3) * 7) % 150);
+  // Chỉ hiện sao khi sản phẩm có đánh giá thật (không tự sinh số giả)
+  const hasRating = typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0;
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -146,11 +146,13 @@ export function ProductCard({
               </h3>
             </Link>
 
-            <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-500 font-bold">
-              <Star className="w-3.5 h-3.5 fill-current text-amber-400" />
-              <span>{computedRating}</span>
-              <span className="text-muted font-normal text-[11px]">({computedReviews} đánh giá)</span>
-            </div>
+            {hasRating && (
+              <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-500 font-bold">
+                <Star className="w-3.5 h-3.5 fill-current text-amber-400" />
+                <span>{product.rating}</span>
+                <span className="text-muted font-normal text-[11px]">({product.reviewsCount} đánh giá)</span>
+              </div>
+            )}
 
             <p className="text-xs text-muted mt-2 line-clamp-2 leading-relaxed">
               {product.description || "Sản phẩm tươi ngon, tiện lợi mỗi ngày tại CSM Store."}
@@ -351,13 +353,13 @@ export function ProductCard({
           </h3>
         </Link>
 
-        <div className="flex items-center gap-1 text-amber-500 font-semibold text-[11px] mt-1.5">
-          <div className="flex items-center gap-1 text-amber-500 font-semibold">
+        {hasRating && (
+          <div className="flex items-center gap-1 text-amber-500 font-semibold text-[11px] mt-1.5">
             <Star className="w-3 h-3 fill-current text-amber-400" />
-            <span>{computedRating}</span>
-            <span className="text-muted font-normal text-[10px]">({computedReviews})</span>
+            <span>{product.rating}</span>
+            <span className="text-muted font-normal text-[10px]">({product.reviewsCount})</span>
           </div>
-        </div>
+        )}
 
         <div className="mt-auto pt-3 flex items-end justify-between border-t border-border/50">
           <div>
