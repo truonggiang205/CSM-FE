@@ -129,7 +129,7 @@ export const productApi = {
 
   createProduct: async (data: {
     name: string;
-    sku: string;
+    sku?: string;
     base_price: number;
     description?: string;
     category_id?: string;
