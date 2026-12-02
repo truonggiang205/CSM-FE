@@ -386,7 +386,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
                 <option value="ALL">🌐 Tất cả chi nhánh</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    🏪 {b.name}
+                    {b.name}
                   </option>
                 ))}
               </select>

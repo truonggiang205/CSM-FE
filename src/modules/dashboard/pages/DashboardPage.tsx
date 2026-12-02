@@ -21,7 +21,7 @@ import {
   TrendingUp,
   TrendingDown,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AreaChart,
   Area,
@@ -44,7 +44,6 @@ import { inventoryApi } from "../../../api/inventoryApi";
 import { productApi } from "../../../api/productApi";
 import { Branch } from "../../../types/branch";
 import { useAuthStore } from "../../../store/useAuthStore";
-import { RestockModal } from "../../inventory/components/RestockModal";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
 
@@ -117,10 +116,7 @@ export function DashboardPage() {
   } | null>(null);
   const [isUpdatingStatusId, setIsUpdatingStatusId] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
-
-  // Modal nhập kho nhanh
-  const [restockItem, setRestockItem] = useState<{ branch: Branch; productId: string } | null>(null);
-  const [productsList, setProductsList] = useState<any[]>([]);
+  const navigate = useNavigate();
 
   // Đảm bảo Manager luôn bị khóa chi nhánh
   useEffect(() => {
@@ -152,7 +148,6 @@ export function DashboardPage() {
       setAllOrders(ordersRes.items || []);
       setUsers(usersRes || []);
       setBranches(branchesRes || []);
-      setProductsList(productsRes || []);
 
       const productMap = new Map<string, any>();
       productsRes.forEach((p) => {
@@ -640,7 +635,7 @@ export function DashboardPage() {
                 <option value="ALL">🌐 Toàn chuỗi (Tất cả chi nhánh)</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    🏪 {b.name}
+                    {b.name}
                   </option>
                 ))}
               </select>
@@ -1015,9 +1010,10 @@ export function DashboardPage() {
                     size="sm"
                     onClick={() => {
                       const branch = branches.find((b) => b.id === item.branchId) || branches[0];
-                      if (branch) {
-                        setRestockItem({ branch, productId: item.productId });
-                      }
+                      const params = new URLSearchParams();
+                      if (branch?.id) params.set("branchId", branch.id);
+                      if (item.productId) params.set("productId", item.productId);
+                      navigate(`/admin/inventory/restock?${params.toString()}`);
                     }}
                     className="w-full rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-surface hover:bg-primary-tint hover:text-primary-dark border border-border shadow-xs"
                   >
@@ -1189,22 +1185,6 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Modal Nhập kho nhanh */}
-      {restockItem && (
-        <RestockModal
-          isOpen={Boolean(restockItem)}
-          onClose={() => {
-            setRestockItem(null);
-            loadData();
-          }}
-          branch={restockItem.branch}
-          products={productsList}
-          onRestock={async (payload) => {
-            await inventoryApi.addStock(payload);
-          }}
-        />
       )}
     </div>
   );

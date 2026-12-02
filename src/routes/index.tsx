@@ -35,6 +35,9 @@ const OrderDetailPage = lazy(() =>
 const InventoryPage = lazy(() =>
   import("../modules/inventory/pages/InventoryPage").then((m) => ({ default: m.InventoryPage }))
 );
+const RestockPage = lazy(() =>
+  import("../modules/inventory/pages/RestockPage").then((m) => ({ default: m.RestockPage }))
+);
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
 );
@@ -226,6 +229,10 @@ const router = createBrowserRouter([
               {
                 path: "inventory",
                 element: withSuspense(InventoryPage),
+              },
+              {
+                path: "inventory/restock",
+                element: withSuspense(RestockPage),
               },
               {
                 path: "storefront",
