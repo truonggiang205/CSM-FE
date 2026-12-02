@@ -41,6 +41,9 @@ const RestockPage = lazy(() =>
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
 );
+const AdminProductFormPage = lazy(() =>
+  import("../modules/products/pages/AdminProductFormPage").then((m) => ({ default: m.AdminProductFormPage }))
+);
 const AdminVoucherListPage = lazy(() =>
   import("../modules/discounts/pages/AdminVoucherListPage").then((m) => ({ default: m.AdminVoucherListPage }))
 );
@@ -254,6 +257,18 @@ const router = createBrowserRouter([
               {
                 path: "products",
                 element: withSuspense(AdminProductListPage),
+              },
+              {
+                path: "products/new",
+                element: withSuspense(AdminProductFormPage),
+              },
+              {
+                path: "products/:id",
+                element: withSuspense(AdminProductFormPage),
+              },
+              {
+                path: "products/:id/edit",
+                element: withSuspense(AdminProductFormPage),
               },
               {
                 path: "branches",

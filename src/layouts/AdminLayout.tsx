@@ -83,6 +83,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },
+  "/admin/products/new": { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Thêm sản phẩm" },
   "/admin/vouchers": { title: "Voucher" },
   "/admin/flash-sales": { title: "Giờ vàng" },
   "/admin/combos": { title: "Combo" },
@@ -312,6 +313,12 @@ export default function AdminLayout() {
     // Nếu là subroute (ví dụ /admin/orders/123)
     if (location.pathname.startsWith("/admin/orders/")) {
       return { parent: { title: "Đơn hàng", href: "/admin/orders" }, title: "Chi tiết đơn hàng" };
+    }
+    if (location.pathname.startsWith("/admin/products/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Chỉnh sửa sản phẩm" };
+    }
+    if (location.pathname.startsWith("/admin/products/")) {
+      return { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Chi tiết sản phẩm" };
     }
     return { title: "Quản trị CSM" };
   }, [location.pathname]);
