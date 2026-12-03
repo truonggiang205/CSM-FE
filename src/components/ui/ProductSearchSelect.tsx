@@ -7,6 +7,8 @@ export interface ProductOption {
   id: string;
   name: string;
   sku?: string;
+  /** Dòng mô tả phụ thay cho SKU (ví dụ: mã/địa chỉ chi nhánh). */
+  subtitle?: string;
   price?: number;
   /** Số lượng còn bán được (nếu đã biết) — dùng để cảnh báo / vô hiệu hoá. */
   available?: number;
@@ -82,7 +84,12 @@ export function ProductSearchSelect({
   const filtered = React.useMemo(() => {
     const q = normalize(query.trim());
     const list = q
-      ? options.filter((o) => normalize(o.name).includes(q) || normalize(o.sku || "").includes(q))
+      ? options.filter(
+          (o) =>
+            normalize(o.name).includes(q) ||
+            normalize(o.sku || "").includes(q) ||
+            normalize(o.subtitle || "").includes(q)
+        )
       : options;
     return list.slice(0, limit);
   }, [options, query, limit]);
@@ -198,11 +205,11 @@ export function ProductSearchSelect({
                       <span className="block truncate font-semibold text-foreground" title={o.name}>
                         {o.name}
                       </span>
-                      {(o.sku || reason || o.available !== undefined) && (
+                      {(o.sku || o.subtitle || reason || o.available !== undefined) && (
                         <span className="block text-[10px] text-muted truncate">
-                          {o.sku ? `SKU: ${o.sku}` : ""}
+                          {o.subtitle ? o.subtitle : o.sku ? `SKU: ${o.sku}` : ""}
                           {o.available !== undefined && Number.isFinite(o.available)
-                            ? `${o.sku ? " · " : ""}Tồn kho: ${o.available}`
+                            ? `${o.subtitle || o.sku ? " · " : ""}Tồn kho: ${o.available}`
                             : ""}
                           {reason ? ` · ${reason}` : ""}
                         </span>

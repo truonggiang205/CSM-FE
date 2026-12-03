@@ -80,6 +80,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin": { title: "Tổng quan" },
   "/admin/orders": { title: "Đơn hàng" },
   "/admin/inventory": { title: "Tồn kho" },
+  "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },
   "/admin/vouchers": { title: "Voucher" },
@@ -251,10 +252,17 @@ export default function AdminLayout() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // Chỉ cuộn lên đầu khi sang trang khác hoặc đổi số trang (?page=),
+  // không cuộn khi gõ tìm kiếm / đổi bộ lọc trên cùng một trang.
+  const pageParam = new URLSearchParams(location.search).get("page");
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname, pageParam]);
 
   const userRole = user?.role || "";
   const branchId = user?.branch_id ?? undefined;

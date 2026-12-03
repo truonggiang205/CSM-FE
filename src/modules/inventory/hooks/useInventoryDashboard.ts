@@ -1,15 +1,14 @@
 import { useState, useMemo } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { branchApi } from "../../../api/branchApi";
 import { productApi } from "../../../api/productApi";
 import { useAuthStore } from "../../../store/useAuthStore";
-import { AddStockPayload, StockStats } from "../../../types/inventory";
+import { StockStats } from "../../../types/inventory";
 
 export type StockFilterStatus = "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
 
 export function useInventoryDashboard() {
-  const queryClient = useQueryClient();
   const { user } = useAuthStore();
 
   const isBranchManager = user?.role === "BRANCH_MANAGER";
@@ -62,7 +61,6 @@ export function useInventoryDashboard() {
   const {
     data: rawInventory = [],
     isLoading: isLoadingInventory,
-    isError: isErrorInventory,
     refetch: refetchInventory,
   } = useQuery({
     queryKey: ["inventory", "branch", activeBranchId],
@@ -122,29 +120,6 @@ export function useInventoryDashboard() {
     };
   }, [enrichedInventory]);
 
-  // Dữ liệu cho biểu đồ Recharts
-  const chartData = useMemo(() => {
-    // 1. Top 5 sản phẩm tồn thấp nhất
-    const lowestStockProducts = [...enrichedInventory]
-      .sort((a, b) => a.available - b.available)
-      .slice(0, 5)
-      .map((item) => ({
-        name: item.product_name.length > 14 ? item.product_name.slice(0, 14) + "…" : item.product_name,
-        available: item.available,
-        reserved: item.reserved_quantity,
-      }));
-
-    // 2. Tỷ lệ trạng thái tồn kho
-    const inStockCount = enrichedInventory.filter((i) => i.available > 5).length;
-    const statusDistribution = [
-      { name: "Còn hàng (>5)", value: inStockCount, color: "#4E9F76" },
-      { name: "Sắp hết (1-5)", value: stats.lowStockSkus, color: "#F59E6C" },
-      { name: "Hết hàng (0)", value: stats.outOfStockSkus, color: "#EF4444" },
-    ].filter((item) => item.value > 0);
-
-    return { lowestStockProducts, statusDistribution };
-  }, [enrichedInventory, stats]);
-
   // Danh sách đã lọc và sắp xếp
   const filteredInventory = useMemo(() => {
     const result = enrichedInventory.filter((item) => {
@@ -175,17 +150,8 @@ export function useInventoryDashboard() {
     return result;
   }, [enrichedInventory, searchTerm, statusFilter, sortField, sortOrder]);
 
-  // Mutation Nhập kho
-  const restockMutation = useMutation({
-    mutationFn: (payload: AddStockPayload) => inventoryApi.addStock(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["inventory", "branch", activeBranchId] });
-    },
-  });
-
   return {
     branches,
-    products,
     activeBranchId,
     setActiveBranchId: setSelectedBranchId,
     isBranchManager,
@@ -193,7 +159,6 @@ export function useInventoryDashboard() {
     isBranchScoped,
     canRestock,
     stats,
-    chartData,
     filteredInventory,
     searchTerm,
     setSearchTerm,
@@ -204,9 +169,6 @@ export function useInventoryDashboard() {
     sortOrder,
     setSortOrder,
     isLoading: isLoadingBranches || isLoadingInventory || isLoadingProducts,
-    isError: isErrorInventory,
     refetch: refetchInventory,
-    restock: restockMutation.mutateAsync,
-    isRestocking: restockMutation.isPending,
   };
 }

@@ -62,10 +62,31 @@ export default function PublicLayout() {
   const { settings: storeSettings } = useStoreSettings();
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
-  // Close mobile drawer on route change
+  // Đóng menu mobile khi đổi trang
   useEffect(() => {
     setIsMobileMenuOpen(false);
   }, [location.pathname]);
+
+  // Cuộn lên đầu khi sang trang khác hoặc đổi số trang (?page=),
+  // không cuộn khi gõ tìm kiếm / đổi bộ lọc trên cùng một trang.
+  const pageParam = new URLSearchParams(location.search).get("page");
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    const resetScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetScroll();
+    const raf = requestAnimationFrame(resetScroll);
+    const timer = setTimeout(resetScroll, 50);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+    };
+  }, [location.pathname, pageParam]);
 
   // Sync search input with URL `q` param when on /products
   useEffect(() => {
@@ -472,19 +493,16 @@ export default function PublicLayout() {
       <PromoPopup />
 
       {/* Main Outlet with Page Transition */}
-      <main id="main-content" className="flex-1 overflow-x-hidden" tabIndex={-1}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={location.pathname}
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={shouldReduceMotion ? undefined : { opacity: 0, transition: { duration: 0.15 } }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="w-full flex-1"
-          >
-            <Outlet />
-          </motion.div>
-        </AnimatePresence>
+      <main id="main-content" className="flex-1 min-h-[70vh] overflow-x-clip" tabIndex={-1}>
+        <motion.div
+          key={location.pathname}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+          className="w-full flex-1"
+        >
+          <Outlet />
+        </motion.div>
       </main>
 
       {/* Dải 3 cam kết dịch vụ */}

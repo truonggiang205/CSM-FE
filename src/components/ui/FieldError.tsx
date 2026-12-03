@@ -4,8 +4,8 @@ import { AlertCircle } from "lucide-react";
 export function FieldError({ message, id }: { message?: string | null; id?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="flex items-start gap-1 text-[11px] font-semibold text-danger-dark mt-1">
-      <AlertCircle className="w-3 h-3 mt-0.5 shrink-0" />
+    <p id={id} role="alert" className="flex items-center gap-1 text-[11px] font-semibold text-danger-dark mt-1">
+      <AlertCircle className="w-3 h-3 shrink-0" />
       <span>{message}</span>
     </p>
   );
