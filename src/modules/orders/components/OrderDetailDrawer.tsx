@@ -338,7 +338,7 @@ export function OrderDetailDrawer({
                         setConfirmDialog({
                           targetStatus: "SHIPPED",
                           title: `Giao hàng cho đơn #${order.id.slice(0, 8)}?`,
-                          description: "Đơn chuyển sang trạng thái Đang giao.",
+                          description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
                         })
                       }
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
