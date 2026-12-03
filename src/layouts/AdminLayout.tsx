@@ -252,21 +252,17 @@ export default function AdminLayout() {
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  const scrollToTop = () => {
-    window.scrollTo(0, 0);
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-    if (contentRef.current) {
-      contentRef.current.scrollTop = 0;
-    }
-  };
+  // Chỉ cuộn lên đầu khi sang trang khác hoặc đổi số trang (?page=),
+  // không cuộn khi gõ tìm kiếm / đổi bộ lọc trên cùng một trang.
+  const pageParam = new URLSearchParams(location.search).get("page");
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
-    scrollToTop();
-  }, [location.pathname, location.search]);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname, pageParam]);
 
   const userRole = user?.role || "";
   const branchId = user?.branch_id ?? undefined;
