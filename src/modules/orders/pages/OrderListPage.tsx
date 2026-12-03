@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Package,
-  DollarSign,
   XCircle,
   X,
   Eye,
@@ -232,10 +231,10 @@ function OrderListContent({ user }: { user: AuthUser }) {
 
   const statusTabs: FilterTabOption<string>[] = [
     { value: "ALL", label: "Tất cả", count: statusCounts.ALL },
-    { value: "PENDING", label: "Chờ xác nhận", count: statusCounts.PENDING, tone: "warning" },
+    { value: "PENDING", label: "Chờ thanh toán", count: statusCounts.PENDING, tone: "warning" },
     { value: "CONFIRMED", label: "Đã xác nhận", count: statusCounts.CONFIRMED, tone: "info" },
     { value: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, tone: "success" },
-    { value: "SHIPPED", label: "Đang giao", count: statusCounts.SHIPPED, tone: "success" },
+    { value: "SHIPPED", label: "Đã giao", count: statusCounts.SHIPPED, tone: "success" },
     { value: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, tone: "danger" },
   ];
 
@@ -410,7 +409,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           {/* Danh sách (điện thoại) */}
           <ul className="md:hidden divide-y divide-border">
             {data.items.map((order) => {
-              const primary = primaryOrderAction(order.status);
+              const primary = primaryOrderAction(order);
               const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
               return (
                 <li key={order.id} className="px-4 py-3 space-y-2">
@@ -449,13 +448,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
                         actions={[
                           { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
                           {
-                            label: "Đánh dấu đã thanh toán",
-                            icon: DollarSign,
-                            hidden: order.status !== "CONFIRMED",
-                            disabled: isUpdatingStatus,
-                            onClick: () => openConfirm(order, "PAID"),
-                          },
-                          {
                             label: "Hủy đơn…",
                             icon: XCircle,
                             danger: true,
@@ -487,7 +479,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {data.items.map((order) => {
-                  const primary = primaryOrderAction(order.status);
+                  const primary = primaryOrderAction(order);
                   const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
                   return (
                     <tr
@@ -541,13 +533,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
                             label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
                             actions={[
                               { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
-                              {
-                                label: "Đánh dấu đã thanh toán",
-                                icon: DollarSign,
-                                hidden: order.status !== "CONFIRMED",
-                                disabled: isUpdatingStatus,
-                                onClick: () => openConfirm(order, "PAID"),
-                              },
                               {
                                 label: "Hủy đơn…",
                                 icon: XCircle,
