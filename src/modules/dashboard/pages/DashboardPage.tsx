@@ -691,6 +691,8 @@ export function DashboardPage() {
                 const primary =
                   order.status === "PENDING"
                     ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
+                    : order.status === "CONFIRMED"
+                    ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
                     : { label: "Giao hàng", icon: Truck, target: "SHIPPED" as OrderStatus };
                 const PrimaryIcon = primary.icon;
                 return (
@@ -734,13 +736,6 @@ export function DashboardPage() {
                         label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
                         actions={[
                           { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDetailOrder(order) },
-                          {
-                            label: "Đánh dấu đã thanh toán",
-                            icon: DollarSign,
-                            hidden: order.status !== "CONFIRMED",
-                            disabled: isUpdating,
-                            onClick: () => openConfirm(order, "PAID"),
-                          },
                           {
                             label: "Hủy đơn…",
                             icon: XCircle,
