@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy, Suspense, useLayoutEffect } from "react";
 import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
 import PublicLayout from "../layouts/PublicLayout";
 import AdminLayout from "../layouts/AdminLayout";
@@ -34,6 +34,9 @@ const OrderDetailPage = lazy(() =>
 );
 const InventoryPage = lazy(() =>
   import("../modules/inventory/pages/InventoryPage").then((m) => ({ default: m.InventoryPage }))
+);
+const RestockPage = lazy(() =>
+  import("../modules/inventory/pages/RestockPage").then((m) => ({ default: m.RestockPage }))
 );
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
@@ -104,9 +107,26 @@ function PageSkeletonFallback() {
   );
 }
 
+function ScrollToTopOnMount({ children }: { children: React.ReactNode }) {
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    const raf = requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <>{children}</>;
+}
+
 const withSuspense = (Component: React.ComponentType) => (
   <Suspense fallback={<PageSkeletonFallback />}>
-    <Component />
+    <ScrollToTopOnMount>
+      <Component />
+    </ScrollToTopOnMount>
   </Suspense>
 );
 
@@ -218,6 +238,10 @@ const router = createBrowserRouter([
           {
             element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "ADMIN"]} />,
             children: [
+              {
+                path: "inventory/restock",
+                element: withSuspense(RestockPage),
+              },
               {
                 path: "storefront",
                 element: withSuspense(AdminStorefrontPage),

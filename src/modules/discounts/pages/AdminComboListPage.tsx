@@ -77,7 +77,7 @@ export function AdminComboListPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilterRaw] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSizeRaw] = useState(6);
+  const [pageSize, setPageSizeRaw] = useState(10);
   // Đổi tìm kiếm / bộ lọc / số dòng thì quay về trang 1
   const setStatusFilter = (v: "ALL" | "ACTIVE" | "INACTIVE") => {
     setStatusFilterRaw(v);
@@ -676,8 +676,7 @@ export function AdminComboListPage() {
           total={filteredCombos.length}
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
-          pageSizeOptions={[6, 12, 24, 48]}
-          unit="combo"
+          className="pt-3 border-t border-border"
         />
         </div>
       )}

@@ -8,8 +8,6 @@ import {
   Package,
   XCircle,
   X,
-  ChevronLeft,
-  ChevronRight,
   Eye,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -19,6 +17,7 @@ import { Branch } from "../../../types/branch";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { OrderDetailDrawer } from "../components/OrderDetailDrawer";
 import { Button } from "../../../components/ui/Button";
+import { Pagination } from "../../../components/ui/Pagination";
 import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
 import { FilterTabs, FilterTabOption } from "../../../components/admin/FilterTabs";
 import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
@@ -54,6 +53,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const fromDate = searchParams.get("fromDate") || "";
   const toDate = searchParams.get("toDate") || "";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
+  const rawLimit = Number(searchParams.get("limit"));
+  const pageSize = [10, 20, 50].includes(rawLimit) ? rawLimit : 10;
 
   // Local state for immediate typing input
   const [searchInput, setSearchInput] = useState(searchQuery);
@@ -99,7 +100,13 @@ function OrderListContent({ user }: { user: AuthUser }) {
     (updates: Record<string, string | number | null>) => {
       const next = new URLSearchParams(searchParams);
       Object.entries(updates).forEach(([key, val]) => {
-        if (val === null || val === "" || (key === "status" && val === "ALL") || (key === "page" && val === 1)) {
+        if (
+          val === null ||
+          val === "" ||
+          (key === "status" && val === "ALL") ||
+          (key === "page" && val === 1) ||
+          (key === "limit" && val === 10)
+        ) {
           next.delete(key);
         } else {
           next.set(key, String(val));
@@ -130,7 +137,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     try {
       const params: any = {
         page,
-        limit: 10,
+        limit: pageSize,
       };
 
       if (statusFilter !== "ALL") params.status = statusFilter;
@@ -160,7 +167,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter, branchFilter, searchQuery, fromDate, toDate, isAdmin]);
+  }, [page, pageSize, statusFilter, branchFilter, searchQuery, fromDate, toDate, isAdmin]);
 
   useEffect(() => {
     fetchOrders();
@@ -547,32 +554,16 @@ function OrderListContent({ user }: { user: AuthUser }) {
           </>
         )}
 
-        {data && data.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-border flex items-center justify-between text-sm">
-            <span className="text-muted tabular-nums">
-              Trang {data.page}/{data.totalPages} · {data.total} đơn
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.page <= 1}
-                onClick={() => updateQueryParam({ page: data.page - 1 })}
-                className="rounded-xl h-8 text-xs font-semibold flex items-center gap-1"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" /> Trước
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.page >= data.totalPages}
-                onClick={() => updateQueryParam({ page: data.page + 1 })}
-                className="rounded-xl h-8 text-xs font-semibold flex items-center gap-1"
-              >
-                Sau <ChevronRight className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-          </div>
+        {/* PHÂN TRANG */}
+        {data && data.total > 0 && (
+          <Pagination
+            page={data.page}
+            pageSize={pageSize}
+            total={data.total}
+            onPageChange={(p) => updateQueryParam({ page: p })}
+            onPageSizeChange={(size) => updateQueryParam({ limit: size, page: 1 })}
+            className="px-4 py-3 border-t border-border/80 bg-surface-soft/40"
+          />
         )}
       </div>
 
