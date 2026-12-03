@@ -8,10 +8,10 @@ import { Button } from "../../../components/ui/Button";
 
 const STATUS_TABS: { label: string; value?: OrderStatus }[] = [
   { label: "Tất cả", value: undefined },
-  { label: "Chờ xử lý", value: "PENDING" },
+  { label: "Chờ thanh toán", value: "PENDING" },
   { label: "Đã xác nhận", value: "CONFIRMED" },
   { label: "Đã thanh toán", value: "PAID" },
-  { label: "Đang giao / Hoàn tất", value: "SHIPPED" },
+  { label: "Đã giao", value: "SHIPPED" },
   { label: "Đã hủy", value: "CANCELLED" },
 ];
 
