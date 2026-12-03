@@ -47,9 +47,9 @@ test.describe("Admin & Manager UX Polish Verification", () => {
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1000);
 
-    // URL searchParams được lưu và tab Chờ xác nhận hiển thị
+    // URL searchParams được lưu và tab Chờ thanh toán hiển thị
     expect(page.url()).toContain("status=PENDING");
-    const pendingTab = page.locator("button:has-text('Chờ xác nhận')").first();
+    const pendingTab = page.locator("button:has-text('Chờ thanh toán')").first();
     await expect(pendingTab).toBeVisible();
   });
 
