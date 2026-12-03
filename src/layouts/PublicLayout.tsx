@@ -1,4 +1,4 @@
- import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet, NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
 import {
@@ -62,9 +62,15 @@ export default function PublicLayout() {
   const { settings: storeSettings } = useStoreSettings();
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
-  // Close mobile drawer & scroll to top on route change
+  // Đóng menu mobile khi đổi trang
   useEffect(() => {
     setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Cuộn lên đầu khi sang trang khác hoặc đổi số trang (?page=),
+  // không cuộn khi gõ tìm kiếm / đổi bộ lọc trên cùng một trang.
+  const pageParam = new URLSearchParams(location.search).get("page");
+  useEffect(() => {
     if ("scrollRestoration" in window.history) {
       window.history.scrollRestoration = "manual";
     }
@@ -80,7 +86,7 @@ export default function PublicLayout() {
       cancelAnimationFrame(raf);
       clearTimeout(timer);
     };
-  }, [location.pathname, location.search]);
+  }, [location.pathname, pageParam]);
 
   // Sync search input with URL `q` param when on /products
   useEffect(() => {
