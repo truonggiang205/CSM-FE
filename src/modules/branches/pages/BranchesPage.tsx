@@ -705,7 +705,7 @@ export function BranchesPage() {
               <div className="font-semibold text-foreground">⚠️ Quy tắc kiểm tra an toàn:</div>
               <ul className="list-disc list-inside space-y-1 text-[11px]">
                 <li>Hệ thống sẽ từ chối nếu chi nhánh còn hàng tồn kho &gt; 0.</li>
-                <li>Hệ thống sẽ từ chối nếu còn đơn hàng đang Chờ xử lý hoặc Đã xác nhận.</li>
+                <li>Hệ thống sẽ từ chối nếu còn đơn hàng đang Chờ thanh toán hoặc Đã xác nhận.</li>
               </ul>
             </div>
 
