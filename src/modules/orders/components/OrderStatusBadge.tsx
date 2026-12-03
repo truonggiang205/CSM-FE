@@ -18,7 +18,7 @@ export function OrderStatusBadge({ status, className = "", onClick }: OrderStatu
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-warning-pastel text-warning-dark border border-warning/30 shadow-xs ${clickableClass} ${className}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-warning-dark animate-pulse" />
-          Chờ xử lý
+          Chờ thanh toán
         </span>
       );
     case "CONFIRMED":
@@ -48,7 +48,7 @@ export function OrderStatusBadge({ status, className = "", onClick }: OrderStatu
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-success-pastel text-success-dark border border-success/30 shadow-xs ${clickableClass} ${className}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-success" />
-          Đang giao
+          Đã giao
         </span>
       );
     case "CANCELLED":
@@ -155,7 +155,7 @@ export function DeliveryStatusBadge({
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-info-pastel text-info-dark border border-info/30 shadow-xs ${clickableClass} ${className}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-info-dark animate-pulse" />
-          Đang giao hàng
+          Chờ giao hàng
         </button>
       );
     case "CONFIRMED":
@@ -189,7 +189,7 @@ export function DeliveryStatusBadge({
           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface-soft text-muted border border-border shadow-xs ${clickableClass} ${className}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-muted" />
-          Chờ xử lý
+          Chờ thanh toán
         </button>
       );
   }

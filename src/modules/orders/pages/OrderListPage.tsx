@@ -224,10 +224,10 @@ function OrderListContent({ user }: { user: AuthUser }) {
 
   const statusTabs: FilterTabOption<string>[] = [
     { value: "ALL", label: "Tất cả", count: statusCounts.ALL },
-    { value: "PENDING", label: "Chờ xác nhận", count: statusCounts.PENDING, tone: "warning" },
+    { value: "PENDING", label: "Chờ thanh toán", count: statusCounts.PENDING, tone: "warning" },
     { value: "CONFIRMED", label: "Đã xác nhận", count: statusCounts.CONFIRMED, tone: "info" },
     { value: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, tone: "success" },
-    { value: "SHIPPED", label: "Đang giao", count: statusCounts.SHIPPED, tone: "success" },
+    { value: "SHIPPED", label: "Đã giao", count: statusCounts.SHIPPED, tone: "success" },
     { value: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, tone: "danger" },
   ];
 
