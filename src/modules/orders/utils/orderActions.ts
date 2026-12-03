@@ -18,7 +18,7 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
         confirmLabel: "Xác nhận",
       };
     case "SHIPPED":
-      return { title: `Giao đơn ${code}?`, description: "Đơn chuyển sang trạng thái Đang giao.", confirmLabel: "Giao hàng" };
+      return { title: `Giao đơn ${code}?`, description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.", confirmLabel: "Giao hàng" };
     case "PAID":
       return {
         title: `Đơn ${code} đã thanh toán?`,
@@ -46,17 +46,33 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
 export function orderStatusDoneText(order: Pick<Order, "id">, target: OrderStatus): string {
   const done: Partial<Record<OrderStatus, string>> = {
     CONFIRMED: "đã xác nhận",
-    SHIPPED: "đã chuyển sang Đang giao",
+    SHIPPED: "đã giao",
     PAID: "đã ghi nhận thanh toán",
     CANCELLED: "đã hủy",
   };
   return `Đơn #${order.id.slice(0, 8)} ${done[target] ?? "đã cập nhật"}`;
 }
 
+/** Đơn trả trước qua cổng thanh toán (MoMo / ZaloPay / ATM), khác COD. */
+export function isOnlinePayment(method?: string | null): boolean {
+  return (method || "COD").toUpperCase() !== "COD";
+}
+
+/** Đơn online đang chờ khách trả tiền: chỉ cổng thanh toán được xác nhận, nhân viên chỉ có thể hủy. */
+export function isAwaitingOnlinePayment(order: Pick<Order, "status" | "payment_method">): boolean {
+  return order.status === "PENDING" && isOnlinePayment(order.payment_method);
+}
+
 /** Nút chính trên mỗi dòng đơn theo trạng thái (null nếu không còn bước tiếp theo). */
-export function primaryOrderAction(status: OrderStatus): { label: string; target: OrderStatus } | null {
+export function primaryOrderAction(
+  order: Pick<Order, "status" | "payment_method">,
+): { label: string; target: OrderStatus } | null {
+  const { status } = order;
+  if (isAwaitingOnlinePayment(order)) return null;
   if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
-  if (status === "CONFIRMED" || status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
+  // Đơn COD phải ghi nhận đã thu tiền rồi mới được giao
+  if (status === "CONFIRMED") return { label: "Đã thu tiền", target: "PAID" };
+  if (status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
   return null;
 }
 

@@ -254,10 +254,10 @@ export function OrderDetailPage() {
 
   // Danh sách các bước trạng thái
   const STEPS: { status: OrderStatus; label: string; icon: any }[] = [
-    { status: "PENDING", label: "Chờ xác nhận", icon: Clock },
+    { status: "PENDING", label: "Chờ thanh toán", icon: Clock },
     { status: "CONFIRMED", label: "Đã xác nhận", icon: CheckCircle2 },
     { status: "PAID", label: "Đã thanh toán", icon: PackageCheck },
-    { status: "SHIPPED", label: "Đang giao / Hoàn tất", icon: Truck },
+    { status: "SHIPPED", label: "Đã giao", icon: Truck },
   ];
 
   const getStepIndex = (status: OrderStatus) => {
@@ -322,7 +322,7 @@ export function OrderDetailPage() {
           <div className="space-y-1">
             <p className="font-bold text-sm">Chưa nhận được cập nhật thanh toán từ cổng mô phỏng</p>
             <p className="leading-relaxed">
-              Hệ thống đã tự động kiểm tra 10 lần nhưng đơn hàng vẫn ở trạng thái <b>Chờ xác nhận (PENDING)</b>. Nếu bạn vừa bấm xác nhận thanh toán thành công, vui lòng bấm nút <b>"Làm mới trạng thái"</b> bên trên sau ít phút hoặc sử dụng nút <b>"Thanh toán lại"</b> nếu giao dịch bị gián đoạn.
+              Hệ thống đã tự động kiểm tra 10 lần nhưng đơn hàng vẫn ở trạng thái <b>Chờ thanh toán (PENDING)</b>. Nếu bạn vừa bấm xác nhận thanh toán thành công, vui lòng bấm nút <b>"Làm mới trạng thái"</b> bên trên sau ít phút hoặc sử dụng nút <b>"Thanh toán lại"</b> nếu giao dịch bị gián đoạn.
             </p>
           </div>
         </div>
@@ -662,7 +662,7 @@ export function OrderDetailPage() {
             <div>
               <h3 className="text-lg font-bold text-foreground">Xác nhận huỷ đơn hàng?</h3>
               <p className="text-muted text-xs sm:text-sm mt-1.5 leading-relaxed">
-                Đơn hàng <b>#{order.id}</b> đang ở trạng thái Chờ xử lý. Sau khi huỷ, số lượng giữ hàng trong kho sẽ được hoàn trả lại ngay lập tức.
+                Đơn hàng <b>#{order.id}</b> đang ở trạng thái Chờ thanh toán. Sau khi huỷ, số lượng giữ hàng trong kho sẽ được hoàn trả lại ngay lập tức.
               </p>
               {order.voucher_code && (
                 <p className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
