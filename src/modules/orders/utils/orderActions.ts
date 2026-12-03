@@ -70,7 +70,9 @@ export function primaryOrderAction(
   const { status } = order;
   if (isAwaitingOnlinePayment(order)) return null;
   if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
-  if (status === "CONFIRMED" || status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
+  // Đơn COD phải ghi nhận đã thu tiền rồi mới được giao
+  if (status === "CONFIRMED") return { label: "Đã thu tiền", target: "PAID" };
+  if (status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
   return null;
 }
 
