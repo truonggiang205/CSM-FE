@@ -6,7 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Package,
-  DollarSign,
   XCircle,
   X,
   ChevronLeft,
@@ -442,13 +441,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
                         actions={[
                           { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
                           {
-                            label: "Đánh dấu đã thanh toán",
-                            icon: DollarSign,
-                            hidden: order.status !== "CONFIRMED",
-                            disabled: isUpdatingStatus,
-                            onClick: () => openConfirm(order, "PAID"),
-                          },
-                          {
                             label: "Hủy đơn…",
                             icon: XCircle,
                             danger: true,
@@ -534,13 +526,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
                             label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
                             actions={[
                               { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
-                              {
-                                label: "Đánh dấu đã thanh toán",
-                                icon: DollarSign,
-                                hidden: order.status !== "CONFIRMED",
-                                disabled: isUpdatingStatus,
-                                onClick: () => openConfirm(order, "PAID"),
-                              },
                               {
                                 label: "Hủy đơn…",
                                 icon: XCircle,
