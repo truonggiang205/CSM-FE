@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { OrderStatusBadge } from "./OrderStatusBadge";
+import { isAwaitingOnlinePayment } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -239,6 +240,11 @@ export function OrderDetailDrawer({
                       Hủy đơn hàng
                     </Button>
 
+                    {isAwaitingOnlinePayment(order) ? (
+                      <div className="p-2 rounded-xl bg-surface-soft text-xs text-muted text-center border border-border flex items-center justify-center">
+                        Chờ khách thanh toán {order.payment_method}, hệ thống sẽ tự xác nhận.
+                      </div>
+                    ) : (
                     <Button
                       variant="default"
                       size="sm"
@@ -256,6 +262,7 @@ export function OrderDetailDrawer({
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Xác nhận
                     </Button>
+                    )}
                   </>
                 )}
 

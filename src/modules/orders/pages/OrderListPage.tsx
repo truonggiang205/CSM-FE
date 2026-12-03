@@ -403,7 +403,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           {/* Danh sách (điện thoại) */}
           <ul className="md:hidden divide-y divide-border">
             {data.items.map((order) => {
-              const primary = primaryOrderAction(order.status);
+              const primary = primaryOrderAction(order);
               const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
               return (
                 <li key={order.id} className="px-4 py-3 space-y-2">
@@ -480,7 +480,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
               </thead>
               <tbody className="divide-y divide-border">
                 {data.items.map((order) => {
-                  const primary = primaryOrderAction(order.status);
+                  const primary = primaryOrderAction(order);
                   const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
                   return (
                     <tr

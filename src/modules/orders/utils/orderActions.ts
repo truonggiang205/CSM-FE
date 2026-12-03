@@ -53,8 +53,22 @@ export function orderStatusDoneText(order: Pick<Order, "id">, target: OrderStatu
   return `Đơn #${order.id.slice(0, 8)} ${done[target] ?? "đã cập nhật"}`;
 }
 
+/** Đơn trả trước qua cổng thanh toán (MoMo / ZaloPay / ATM), khác COD. */
+export function isOnlinePayment(method?: string | null): boolean {
+  return (method || "COD").toUpperCase() !== "COD";
+}
+
+/** Đơn online đang chờ khách trả tiền: chỉ cổng thanh toán được xác nhận, nhân viên chỉ có thể hủy. */
+export function isAwaitingOnlinePayment(order: Pick<Order, "status" | "payment_method">): boolean {
+  return order.status === "PENDING" && isOnlinePayment(order.payment_method);
+}
+
 /** Nút chính trên mỗi dòng đơn theo trạng thái (null nếu không còn bước tiếp theo). */
-export function primaryOrderAction(status: OrderStatus): { label: string; target: OrderStatus } | null {
+export function primaryOrderAction(
+  order: Pick<Order, "status" | "payment_method">,
+): { label: string; target: OrderStatus } | null {
+  const { status } = order;
+  if (isAwaitingOnlinePayment(order)) return null;
   if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
   if (status === "CONFIRMED" || status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
   return null;
