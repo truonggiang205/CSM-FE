@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { OrderStatusBadge } from "./OrderStatusBadge";
+import { DeliveryProofGallery } from "./DeliveryProofDialog";
+import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { isAwaitingOnlinePayment } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
@@ -31,6 +33,8 @@ interface OrderDetailDrawerProps {
   onClose: () => void;
   branchName?: string;
   onUpdateStatus?: (orderId: string, status: OrderStatus) => Promise<void>;
+  /** Bắt đầu giao / Đã giao cần ảnh minh chứng: trang cha mở hộp thoại tải ảnh */
+  onRequestProof?: (target: "DELIVERING" | "SHIPPED") => void;
   isUpdatingStatus?: boolean;
 }
 
@@ -40,6 +44,7 @@ export function OrderDetailDrawer({
   onClose,
   branchName,
   onUpdateStatus,
+  onRequestProof,
   isUpdatingStatus = false,
 }: OrderDetailDrawerProps) {
   const role = useAuthStore((s) => s.user?.role);
@@ -216,6 +221,9 @@ export function OrderDetailDrawer({
             </div>
           </div>
 
+          {/* Ảnh minh chứng đóng gói / giao hàng do nhân viên tải lên */}
+          <DeliveryProofGallery order={order} resolveUrl={resolveAssetUrl} compact />
+
           {/* Khối thao tác chuyển trạng thái (State Machine) */}
           {onUpdateStatus && (
             <div className="space-y-3 pt-2">
@@ -335,21 +343,7 @@ export function OrderDetailDrawer({
                       variant="default"
                       size="sm"
                       disabled={isUpdatingStatus}
-                      onClick={() =>
-                        setConfirmDialog(
-                          order.status === "PAID"
-                            ? {
-                                targetStatus: "DELIVERING",
-                                title: `Bắt đầu giao đơn #${order.id.slice(0, 8)}?`,
-                                description: "Đơn chuyển sang Đang giao, khách sẽ thấy shop đang giao hàng.",
-                              }
-                            : {
-                                targetStatus: "SHIPPED",
-                                title: `Đã giao đơn #${order.id.slice(0, 8)} tới khách?`,
-                                description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
-                              },
-                        )
-                      }
+                      onClick={() => onRequestProof?.(order.status === "PAID" ? "DELIVERING" : "SHIPPED")}
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                     >
                       {order.status === "PAID" ? (

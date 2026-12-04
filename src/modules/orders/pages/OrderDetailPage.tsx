@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
+import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
+import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { Button } from "../../../components/ui/Button";
 import { branchApi } from "../../../api/branchApi";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -342,6 +344,9 @@ export function OrderDetailPage() {
         ) : (
           <CustomerOrderProgress order={order} />
         )}
+
+        {/* Ảnh minh chứng shop chụp lúc đóng gói và lúc giao xong */}
+        <DeliveryProofGallery order={order} resolveUrl={resolveAssetUrl} />
 
         {/* Thông tin đơn hàng & Chi nhánh */}
         <div className="grid sm:grid-cols-2 gap-4 p-5 rounded-2xl bg-surface-soft border border-border/80 text-xs sm:text-sm">

@@ -38,8 +38,13 @@ export interface Order {
   delivering_at?: string | null;
   shipped_at?: string | null;
   cancelled_at?: string | null;
+  /** Ảnh minh chứng: đóng gói đủ hàng trước khi giao, và lúc giao xong (đường dẫn /uploads/proof-*) */
+  packing_proof_urls?: string[];
+  delivery_proof_urls?: string[];
   items: OrderItem[];
 }
+
+export type ProofStage = "PACKING" | "DELIVERY";
 
 export interface Paginated<T> {
   items: T[];
@@ -149,6 +154,8 @@ export function mapBackendOrderToFrontend(raw: any): Order {
     delivering_at: raw.delivering_at ?? raw.deliveringAt ?? null,
     shipped_at: raw.shipped_at ?? raw.shippedAt ?? null,
     cancelled_at: raw.cancelled_at ?? raw.cancelledAt ?? null,
+    packing_proof_urls: Array.isArray(raw.packing_proof_urls) ? raw.packing_proof_urls : [],
+    delivery_proof_urls: Array.isArray(raw.delivery_proof_urls) ? raw.delivery_proof_urls : [],
     items: Array.isArray(raw.items) ? raw.items.map(mapBackendOrderItemToFrontend) : [],
   };
 }
@@ -168,6 +175,17 @@ export const orderApi = {
   createOrder: async (payload: CreateOrderPayload): Promise<CreateOrderResponse> => {
     const res = await apiClient.post<CreateOrderResponse>("/orders", payload);
     return res.data;
+  },
+
+  /** Nhân viên tải ảnh minh chứng: PACKING khi đơn đã thanh toán, DELIVERY khi đơn đang giao (1-3 ảnh, ≤ 2MB) */
+  uploadDeliveryProof: async (orderId: string, stage: ProofStage, files: File[]): Promise<Order> => {
+    const formData = new FormData();
+    formData.append("stage", stage);
+    files.forEach((f) => formData.append("images", f));
+    const res = await apiClient.post<any>(`/orders/${orderId}/proof`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return mapBackendOrderToFrontend(res.data);
   },
 
   getMyOrders: async (params?: QueryMyOrdersParams): Promise<Paginated<Order>> => {
