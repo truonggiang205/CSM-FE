@@ -18,6 +18,8 @@ import {
 import { useInventoryDashboard, StockFilterStatus } from "../hooks/useInventoryDashboard";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
+import { DateRangePicker } from "../../../components/ui/DateTimePicker";
+import { FilterSelect } from "../../../components/ui/FilterSelect";
 import { Badge } from "../../../components/ui/Badge";
 import { Card } from "../../../components/ui/Card";
 import { Skeleton } from "../../../components/ui/Skeleton";
@@ -149,28 +151,6 @@ export function InventoryPage() {
 
   const activeBranch = branches.find((b) => b.id === activeBranchId) || branches[0];
 
-  // Dropdown sắp xếp tùy biến
-  const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
-  const sortDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!sortDropdownOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
-        setSortDropdownOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSortDropdownOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [sortDropdownOpen]);
-
   const currentSortOption =
     SORT_OPTIONS.find((opt) => opt.value === `${sortField}-${sortOrder}`) || SORT_OPTIONS[0];
 
@@ -182,29 +162,6 @@ export function InventoryPage() {
   const [txTypeFilter, setTxTypeFilter] = useState<"ALL" | "IN" | "OUT" | "RESERVE" | "RETURN">("ALL");
   const [txDateFrom, setTxDateFrom] = useState("");
   const [txDateTo, setTxDateTo] = useState("");
-  const [txTypeDropdownOpen, setTxTypeDropdownOpen] = useState(false);
-  const txTypeDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!txTypeDropdownOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (txTypeDropdownRef.current && !txTypeDropdownRef.current.contains(e.target as Node)) {
-        setTxTypeDropdownOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setTxTypeDropdownOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [txTypeDropdownOpen]);
-
-  const currentTxTypeOption =
-    TX_TYPE_OPTIONS.find((opt) => opt.value === txTypeFilter) || TX_TYPE_OPTIONS[0];
 
   const loadTransactions = useCallback(async () => {
     setLoadingTx(true);
@@ -290,7 +247,7 @@ export function InventoryPage() {
   ];
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6">
       {/* Top Header & Branch Switcher */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
         <div>
@@ -467,8 +424,8 @@ export function InventoryPage() {
           {/* Bảng Quản Lý Tồn Kho */}
           <Card className="border border-border shadow-card bg-surface rounded-3xl">
             {/* Controls: Search (leftmost), Sort/Filter, Clear */}
-            <div className="p-4 sm:p-5 border-b border-border flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-start">
-              <div className="relative flex-1 max-w-md">
+            <div className="p-4 sm:p-5 border-b border-border flex flex-wrap gap-2.5 items-center justify-start">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
                 <Input
                   placeholder="Tìm theo tên sản phẩm, mã SKU..."
@@ -481,60 +438,20 @@ export function InventoryPage() {
                 />
               </div>
 
-              {/* Bộ lọc sắp xếp (Custom Dropdown) */}
-              <div ref={sortDropdownRef} className="relative min-w-[205px]">
-                <button
-                  type="button"
-                  aria-label="Sắp xếp danh sách tồn kho"
-                  aria-haspopup="listbox"
-                  aria-expanded={sortDropdownOpen}
-                  onClick={() => setSortDropdownOpen((v) => !v)}
-                  className="w-full h-10 px-3 rounded-xl border border-border bg-surface hover:bg-surface-soft text-xs font-bold text-foreground flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/25"
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <Filter className="w-3.5 h-3.5 text-muted shrink-0" />
-                    <span className="truncate">{currentSortOption.label}</span>
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-muted shrink-0 transition-transform ${
-                      sortDropdownOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {sortDropdownOpen && (
-                  <ul
-                    role="listbox"
-                    className="absolute left-0 z-40 mt-1.5 w-full min-w-[205px] rounded-xl border border-border bg-surface shadow-modal py-1 overflow-hidden"
-                  >
-                    {SORT_OPTIONS.map((opt) => {
-                      const isSelected = opt.value === currentSortOption.value;
-                      return (
-                        <li
-                          key={opt.value}
-                          role="option"
-                          aria-selected={isSelected}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setSortField(opt.field);
-                            setSortOrder(opt.order);
-                            updateUrlParam({ sort: opt.value });
-                            setSortDropdownOpen(false);
-                          }}
-                          className={`px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                            isSelected
-                              ? "bg-primary-tint/60 font-bold text-primary-dark"
-                              : "font-medium text-foreground hover:bg-primary-tint/40"
-                          }`}
-                        >
-                          <span className="truncate">{opt.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+              <FilterSelect
+                value={currentSortOption.value}
+                options={SORT_OPTIONS}
+                onChange={(val) => {
+                  const opt = SORT_OPTIONS.find((o) => o.value === val);
+                  if (opt) {
+                    setSortField(opt.field);
+                    setSortOrder(opt.order);
+                    updateUrlParam({ sort: opt.value });
+                  }
+                }}
+                ariaLabel="Sắp xếp danh sách tồn kho"
+                icon={<ArrowUpDown className="w-3.5 h-3.5 text-muted shrink-0" />}
+              />
 
               <Button
                 type="button"
@@ -774,8 +691,8 @@ export function InventoryPage() {
         /* KHỐI LỊCH SỬ GIAO DỊCH KHO */
         <Card className="rounded-3xl border border-border shadow-card bg-surface">
           {/* Bộ lọc lịch sử giao dịch */}
-          <div className="p-4 sm:p-5 border-b border-border flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-start">
-            <div className="relative flex-1 max-w-md">
+          <div className="p-4 sm:p-5 border-b border-border flex flex-wrap gap-2.5 items-center justify-start">
+            <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
               <Input
                 placeholder="Tìm theo mã kho, mã đơn hàng..."
@@ -785,100 +702,43 @@ export function InventoryPage() {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Lọc theo loại giao dịch (Custom Dropdown) */}
-              <div ref={txTypeDropdownRef} className="relative min-w-[165px]">
-                <button
-                  type="button"
-                  aria-label="Lọc theo loại giao dịch"
-                  aria-haspopup="listbox"
-                  aria-expanded={txTypeDropdownOpen}
-                  onClick={() => setTxTypeDropdownOpen((v) => !v)}
-                  className="w-full h-10 px-3 rounded-xl border border-border bg-surface hover:bg-surface-soft text-xs font-bold text-foreground flex items-center justify-between gap-2 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/25"
-                >
-                  <span className="flex items-center gap-2 truncate">
-                    <Filter className="w-3.5 h-3.5 text-muted shrink-0" />
-                    <span className="truncate">{currentTxTypeOption.label}</span>
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-muted shrink-0 transition-transform ${
-                      txTypeDropdownOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
+            <FilterSelect
+              value={txTypeFilter}
+              options={TX_TYPE_OPTIONS}
+              onChange={setTxTypeFilter}
+              ariaLabel="Lọc theo loại giao dịch"
+            />
 
-                {txTypeDropdownOpen && (
-                  <ul
-                    role="listbox"
-                    className="absolute left-0 z-40 mt-1.5 w-full min-w-[165px] rounded-xl border border-border bg-surface shadow-modal py-1 overflow-hidden"
-                  >
-                    {TX_TYPE_OPTIONS.map((opt) => {
-                      const isSelected = opt.value === txTypeFilter;
-                      return (
-                        <li
-                          key={opt.value}
-                          role="option"
-                          aria-selected={isSelected}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setTxTypeFilter(opt.value);
-                            setTxTypeDropdownOpen(false);
-                          }}
-                          className={`px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                            isSelected
-                              ? "bg-primary-tint/60 font-bold text-primary-dark"
-                              : "font-medium text-foreground hover:bg-primary-tint/40"
-                          }`}
-                        >
-                          <span className="truncate">{opt.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
+            <DateRangePicker
+              startDate={txDateFrom}
+              endDate={txDateTo}
+              onChange={({ startDate, endDate }) => {
+                setTxDateFrom(startDate);
+                setTxDateTo(endDate);
+              }}
+              placeholder="Chọn khoảng ngày..."
+              aria-label="Lọc theo khoảng ngày"
+              triggerClassName="h-10"
+            />
 
-              {/* Lọc theo khoảng ngày */}
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  aria-label="Từ ngày"
-                  title="Từ ngày"
-                  value={txDateFrom}
-                  onChange={(e) => setTxDateFrom(e.target.value)}
-                  className="h-10 px-3 rounded-xl border border-border bg-surface text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
-                />
-                <span className="text-xs text-muted">-</span>
-                <input
-                  type="date"
-                  aria-label="Đến ngày"
-                  title="Đến ngày"
-                  value={txDateTo}
-                  onChange={(e) => setTxDateTo(e.target.value)}
-                  className="h-10 px-3 rounded-xl border border-border bg-surface text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
-                />
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!txSearch.trim() && txTypeFilter === "ALL" && !txDateFrom && !txDateTo}
-                onClick={() => {
-                  setTxSearch("");
-                  setTxTypeFilter("ALL");
-                  setTxDateFrom("");
-                  setTxDateTo("");
-                  setTxPage(1);
-                }}
-                className="h-10 w-10 p-0 rounded-xl flex items-center justify-center shrink-0"
-                aria-label="Đặt lại bộ lọc lịch sử"
-                title="Đặt lại bộ lọc"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!txSearch.trim() && txTypeFilter === "ALL" && !txDateFrom && !txDateTo}
+              onClick={() => {
+                setTxSearch("");
+                setTxTypeFilter("ALL");
+                setTxDateFrom("");
+                setTxDateTo("");
+                setTxPage(1);
+              }}
+              className="h-10 w-10 p-0 rounded-xl flex items-center justify-center shrink-0"
+              aria-label="Đặt lại bộ lọc lịch sử"
+              title="Đặt lại bộ lọc"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </Button>
           </div>
 
           <div className="overflow-x-auto">
@@ -957,8 +817,11 @@ export function InventoryPage() {
                           {tx.stock_id ? `#${tx.stock_id.slice(0, 8)}` : "-"}
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-muted">
-                          {tx.reference_id || "-"}
+                        <td
+                          className="py-3.5 px-4 font-mono text-[11px] text-muted"
+                          title={tx.reference_id || undefined}
+                        >
+                          {tx.reference_id ? `#${tx.reference_id.slice(0, 8)}` : "-"}
                         </td>
                       </tr>
                     );
