@@ -16,9 +16,12 @@ import {
   RefreshCw,
   DollarSign,
   Printer,
+  PackageCheck,
 } from "lucide-react";
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { OrderStatusBadge } from "./OrderStatusBadge";
+import { DeliveryProofGallery } from "./DeliveryProofDialog";
+import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { isAwaitingOnlinePayment } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
@@ -30,6 +33,8 @@ interface OrderDetailDrawerProps {
   onClose: () => void;
   branchName?: string;
   onUpdateStatus?: (orderId: string, status: OrderStatus) => Promise<void>;
+  /** Bắt đầu giao / Đã giao cần ảnh minh chứng: trang cha mở hộp thoại tải ảnh */
+  onRequestProof?: (target: "DELIVERING" | "SHIPPED") => void;
   isUpdatingStatus?: boolean;
 }
 
@@ -39,6 +44,7 @@ export function OrderDetailDrawer({
   onClose,
   branchName,
   onUpdateStatus,
+  onRequestProof,
   isUpdatingStatus = false,
 }: OrderDetailDrawerProps) {
   const role = useAuthStore((s) => s.user?.role);
@@ -215,6 +221,9 @@ export function OrderDetailDrawer({
             </div>
           </div>
 
+          {/* Ảnh minh chứng đóng gói / giao hàng do nhân viên tải lên */}
+          <DeliveryProofGallery order={order} resolveUrl={resolveAssetUrl} compact />
+
           {/* Khối thao tác chuyển trạng thái (State Machine) */}
           {onUpdateStatus && (
             <div className="space-y-3 pt-2">
@@ -308,7 +317,7 @@ export function OrderDetailDrawer({
                   </>
                 )}
 
-                {order.status === "PAID" && (
+                {(order.status === "PAID" || order.status === "DELIVERING") && (
                   <>
                     {/* Huỷ đơn đã thanh toán phát sinh hoàn tiền -> chỉ quản lý / admin */}
                     {canCancelPaid && (
@@ -319,7 +328,7 @@ export function OrderDetailDrawer({
                       onClick={() =>
                         setConfirmDialog({
                           targetStatus: "CANCELLED",
-                          title: `Hủy đơn hàng đã thanh toán #${order.id.slice(0, 8)}?`,
+                          title: `Hủy đơn hàng ${order.status === "DELIVERING" ? "đang giao" : "đã thanh toán"} #${order.id.slice(0, 8)}?`,
                           description: `Hủy đơn hàng đã trả tiền và chuyển sang Đã hủy.${order.voucher_code ? ` Mã giảm giá ${order.voucher_code} sẽ được hoàn lại cho khách.` : ""}`,
                           isDangerous: true,
                         })
@@ -334,17 +343,20 @@ export function OrderDetailDrawer({
                       variant="default"
                       size="sm"
                       disabled={isUpdatingStatus}
-                      onClick={() =>
-                        setConfirmDialog({
-                          targetStatus: "SHIPPED",
-                          title: `Giao hàng cho đơn #${order.id.slice(0, 8)}?`,
-                          description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
-                        })
-                      }
+                      onClick={() => onRequestProof?.(order.status === "PAID" ? "DELIVERING" : "SHIPPED")}
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                     >
-                      <Truck className="w-3.5 h-3.5" />
-                      Giao hàng
+                      {order.status === "PAID" ? (
+                        <>
+                          <Truck className="w-3.5 h-3.5" />
+                          Bắt đầu giao
+                        </>
+                      ) : (
+                        <>
+                          <PackageCheck className="w-3.5 h-3.5" />
+                          Đã giao
+                        </>
+                      )}
                     </Button>
                   </>
                 )}

@@ -16,6 +16,7 @@ import { branchApi } from "../../../api/branchApi";
 import { Branch } from "../../../types/branch";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
 import { OrderDetailDrawer } from "../components/OrderDetailDrawer";
+import { DeliveryProofDialog } from "../components/DeliveryProofDialog";
 import { Button } from "../../../components/ui/Button";
 import { Pagination } from "../../../components/ui/Pagination";
 import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
@@ -75,6 +76,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
 
   // Trạng thái cập nhật nhanh
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [proofDialog, setProofDialog] = useState<{ order: Order; target: "DELIVERING" | "SHIPPED" } | null>(null);
   const [actionConfirm, setActionConfirm] = useState<{
     order: Order;
     targetStatus: OrderStatus;
@@ -180,6 +182,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
       PENDING: 0,
       CONFIRMED: 0,
       PAID: 0,
+      DELIVERING: 0,
       SHIPPED: 0,
       CANCELLED: 0,
     };
@@ -200,27 +203,29 @@ function OrderListContent({ user }: { user: AuthUser }) {
 
   // Cập nhật trạng thái
   // Thực hiện đổi trạng thái (hộp thoại xác nhận đã hỏi trước đó: ở trang này hoặc trong ngăn kéo chi tiết)
+  // Sau khi đổi trạng thái thành công (kể cả qua hộp thoại ảnh minh chứng): báo, cập nhật bảng và ngăn kéo
+  const applyUpdatedOrder = async (order: Order, updated: Order, targetStatus: OrderStatus) => {
+    showToast(orderStatusDoneText(order, targetStatus));
+    setData((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        items: prev.items.map((o) => (o.id === updated.id ? updated : o)),
+      };
+    });
+    if (selectedDrawerOrder?.id === order.id) {
+      setSelectedDrawerOrder(updated);
+    }
+    setActionConfirm(null);
+    setProofDialog(null);
+    await fetchOrders();
+  };
+
   const executeStatusUpdate = async (order: Order, targetStatus: OrderStatus) => {
     setIsUpdatingStatus(true);
     try {
       const updated = await orderApi.updateOrderStatus(order.id, targetStatus);
-      showToast(orderStatusDoneText(order, targetStatus));
-
-      // Cập nhật state nội bộ
-      setData((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          items: prev.items.map((o) => (o.id === updated.id ? updated : o)),
-        };
-      });
-
-      if (selectedDrawerOrder?.id === order.id) {
-        setSelectedDrawerOrder(updated);
-      }
-
-      setActionConfirm(null);
-      await fetchOrders();
+      await applyUpdatedOrder(order, updated, targetStatus);
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Cập nhật trạng thái thất bại.";
       showToast(typeof msg === "string" ? msg : JSON.stringify(msg), "error");
@@ -234,12 +239,19 @@ function OrderListContent({ user }: { user: AuthUser }) {
     { value: "PENDING", label: "Chờ thanh toán", count: statusCounts.PENDING, tone: "warning" },
     { value: "CONFIRMED", label: "Đã xác nhận", count: statusCounts.CONFIRMED, tone: "info" },
     { value: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, tone: "success" },
+    { value: "DELIVERING", label: "Đang giao", count: statusCounts.DELIVERING, tone: "info" },
     { value: "SHIPPED", label: "Đã giao", count: statusCounts.SHIPPED, tone: "success" },
     { value: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, tone: "danger" },
   ];
 
-  const openConfirm = (order: Order, targetStatus: OrderStatus) =>
+  // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng nên mở hộp thoại tải ảnh thay cho hộp thoại xác nhận
+  const openConfirm = (order: Order, targetStatus: OrderStatus) => {
+    if (targetStatus === "DELIVERING" || targetStatus === "SHIPPED") {
+      setProofDialog({ order, target: targetStatus });
+      return;
+    }
     setActionConfirm({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
+  };
 
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   const showBranchColumn = isAdmin && branchFilter === "ALL";
@@ -410,7 +422,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           <ul className="md:hidden divide-y divide-border">
             {data.items.map((order) => {
               const primary = primaryOrderAction(order);
-              const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+              const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || ((order.status === "PAID" || order.status === "DELIVERING") && canCancelPaid);
               return (
                 <li key={order.id} className="px-4 py-3 space-y-2">
                   <button
@@ -480,7 +492,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
               <tbody className="divide-y divide-border">
                 {data.items.map((order) => {
                   const primary = primaryOrderAction(order);
-                  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+                  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || ((order.status === "PAID" || order.status === "DELIVERING") && canCancelPaid);
                   return (
                     <tr
                       key={order.id}
@@ -580,6 +592,17 @@ function OrderListContent({ user }: { user: AuthUser }) {
             if (orderToUpdate) await executeStatusUpdate(orderToUpdate, targetStatus);
           }}
           isUpdatingStatus={isUpdatingStatus}
+          onRequestProof={(target) => setProofDialog({ order: selectedDrawerOrder, target })}
+        />
+      )}
+
+      {/* Hộp thoại ảnh minh chứng: bắt buộc trước khi Bắt đầu giao / Đã giao */}
+      {proofDialog && (
+        <DeliveryProofDialog
+          order={proofDialog.order}
+          target={proofDialog.target}
+          onClose={() => setProofDialog(null)}
+          onDone={(updated) => applyUpdatedOrder(proofDialog.order, updated, proofDialog.target)}
         />
       )}
 
