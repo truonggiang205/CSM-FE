@@ -3,23 +3,24 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShoppingBag, ChevronRight, Calendar, CreditCard, AlertCircle, RefreshCw, Tag } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { orderApi, Order, OrderStatus, Paginated } from "../../../api/orderApi";
-import { OrderStatusBadge } from "../components/OrderStatusBadge";
+import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
 import { Button } from "../../../components/ui/Button";
 
-const STATUS_TABS: { label: string; value?: OrderStatus }[] = [
-  { label: "Tất cả", value: undefined },
-  { label: "Chờ thanh toán", value: "PENDING" },
-  { label: "Đã xác nhận", value: "CONFIRMED" },
-  { label: "Đã thanh toán", value: "PAID" },
-  { label: "Đã giao", value: "SHIPPED" },
-  { label: "Đã hủy", value: "CANCELLED" },
+// Tab theo cách khách hiểu; "Shop đã nhận" gộp 2 trạng thái nội bộ CONFIRMED + PAID
+const STATUS_TABS: { label: string; statuses?: OrderStatus[] }[] = [
+  { label: "Tất cả" },
+  { label: "Chờ thanh toán", statuses: ["PENDING"] },
+  { label: "Shop đã nhận", statuses: ["CONFIRMED", "PAID"] },
+  { label: "Đang giao", statuses: ["DELIVERING"] },
+  { label: "Đã giao", statuses: ["SHIPPED"] },
+  { label: "Đã hủy", statuses: ["CANCELLED"] },
 ];
 
 export function MyOrdersPage() {
   const { isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState<OrderStatus | undefined>(undefined);
+  const [activeTab, setActiveTab] = useState(STATUS_TABS[0].label);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<Paginated<Order> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,10 +30,11 @@ export function MyOrdersPage() {
     setLoading(true);
     setError(null);
     try {
+      const statuses = STATUS_TABS.find((t) => t.label === activeTab)?.statuses;
       const res = await orderApi.getMyOrders({
         page,
         limit: 10,
-        status: activeTab,
+        statuses: statuses?.join(","),
       });
       setData(res);
     } catch (err: any) {
@@ -99,12 +101,12 @@ export function MyOrdersPage() {
       {/* Filter Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-2 border-b border-border/80 scrollbar-none">
         {STATUS_TABS.map((tab) => {
-          const isActive = activeTab === tab.value;
+          const isActive = activeTab === tab.label;
           return (
             <button
               key={tab.label}
               onClick={() => {
-                setActiveTab(tab.value);
+                setActiveTab(tab.label);
                 setPage(1);
               }}
               className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all ${
@@ -161,8 +163,8 @@ export function MyOrdersPage() {
           <div>
             <h3 className="text-lg font-bold text-foreground">Chưa có đơn hàng nào</h3>
             <p className="text-muted text-xs sm:text-sm mt-1">
-              {activeTab
-                ? `Bạn chưa có đơn hàng nào ở trạng thái "${STATUS_TABS.find((t) => t.value === activeTab)?.label}".`
+              {activeTab !== STATUS_TABS[0].label
+                ? `Bạn chưa có đơn hàng nào ở trạng thái "${activeTab}".`
                 : "Bạn chưa đặt đơn hàng nào tại CSM Store. Hãy chọn sản phẩm yêu thích và đặt ngay nhé!"}
             </p>
           </div>
@@ -195,8 +197,11 @@ export function MyOrdersPage() {
                     </span>
                   )}
                 </div>
-                <OrderStatusBadge status={order.status} />
+                <CustomerOrderStatusBadge order={order} />
               </div>
+
+              {/* Tiến trình đơn: Đã đặt -> Shop đã nhận -> Đang giao -> Đã giao */}
+              <CustomerOrderProgress order={order} variant="compact" />
 
               {/* Items summary */}
               <div className="space-y-2">

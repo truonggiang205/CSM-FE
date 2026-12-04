@@ -16,6 +16,7 @@ import {
   RefreshCw,
   DollarSign,
   Printer,
+  PackageCheck,
 } from "lucide-react";
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { OrderStatusBadge } from "./OrderStatusBadge";
@@ -308,7 +309,7 @@ export function OrderDetailDrawer({
                   </>
                 )}
 
-                {order.status === "PAID" && (
+                {(order.status === "PAID" || order.status === "DELIVERING") && (
                   <>
                     {/* Huỷ đơn đã thanh toán phát sinh hoàn tiền -> chỉ quản lý / admin */}
                     {canCancelPaid && (
@@ -319,7 +320,7 @@ export function OrderDetailDrawer({
                       onClick={() =>
                         setConfirmDialog({
                           targetStatus: "CANCELLED",
-                          title: `Hủy đơn hàng đã thanh toán #${order.id.slice(0, 8)}?`,
+                          title: `Hủy đơn hàng ${order.status === "DELIVERING" ? "đang giao" : "đã thanh toán"} #${order.id.slice(0, 8)}?`,
                           description: `Hủy đơn hàng đã trả tiền và chuyển sang Đã hủy.${order.voucher_code ? ` Mã giảm giá ${order.voucher_code} sẽ được hoàn lại cho khách.` : ""}`,
                           isDangerous: true,
                         })
@@ -335,16 +336,33 @@ export function OrderDetailDrawer({
                       size="sm"
                       disabled={isUpdatingStatus}
                       onClick={() =>
-                        setConfirmDialog({
-                          targetStatus: "SHIPPED",
-                          title: `Giao hàng cho đơn #${order.id.slice(0, 8)}?`,
-                          description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
-                        })
+                        setConfirmDialog(
+                          order.status === "PAID"
+                            ? {
+                                targetStatus: "DELIVERING",
+                                title: `Bắt đầu giao đơn #${order.id.slice(0, 8)}?`,
+                                description: "Đơn chuyển sang Đang giao, khách sẽ thấy shop đang giao hàng.",
+                              }
+                            : {
+                                targetStatus: "SHIPPED",
+                                title: `Đã giao đơn #${order.id.slice(0, 8)} tới khách?`,
+                                description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
+                              },
+                        )
                       }
                       className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
                     >
-                      <Truck className="w-3.5 h-3.5" />
-                      Giao hàng
+                      {order.status === "PAID" ? (
+                        <>
+                          <Truck className="w-3.5 h-3.5" />
+                          Bắt đầu giao
+                        </>
+                      ) : (
+                        <>
+                          <PackageCheck className="w-3.5 h-3.5" />
+                          Đã giao
+                        </>
+                      )}
                     </Button>
                   </>
                 )}

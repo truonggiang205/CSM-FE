@@ -17,8 +17,18 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
         description: "Hệ thống sẽ trừ tồn kho thật tại chi nhánh cho đơn này.",
         confirmLabel: "Xác nhận",
       };
+    case "DELIVERING":
+      return {
+        title: `Bắt đầu giao đơn ${code}?`,
+        description: "Đơn chuyển sang Đang giao, khách sẽ thấy shop đang giao hàng.",
+        confirmLabel: "Bắt đầu giao",
+      };
     case "SHIPPED":
-      return { title: `Giao đơn ${code}?`, description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.", confirmLabel: "Giao hàng" };
+      return {
+        title: `Đã giao đơn ${code} tới khách?`,
+        description: "Đơn chuyển sang Đã giao (hoàn tất), không đổi được nữa.",
+        confirmLabel: "Đã giao",
+      };
     case "PAID":
       return {
         title: `Đơn ${code} đã thanh toán?`,
@@ -31,8 +41,8 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
         description:
           order.status === "PENDING"
             ? "Số lượng đang giữ chỗ sẽ được trả lại kho. Không thể hoàn tác."
-            : order.status === "PAID"
-            ? "Đơn đã thanh toán, cần hoàn tiền cho khách. Không thể hoàn tác."
+            : order.status === "PAID" || order.status === "DELIVERING"
+            ? "Đơn đã thanh toán, cần hoàn tiền cho khách. Hàng được hoàn về kho. Không thể hoàn tác."
             : "Đơn sẽ chuyển sang Đã hủy. Không thể hoàn tác.",
         confirmLabel: "Hủy đơn",
         isDangerous: true,
@@ -46,6 +56,7 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
 export function orderStatusDoneText(order: Pick<Order, "id">, target: OrderStatus): string {
   const done: Partial<Record<OrderStatus, string>> = {
     CONFIRMED: "đã xác nhận",
+    DELIVERING: "đang được giao",
     SHIPPED: "đã giao",
     PAID: "đã ghi nhận thanh toán",
     CANCELLED: "đã hủy",
@@ -72,8 +83,14 @@ export function primaryOrderAction(
   if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
   // Đơn COD phải ghi nhận đã thu tiền rồi mới được giao
   if (status === "CONFIRMED") return { label: "Đã thu tiền", target: "PAID" };
-  if (status === "PAID") return { label: "Giao hàng", target: "SHIPPED" };
+  if (status === "PAID") return { label: "Bắt đầu giao", target: "DELIVERING" };
+  if (status === "DELIVERING") return { label: "Đã giao", target: "SHIPPED" };
   return null;
+}
+
+/** Đơn đã có tiền (thanh toán online, hoặc COD đã thu): dùng tính doanh thu. */
+export function isPaidStatus(status: OrderStatus): boolean {
+  return status === "PAID" || status === "DELIVERING" || status === "SHIPPED";
 }
 
 /** "x phút / giờ / ngày trước"; `now` truyền vào để không gọi Date.now() lúc render. */

@@ -33,7 +33,7 @@ import { inventoryApi } from "../../../api/inventoryApi";
 import { productApi } from "../../../api/productApi";
 import { Branch } from "../../../types/branch";
 import { useAuthStore } from "../../../store/useAuthStore";
-import { getOrderConfirmCopy, isAwaitingOnlinePayment, orderStatusDoneText, timeAgo } from "../../orders/utils/orderActions";
+import { getOrderConfirmCopy, isAwaitingOnlinePayment, isPaidStatus, orderStatusDoneText, timeAgo } from "../../orders/utils/orderActions";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
 
@@ -284,8 +284,8 @@ export function DashboardPage() {
     const todayOrders = orders.filter(
       (o) => new Date(o.created_at).getTime() >= startOfToday
     );
-    // DOANH THU THẬT: Chỉ tính từ các đơn hàng ĐÃ THANH TOÁN (PAID)
-    const todayPaidOrders = todayOrders.filter((o) => o.status === "PAID");
+    // DOANH THU THẬT: Chỉ tính từ các đơn đã có tiền (PAID, DELIVERING, SHIPPED)
+    const todayPaidOrders = todayOrders.filter((o) => isPaidStatus(o.status));
     const todayPaidRevenue = todayPaidOrders.reduce(
       (sum, o) => sum + (Number(o.total_amount) || 0),
       0
@@ -295,7 +295,7 @@ export function DashboardPage() {
       const t = new Date(o.created_at).getTime();
       return t >= startOfYesterday && t < startOfToday;
     });
-    const yesterdayPaidOrders = yesterdayOrders.filter((o) => o.status === "PAID");
+    const yesterdayPaidOrders = yesterdayOrders.filter((o) => isPaidStatus(o.status));
     const yesterdayPaidRevenue = yesterdayPaidOrders.reduce(
       (sum, o) => sum + (Number(o.total_amount) || 0),
       0
@@ -402,7 +402,7 @@ export function DashboardPage() {
         });
 
         const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
+          .filter((o) => isPaidStatus(o.status))
           .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dayName = i === 0 ? "Hôm nay" : dayNames[d.getDay()];
@@ -429,7 +429,7 @@ export function DashboardPage() {
         });
 
         const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
+          .filter((o) => isPaidStatus(o.status))
           .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -455,7 +455,7 @@ export function DashboardPage() {
         });
 
         const monthRev = monthOrders
-          .filter((o) => o.status === "PAID")
+          .filter((o) => isPaidStatus(o.status))
           .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         points.push({
@@ -474,7 +474,7 @@ export function DashboardPage() {
       points = years.map((y) => {
         const yearOrders = orders.filter((o) => new Date(o.created_at).getFullYear() === y);
         const yearRev = yearOrders
-          .filter((o) => o.status === "PAID")
+          .filter((o) => isPaidStatus(o.status))
           .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         return {
@@ -511,7 +511,7 @@ export function DashboardPage() {
         });
 
         const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
+          .filter((o) => isPaidStatus(o.status))
           .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dateStr = `${String(cur.getDate()).padStart(2, "0")}/${String(cur.getMonth() + 1).padStart(2, "0")}`;
@@ -688,7 +688,7 @@ export function DashboardPage() {
                     ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
                     : order.status === "CONFIRMED"
                     ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
-                    : { label: "Giao hàng", icon: Truck, target: "SHIPPED" as OrderStatus };
+                    : { label: "Bắt đầu giao", icon: Truck, target: "DELIVERING" as OrderStatus };
                 const PrimaryIcon = primary.icon;
                 return (
                   <li

@@ -1,6 +1,6 @@
 import apiClient from "./apiClient";
 
-export type OrderStatus = "PENDING" | "CONFIRMED" | "PAID" | "SHIPPED" | "CANCELLED";
+export type OrderStatus = "PENDING" | "CONFIRMED" | "PAID" | "DELIVERING" | "SHIPPED" | "CANCELLED";
 export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY" | "ATM";
 
 export interface OrderItemComboChild {
@@ -32,6 +32,12 @@ export interface Order {
   status: OrderStatus;
   created_at: string;
   updated_at: string;
+  /** Mốc giờ từng bước (null nếu đơn chưa tới bước đó) */
+  confirmed_at?: string | null;
+  paid_at?: string | null;
+  delivering_at?: string | null;
+  shipped_at?: string | null;
+  cancelled_at?: string | null;
   items: OrderItem[];
 }
 
@@ -75,6 +81,8 @@ export interface QueryMyOrdersParams {
   page?: number;
   limit?: number;
   status?: OrderStatus;
+  /** Nhiều trạng thái cách nhau dấu phẩy, vd. "CONFIRMED,PAID" */
+  statuses?: string;
 }
 
 export interface QueryAllOrdersParams {
@@ -136,6 +144,11 @@ export function mapBackendOrderToFrontend(raw: any): Order {
     status: raw.status as OrderStatus,
     created_at: raw.created_at || raw.createdAt || new Date().toISOString(),
     updated_at: raw.updated_at || raw.updatedAt || new Date().toISOString(),
+    confirmed_at: raw.confirmed_at ?? raw.confirmedAt ?? null,
+    paid_at: raw.paid_at ?? raw.paidAt ?? null,
+    delivering_at: raw.delivering_at ?? raw.deliveringAt ?? null,
+    shipped_at: raw.shipped_at ?? raw.shippedAt ?? null,
+    cancelled_at: raw.cancelled_at ?? raw.cancelledAt ?? null,
     items: Array.isArray(raw.items) ? raw.items.map(mapBackendOrderItemToFrontend) : [],
   };
 }

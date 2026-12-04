@@ -10,15 +10,11 @@ import {
   AlertCircle,
   XCircle,
   CreditCard as PayIcon,
-  CheckCircle2,
-  Clock,
-  Truck,
-  PackageCheck,
   Tag,
   Star,
 } from "lucide-react";
-import { orderApi, Order, OrderStatus, OrderReview } from "../../../api/orderApi";
-import { OrderStatusBadge } from "../components/OrderStatusBadge";
+import { orderApi, Order, OrderReview } from "../../../api/orderApi";
+import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
 import { Button } from "../../../components/ui/Button";
 import { branchApi } from "../../../api/branchApi";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -120,7 +116,7 @@ export function OrderDetailPage() {
     try {
       const data = await orderApi.getMyOrderById(id);
       setOrder(data);
-      if (data.status === "SHIPPED" || data.status === "PAID") {
+      if (data.status === "SHIPPED" || data.status === "DELIVERING" || data.status === "PAID") {
         const rev = await orderApi.getOrderReview(id);
         setExistingReview(rev);
       }
@@ -252,32 +248,6 @@ export function OrderDetailPage() {
     );
   }
 
-  // Danh sách các bước trạng thái
-  const STEPS: { status: OrderStatus; label: string; icon: any }[] = [
-    { status: "PENDING", label: "Chờ thanh toán", icon: Clock },
-    { status: "CONFIRMED", label: "Đã xác nhận", icon: CheckCircle2 },
-    { status: "PAID", label: "Đã thanh toán", icon: PackageCheck },
-    { status: "SHIPPED", label: "Đã giao", icon: Truck },
-  ];
-
-  const getStepIndex = (status: OrderStatus) => {
-    switch (status) {
-      case "PENDING":
-        return 0;
-      case "CONFIRMED":
-        return 1;
-      case "PAID":
-        return 2;
-      case "SHIPPED":
-        return 3;
-      case "CANCELLED":
-        return -1;
-      default:
-        return 0;
-    }
-  };
-
-  const currentStepIdx = getStepIndex(order.status);
   const isCancelled = order.status === "CANCELLED";
   const canCancel = order.status === "PENDING";
   const canRetryPayment = order.payment_method !== "COD" && order.status === "PENDING";
@@ -337,7 +307,7 @@ export function OrderDetailPage() {
               <h1 className="text-xl sm:text-2xl font-mono font-bold text-foreground">
                 #{order.id}
               </h1>
-              <OrderStatusBadge status={order.status} />
+              <CustomerOrderStatusBadge order={order} />
             </div>
             <p className="text-xs text-muted mt-1.5 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5" />
@@ -353,7 +323,7 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        {/* Status Stepper Timeline */}
+        {/* Tiến trình đơn cho khách: Đã đặt -> Shop đã nhận -> Đang giao -> Đã giao */}
         {isCancelled ? (
           <div className="p-4 rounded-2xl bg-danger-pastel border border-danger/30 text-danger-dark flex items-center gap-3">
             <XCircle className="w-6 h-6 shrink-0 text-danger-dark" />
@@ -370,42 +340,7 @@ export function OrderDetailPage() {
             </div>
           </div>
         ) : (
-          <div className="py-2">
-            <div className="grid grid-cols-4 gap-2 relative">
-              <div className="absolute top-5 left-0 w-full h-1 bg-border -z-10" />
-              {STEPS.map((s, idx) => {
-                const Icon = s.icon;
-                const isPassed = currentStepIdx >= idx;
-                const isCurrent = currentStepIdx === idx;
-                return (
-                  <div key={s.status} className="flex flex-col items-center text-center px-1">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                        isCurrent
-                          ? "bg-primary text-white shadow-sm ring-4 ring-primary-tint"
-                          : isPassed
-                          ? "bg-primary-tint text-primary-dark font-bold border border-primary/30"
-                          : "bg-surface border-2 border-border text-muted"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span
-                      className={`text-xs mt-2 font-medium ${
-                        isCurrent
-                          ? "text-primary-dark font-bold"
-                          : isPassed
-                          ? "text-foreground font-semibold"
-                          : "text-muted"
-                      }`}
-                    >
-                      {s.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          <CustomerOrderProgress order={order} />
         )}
 
         {/* Thông tin đơn hàng & Chi nhánh */}
@@ -574,7 +509,7 @@ export function OrderDetailPage() {
       </div>
 
       {/* Đánh giá đơn hàng (khi đã thanh toán hoặc đã giao) */}
-      {(order.status === "SHIPPED" || order.status === "PAID") && (
+      {(order.status === "SHIPPED" || order.status === "DELIVERING" || order.status === "PAID") && (
         <div className="bg-surface rounded-3xl border border-border p-6 shadow-card space-y-4">
           <h3 className="font-bold text-base text-foreground flex items-center gap-2">
             <Star className="w-4 h-4 text-amber-400 fill-amber-400" />

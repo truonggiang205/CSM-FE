@@ -180,6 +180,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
       PENDING: 0,
       CONFIRMED: 0,
       PAID: 0,
+      DELIVERING: 0,
       SHIPPED: 0,
       CANCELLED: 0,
     };
@@ -234,6 +235,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     { value: "PENDING", label: "Chờ thanh toán", count: statusCounts.PENDING, tone: "warning" },
     { value: "CONFIRMED", label: "Đã xác nhận", count: statusCounts.CONFIRMED, tone: "info" },
     { value: "PAID", label: "Đã thanh toán", count: statusCounts.PAID, tone: "success" },
+    { value: "DELIVERING", label: "Đang giao", count: statusCounts.DELIVERING, tone: "info" },
     { value: "SHIPPED", label: "Đã giao", count: statusCounts.SHIPPED, tone: "success" },
     { value: "CANCELLED", label: "Đã hủy", count: statusCounts.CANCELLED, tone: "danger" },
   ];
@@ -410,7 +412,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           <ul className="md:hidden divide-y divide-border">
             {data.items.map((order) => {
               const primary = primaryOrderAction(order);
-              const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+              const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || ((order.status === "PAID" || order.status === "DELIVERING") && canCancelPaid);
               return (
                 <li key={order.id} className="px-4 py-3 space-y-2">
                   <button
@@ -480,7 +482,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
               <tbody className="divide-y divide-border">
                 {data.items.map((order) => {
                   const primary = primaryOrderAction(order);
-                  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+                  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED" || ((order.status === "PAID" || order.status === "DELIVERING") && canCancelPaid);
                   return (
                     <tr
                       key={order.id}
