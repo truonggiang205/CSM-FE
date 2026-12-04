@@ -556,7 +556,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto">
+    <div className="space-y-5">
       {/* Toast thông báo */}
       {actionToast && (
         <div
