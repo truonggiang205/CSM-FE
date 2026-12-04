@@ -39,7 +39,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       value,
       onValueChange,
       thousandSeparator = false,
-      maxDigits = 12,
+      maxDigits,
       suffix,
       invalid,
       className,
@@ -59,7 +59,8 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     }, [value, thousandSeparator, focused]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const digits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, maxDigits);
+      const rawDigits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+      const digits = typeof maxDigits === "number" ? rawDigits.slice(0, maxDigits) : rawDigits;
       if (digits === "") {
         setDraft("");
         onValueChange(null);
