@@ -158,6 +158,8 @@ export function InventoryPage() {
   const [transactions, setTransactions] = useState<StockTransactionRecord[]>([]);
   const [loadingTx, setLoadingTx] = useState(false);
   const [activeTab, setActiveTab] = useState<"stocks" | "transactions">("stocks");
+  const [stockBranchMap, setStockBranchMap] = useState<Map<string, string>>(new Map());
+  const [allBranchesAlertCount, setAllBranchesAlertCount] = useState<number>(0);
   const [txSearch, setTxSearch] = useState("");
   const [txTypeFilter, setTxTypeFilter] = useState<"ALL" | "IN" | "OUT" | "RESERVE" | "RETURN">("ALL");
   const [txDateFrom, setTxDateFrom] = useState("");
@@ -166,20 +168,66 @@ export function InventoryPage() {
   const loadTransactions = useCallback(async () => {
     setLoadingTx(true);
     try {
-      const txList = await inventoryApi.getTransactions();
+      const [txList, invLists] = await Promise.all([
+        inventoryApi.getTransactions(),
+        Promise.all(
+          branches.map((b) =>
+            inventoryApi
+              .getInventoryByBranch(b.id)
+              .then((items) => ({ branchName: b.name, items }))
+              .catch(() => ({ branchName: b.name, items: [] }))
+          )
+        ),
+      ]);
+      const map = new Map<string, string>();
+      invLists.forEach(({ branchName, items }) => {
+        items.forEach((item) => {
+          if (item.id) map.set(item.id, branchName);
+        });
+      });
+      setStockBranchMap(map);
       setTransactions(txList || []);
     } catch {
       setTransactions([]);
     } finally {
       setLoadingTx(false);
     }
-  }, []);
+  }, [branches]);
 
   useEffect(() => {
     if (activeTab === "transactions") {
       loadTransactions();
     }
   }, [activeTab, loadTransactions]);
+
+  // Đếm tổng số mặt hàng sắp hết / hết hàng trên toàn bộ chi nhánh (cho Admin)
+  useEffect(() => {
+    if (isBranchScoped || branches.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      branches.map((b) => inventoryApi.getInventoryByBranch(b.id).catch(() => []))
+    ).then((invLists) => {
+      if (cancelled) return;
+      let count = 0;
+      invLists.forEach((items) => {
+        items.forEach((item) => {
+          const avail =
+            typeof item.available === "number"
+              ? item.available
+              : Number(item.quantity) - Number(item.reserved_quantity);
+          if (avail <= 5) count++;
+        });
+      });
+      setAllBranchesAlertCount(count);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isBranchScoped, branches]);
+
+  const totalAlertCount = isBranchScoped
+    ? stats.lowStockSkus + stats.outOfStockSkus
+    : allBranchesAlertCount;
 
   // Phân trang danh sách tồn kho & lịch sử giao dịch
   const [page, setPage] = useState(1);
@@ -213,12 +261,13 @@ export function InventoryPage() {
         }
         if (q) {
           const cleanQ = q.replace(/^#/, "");
+          const branchNameLower = (stockBranchMap.get(tx.stock_id) || "").toLowerCase();
           const stockIdLower = (tx.stock_id || "").toLowerCase();
-          const stockShort = stockIdLower ? `#${stockIdLower.slice(0, 8)}` : "";
           const refLower = (tx.reference_id || "").toLowerCase();
-          const stockMatch = stockIdLower.includes(cleanQ) || stockShort.includes(q);
+          const branchMatch = branchNameLower.includes(q);
+          const stockMatch = stockIdLower.includes(cleanQ);
           const refMatch = refLower.includes(cleanQ) || refLower.includes(q);
-          if (!stockMatch && !refMatch) return false;
+          if (!branchMatch && !stockMatch && !refMatch) return false;
         }
         if (fromTime !== null || toTime !== null) {
           const t = new Date(tx.created_at).getTime();
@@ -227,7 +276,7 @@ export function InventoryPage() {
         }
         return true;
       });
-  }, [transactions, txSearch, txTypeFilter, txDateFrom, txDateTo]);
+  }, [transactions, stockBranchMap, txSearch, txTypeFilter, txDateFrom, txDateTo]);
   const paginatedTransactions = paginate(filteredTransactions, txPage, txPageSize);
 
   const handleToggleSort = (field: "name" | "quantity" | "available") => {
@@ -314,6 +363,18 @@ export function InventoryPage() {
                 </ul>
               )}
             </div>
+          )}
+
+          {totalAlertCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/admin/inventory/alerts")}
+              className="rounded-xl text-xs font-bold flex items-center gap-1.5 border-warning/40 bg-warning-pastel/60 text-warning-dark hover:bg-warning-pastel hover:border-warning/60 shadow-xs"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              <span>Cảnh báo hết hàng</span>
+            </Button>
           )}
 
           {canRestock && (
@@ -428,7 +489,7 @@ export function InventoryPage() {
               <div className="relative flex-1 min-w-[220px] max-w-sm">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
                 <Input
-                  placeholder="Tìm theo tên sản phẩm, mã SKU..."
+                  placeholder="Tìm theo tên sản phẩm, mã sản phẩm..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -482,7 +543,7 @@ export function InventoryPage() {
             {/* Desktop Table View */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs text-left" aria-label="Bảng tồn kho">
-                <thead className="text-[11px] font-black uppercase text-muted bg-surface-soft border-b border-border">
+                <thead className="text-xs font-bold text-muted bg-surface-soft border-b border-border">
                   <tr>
                     <th
                       className="px-5 py-3.5 cursor-pointer select-none"
@@ -493,7 +554,7 @@ export function InventoryPage() {
                         <ArrowUpDown className="w-3 h-3 text-muted" />
                       </div>
                     </th>
-                    <th className="px-5 py-3.5">Mã SKU</th>
+                    <th className="px-5 py-3.5">Mã sản phẩm</th>
                     <th
                       className="px-5 py-3.5 text-right cursor-pointer select-none"
                       onClick={() => handleToggleSort("quantity")}
@@ -695,7 +756,7 @@ export function InventoryPage() {
             <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
               <Input
-                placeholder="Tìm theo mã kho, mã đơn hàng..."
+                placeholder="Tìm theo chi nhánh, mã đơn hàng..."
                 value={txSearch}
                 onChange={(e) => setTxSearch(e.target.value)}
                 className="pl-10 rounded-xl bg-surface-soft text-xs h-10"
@@ -748,7 +809,7 @@ export function InventoryPage() {
                   <th scope="col" className="py-3.5 px-4">Thời gian</th>
                   <th scope="col" className="py-3.5 px-4">Loại giao dịch</th>
                   <th scope="col" className="py-3.5 px-4">Số lượng</th>
-                  <th scope="col" className="py-3.5 px-4">Mã kho</th>
+                  <th scope="col" className="py-3.5 px-4">Chi nhánh</th>
                   <th scope="col" className="py-3.5 px-4">Mã đơn hàng</th>
                 </tr>
               </thead>
@@ -813,8 +874,8 @@ export function InventoryPage() {
                           </span>
                         </td>
 
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-muted">
-                          {tx.stock_id ? `#${tx.stock_id.slice(0, 8)}` : "-"}
+                        <td className="py-3.5 px-4 text-xs font-medium text-foreground">
+                          {stockBranchMap.get(tx.stock_id) || "-"}
                         </td>
 
                         <td
