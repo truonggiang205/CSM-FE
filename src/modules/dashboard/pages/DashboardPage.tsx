@@ -7,9 +7,14 @@ import {
   CheckCircle2,
   Truck,
   RefreshCw,
-  X,
-  AlertCircle,
   Eye,
+  ShoppingBag,
+  Clock,
+  ArrowUpRight,
+  Building2,
+  TrendingUp,
+  Plus,
+  ClipboardList,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -22,18 +27,27 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { Button } from "../../../components/ui/Button";
+import { FilterSelect } from "../../../components/ui/FilterSelect";
+import { DateRangePicker, getTodayDateStr } from "../../../components/ui/DateTimePicker";
+import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
 import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
 import { EmptyState } from "../../../components/admin/EmptyState";
 import { OrderStatusBadge } from "../../orders/components/OrderStatusBadge";
-import { OrderDetailModal } from "../../orders/components/OrderDetailModal";
+import { OrderDetailDrawer } from "../../orders/components/OrderDetailDrawer";
 import { orderApi, Order, OrderStatus } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { productApi } from "../../../api/productApi";
 import { Branch } from "../../../types/branch";
 import { useAuthStore } from "../../../store/useAuthStore";
-import { getOrderConfirmCopy, isAwaitingOnlinePayment, orderStatusDoneText, timeAgo } from "../../orders/utils/orderActions";
+import { toast } from "../../../store/useToastStore";
+import {
+  getOrderConfirmCopy,
+  isAwaitingOnlinePayment,
+  orderStatusDoneText,
+  timeAgo,
+} from "../../orders/utils/orderActions";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
 
@@ -50,19 +64,59 @@ export interface LowStockItem {
   status: "OUT_OF_STOCK" | "LOW_STOCK";
 }
 
+const DASHBOARD_LIST_PAGE_SIZE = 5;
+
+const PERIOD_OPTIONS: Array<{ value: Exclude<DashboardPeriod, "YEAR">; label: string }> = [
+  { value: "7_DAYS", label: "7 ngày" },
+  { value: "30_DAYS", label: "30 ngày" },
+  { value: "MONTH", label: "12 tháng" },
+  { value: "CUSTOM", label: "Tùy chọn" },
+];
+
+function parseLocalDate(dateStr: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function formatDateDMY(d: Date): string {
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+}
+
 // Custom Tooltip cho biểu đồ Recharts (khai báo ngoài component để không tạo lại mỗi lần render)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function RevenueTooltip({ active, payload }: any) {
+function RevenueTooltip({ active, payload, metricView }: any) {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     return (
-      <div className="bg-surface p-3.5 rounded-2xl border border-border shadow-lg space-y-1.5 text-xs">
-        <p className="font-bold text-foreground">{data.label}</p>
-        <p className="font-extrabold text-primary-dark">
-          Doanh thu:{" "}
-          {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(data.revenue)}
-        </p>
-        <p className="font-semibold text-muted">{data.orders} đơn</p>
+      <div className="bg-surface/95 backdrop-blur-sm p-3.5 rounded-2xl border border-border shadow-soft space-y-1.5 text-xs min-w-[168px]">
+        <p className="font-semibold text-foreground border-b border-border/70 pb-1.5">{data.label}</p>
+        <div className="flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-muted">
+            <span className="w-2 h-2 rounded-full bg-primary" />
+            Doanh thu
+          </span>
+          <span
+            className={`tabular-nums ${
+              metricView === "revenue" ? "font-bold text-primary-dark" : "font-semibold text-foreground"
+            }`}
+          >
+            {new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(data.revenue)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-muted">
+            <span className="w-2 h-2 rounded-full bg-info" />
+            Số đơn
+          </span>
+          <span
+            className={`tabular-nums ${
+              metricView === "orders" ? "font-bold text-info-dark" : "font-semibold text-foreground"
+            }`}
+          >
+            {data.orders} đơn
+          </span>
+        </div>
       </div>
     );
   }
@@ -87,15 +141,19 @@ export function DashboardPage() {
 
   const [metricView, setMetricView] = useState<"revenue" | "orders">("revenue");
   const [period, setPeriod] = useState<DashboardPeriod>("7_DAYS");
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [customFromDate, setCustomFromDate] = useState<string>("");
-  const [customToDate, setCustomToDate] = useState<string>("");
+  const [customFromDate, setCustomFromDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const [customToDate, setCustomToDate] = useState<string>(() => getTodayDateStr());
 
   const [allOrders, setAllOrders] = useState<Order[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [allLowStockItems, setAllLowStockItems] = useState<LowStockItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [urgentPage, setUrgentPage] = useState(1);
+  const [lowStockPage, setLowStockPage] = useState(1);
 
   // Modal xem chi tiết đơn hàng
   const [selectedDetailOrder, setSelectedDetailOrder] = useState<Order | null>(null);
@@ -110,7 +168,6 @@ export function DashboardPage() {
     isDangerous?: boolean;
   } | null>(null);
   const [isUpdatingStatusId, setIsUpdatingStatusId] = useState<string | null>(null);
-  const [actionToast, setActionToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const navigate = useNavigate();
 
   // Đảm bảo Manager luôn bị khóa chi nhánh
@@ -120,10 +177,16 @@ export function DashboardPage() {
     }
   }, [isManager, userBranchId]);
 
-  // Thông báo toast
+  // Đặt lại trang về 1 khi đổi chi nhánh
+  useEffect(() => {
+    setUrgentPage(1);
+    setLowStockPage(1);
+  }, [selectedBranchId]);
+
+  // Thông báo toast (đồng bộ GlobalToast toàn hệ thống)
   const showToast = (text: string, type: "success" | "error" = "success") => {
-    setActionToast({ type, text });
-    setTimeout(() => setActionToast(null), 3500);
+    if (type === "error") toast.error(text);
+    else toast.success(text);
   };
 
   // Tải dữ liệu toàn hệ thống
@@ -142,6 +205,7 @@ export function DashboardPage() {
       setAllOrders(ordersRes.items || []);
       setBranches(branchesRes || []);
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const productMap = new Map<string, any>();
       productsRes.forEach((p) => {
         if (p.id) productMap.set(String(p.id), p);
@@ -190,7 +254,6 @@ export function DashboardPage() {
         });
       }
       setAllLowStockItems(warnings);
-      setLastRefreshed(new Date());
     } catch (err) {
       console.error("Dashboard data load error:", err);
     } finally {
@@ -256,13 +319,12 @@ export function DashboardPage() {
     setIsUpdatingStatusId(order.id);
     try {
       await orderApi.updateOrderStatus(order.id, targetStatus);
-      showToast(
-        orderStatusDoneText(order, targetStatus)
-      );
+      showToast(orderStatusDoneText(order, targetStatus));
       setActionConfirmOrder(null);
       await loadData();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || "Không thể chuyển trạng thái.";
+    } catch (err: unknown) {
+      const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+      const msg = errorObj.response?.data?.message || errorObj.message || "Không thể chuyển trạng thái.";
       showToast(msg, "error");
     } finally {
       setIsUpdatingStatusId(null);
@@ -270,20 +332,13 @@ export function DashboardPage() {
   };
 
   // Tính toán số liệu thống kê & biểu đồ theo kỳ đã chọn (100% dữ liệu thật, không số giả)
-  const {
-    statsList,
-    chartPoints,
-    periodSummary,
-    chartTitle,
-  } = useMemo(() => {
+  const { statsList, chartPoints, periodSummary, chartTitle } = useMemo(() => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const startOfYesterday = startOfToday - 86400000;
 
     // 1. Thống kê hôm nay & hôm qua
-    const todayOrders = orders.filter(
-      (o) => new Date(o.created_at).getTime() >= startOfToday
-    );
+    const todayOrders = orders.filter((o) => new Date(o.created_at).getTime() >= startOfToday);
     // DOANH THU THẬT: Chỉ tính từ các đơn hàng ĐÃ THANH TOÁN (PAID)
     const todayPaidOrders = todayOrders.filter((o) => o.status === "PAID");
     const todayPaidRevenue = todayPaidOrders.reduce(
@@ -330,7 +385,9 @@ export function DashboardPage() {
         ? pct(((todayOrders.length - yesterdayOrders.length) / yesterdayOrders.length) * 100)
         : "";
     const revTrend =
-      yesterdayPaidRevenue > 0 ? pct(((todayPaidRevenue - yesterdayPaidRevenue) / yesterdayPaidRevenue) * 100) : "";
+      yesterdayPaidRevenue > 0
+        ? pct(((todayPaidRevenue - yesterdayPaidRevenue) / yesterdayPaidRevenue) * 100)
+        : "";
 
     const statsCards: Array<{
       name: string;
@@ -339,7 +396,8 @@ export function DashboardPage() {
       trend?: string;
       isPositive?: boolean;
       href?: string;
-      tone: "default" | "warning" | "danger";
+      tone: "default" | "warning" | "danger" | "info";
+      icon: React.ComponentType<{ className?: string }>;
     }> = [
       {
         name: "Đơn hôm nay",
@@ -349,13 +407,18 @@ export function DashboardPage() {
         sub: orderTrend ? "so với hôm qua" : `Hôm qua ${yesterdayOrders.length} đơn`,
         href: "/admin/orders",
         tone: "default",
+        icon: ShoppingBag,
       },
       {
         name: "Cần xử lý",
         value: `${totalProcessing}`,
-        sub: totalProcessing > 0 ? `${pendingCount} chờ xác nhận · ${confirmedCount} đã xác nhận` : "Đã xử lý hết",
+        sub:
+          totalProcessing > 0
+            ? `${pendingCount} chờ thanh toán · ${confirmedCount} đã xác nhận`
+            : "Đã xử lý hết",
         href: "/admin/orders?status=PENDING",
         tone: totalProcessing > 0 ? "warning" : "default",
+        icon: Clock,
       },
       ...(canViewReports
         ? [
@@ -365,7 +428,8 @@ export function DashboardPage() {
               trend: revTrend,
               isPositive: revIsPositive,
               sub: revTrend ? "so với hôm qua" : `${todayPaidOrders.length} đơn đã thu tiền`,
-              tone: "default" as const,
+              tone: "info" as const,
+              icon: DollarSign,
             },
           ]
         : []),
@@ -375,6 +439,7 @@ export function DashboardPage() {
         sub: totalWarn === 0 ? "Kho ổn định" : `${outCount} hết · ${lowCount} sắp hết`,
         href: "/admin/inventory",
         tone: totalWarn > 0 ? "danger" : "default",
+        icon: AlertTriangle,
       },
     ];
 
@@ -386,6 +451,7 @@ export function DashboardPage() {
       date: string;
       revenue: number;
       orders: number;
+      paidOrders: number;
     }> = [];
     let titleStr = "";
 
@@ -401,9 +467,8 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
-          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dayName = i === 0 ? "Hôm nay" : dayNames[d.getDay()];
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -414,6 +479,7 @@ export function DashboardPage() {
           date: dateStr,
           revenue: dayRev,
           orders: dayOrders.length,
+          paidOrders: paidDayOrders.length,
         });
       }
     } else if (period === "30_DAYS") {
@@ -428,9 +494,8 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
-          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 
@@ -440,69 +505,57 @@ export function DashboardPage() {
           date: dateStr,
           revenue: dayRev,
           orders: dayOrders.length,
+          paidOrders: paidDayOrders.length,
         });
       }
     } else if (period === "MONTH") {
+      const curYear = now.getFullYear();
       titleStr =
         metricView === "revenue"
-          ? `Doanh thu 12 tháng năm ${selectedYear}`
-          : `Số đơn 12 tháng năm ${selectedYear}`;
+          ? `Doanh thu 12 tháng năm ${curYear}`
+          : `Số đơn 12 tháng năm ${curYear}`;
 
       for (let m = 0; m < 12; m++) {
         const monthOrders = orders.filter((o) => {
           const d = new Date(o.created_at);
-          return d.getFullYear() === selectedYear && d.getMonth() === m;
+          return d.getFullYear() === curYear && d.getMonth() === m;
         });
 
-        const monthRev = monthOrders
-          .filter((o) => o.status === "PAID")
-          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const paidMonthOrders = monthOrders.filter((o) => o.status === "PAID");
+        const monthRev = paidMonthOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         points.push({
-          label: `Tháng ${m + 1}/${selectedYear}`,
+          label: `Tháng ${m + 1}/${curYear}`,
           shortLabel: `T${m + 1}`,
           date: `T${m + 1}`,
           revenue: monthRev,
           orders: monthOrders.length,
+          paidOrders: paidMonthOrders.length,
         });
       }
-    } else if (period === "YEAR") {
-      titleStr = metricView === "revenue" ? "Doanh thu theo năm" : "Số đơn theo năm";
-      const curYear = now.getFullYear();
-      const years = [curYear - 3, curYear - 2, curYear - 1, curYear];
-
-      points = years.map((y) => {
-        const yearOrders = orders.filter((o) => new Date(o.created_at).getFullYear() === y);
-        const yearRev = yearOrders
-          .filter((o) => o.status === "PAID")
-          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
-
-        return {
-          label: `Năm ${y}`,
-          shortLabel: `${y}`,
-          date: `${y}`,
-          revenue: yearRev,
-          orders: yearOrders.length,
-        };
-      });
     } else if (period === "CUSTOM") {
-      const from = customFromDate
-        ? new Date(customFromDate).getTime()
-        : startOfToday - 6 * 86400000;
-      const to = customToDate
-        ? new Date(customToDate).setHours(23, 59, 59, 999)
-        : startOfToday + 86400000;
+      const parsedFrom = customFromDate ? parseLocalDate(customFromDate) : null;
+      const parsedTo = customToDate ? parseLocalDate(customToDate) : null;
+      const startDateObj = parsedFrom ?? new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+      const endDateObj = parsedTo ?? new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const [fromObj, toObj] =
+        startDateObj.getTime() <= endDateObj.getTime()
+          ? [startDateObj, endDateObj]
+          : [endDateObj, startDateObj];
 
       titleStr =
         metricView === "revenue"
-          ? `Doanh thu ${customFromDate || "..."} – ${customToDate || "..."}`
-          : `Số đơn ${customFromDate || "..."} – ${customToDate || "..."}`;
+          ? `Doanh thu ${formatDateDMY(fromObj)} – ${formatDateDMY(toObj)}`
+          : `Số đơn ${formatDateDMY(fromObj)} – ${formatDateDMY(toObj)}`;
 
-      const diffDays = Math.max(1, Math.min(60, Math.ceil((to - from) / 86400000)));
+      const diffDays = Math.max(
+        1,
+        Math.min(90, Math.round((toObj.getTime() - fromObj.getTime()) / 86400000) + 1)
+      );
 
       for (let i = 0; i < diffDays; i++) {
-        const cur = new Date(from + i * 86400000);
-        const startDay = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()).getTime();
+        const cur = new Date(fromObj.getFullYear(), fromObj.getMonth(), fromObj.getDate() + i);
+        const startDay = cur.getTime();
         const endDay = startDay + 86400000;
 
         const dayOrders = orders.filter((o) => {
@@ -510,18 +563,17 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const dayRev = dayOrders
-          .filter((o) => o.status === "PAID")
-          .reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
-
+        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
         const dateStr = `${String(cur.getDate()).padStart(2, "0")}/${String(cur.getMonth() + 1).padStart(2, "0")}`;
 
         points.push({
-          label: `Ngày ${dateStr}`,
+          label: `Ngày ${formatDateDMY(cur)}`,
           shortLabel: dateStr,
           date: dateStr,
           revenue: dayRev,
           orders: dayOrders.length,
+          paidOrders: paidDayOrders.length,
         });
       }
     }
@@ -529,6 +581,7 @@ export function DashboardPage() {
     // 3. Tổng kết số liệu theo khoảng thời gian được chọn
     const totalPeriodRevenue = points.reduce((sum, p) => sum + p.revenue, 0);
     const totalPeriodOrders = points.reduce((sum, p) => sum + p.orders, 0);
+    const totalPaidOrders = points.reduce((sum, p) => sum + p.paidOrders, 0);
     const aov = totalPeriodOrders > 0 ? totalPeriodRevenue / totalPeriodOrders : 0;
 
     return {
@@ -537,11 +590,12 @@ export function DashboardPage() {
       periodSummary: {
         totalRevenue: totalPeriodRevenue,
         totalOrders: totalPeriodOrders,
+        paidOrders: totalPaidOrders,
         aov,
       },
       chartTitle: titleStr,
     };
-  }, [orders, lowStockItems, period, selectedYear, customFromDate, customToDate, metricView, canViewReports]);
+  }, [orders, lowStockItems, period, customFromDate, customToDate, metricView, canViewReports]);
 
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
 
@@ -549,103 +603,123 @@ export function DashboardPage() {
     setActionConfirmOrder({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
   };
 
-  const kpiTone: Record<string, string> = {
-    default: "border-border",
-    warning: "border-warning/40",
-    danger: "border-danger/35",
+  const kpiStyles: Record<
+    "default" | "warning" | "danger" | "info",
+    { border: string; iconBg: string }
+  > = {
+    default: {
+      border: "border-border",
+      iconBg: "bg-pastel-mint text-primary-dark",
+    },
+    info: {
+      border: "border-border",
+      iconBg: "bg-pastel-sky text-info-dark",
+    },
+    warning: {
+      border: "border-warning/40",
+      iconBg: "bg-warning-pastel text-warning-dark",
+    },
+    danger: {
+      border: "border-danger/35",
+      iconBg: "bg-danger-pastel text-danger-dark",
+    },
   };
+
+  const chartColor = metricView === "revenue" ? "#4E9F76" : "#4299E1";
 
   return (
     <div className="space-y-5">
-      {/* Toast thông báo */}
-      {actionToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed bottom-6 right-6 z-50 p-4 rounded-2xl shadow-xl border flex items-center gap-3 text-sm font-semibold transition-all ${
-            actionToast.type === "success"
-              ? "bg-pastel-mint border-success/30 text-success-dark"
-              : "bg-danger-pastel border-danger/30 text-danger-dark"
-          }`}
-        >
-          {actionToast.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
-          ) : (
-            <AlertCircle className="w-5 h-5 shrink-0" />
-          )}
-          <span>{actionToast.text}</span>
-          <button
-            onClick={() => setActionToast(null)}
-            className="ml-2 text-muted hover:text-foreground"
-            aria-label="Đóng thông báo"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       <PageHeader
         title="Tổng quan"
-        subtitle={isManager ? activeBranchName : undefined}
+        subtitle={
+          !isManager && selectedBranchId === "ALL"
+            ? "Quản lý tổng quan toàn bộ chuỗi cửa hàng của hệ thống"
+            : `Quản lý tổng quan ${activeBranchName}`
+        }
         actions={
           <>
             {isAdmin && (
-              <select
+              <FilterSelect
                 value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
-                aria-label="Chọn chi nhánh"
-                className="h-9 bg-surface text-sm font-semibold text-foreground pl-3 pr-8 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
-              >
-                <option value="ALL">Toàn chuỗi</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedBranchId}
+                ariaLabel="Chọn chi nhánh"
+                align="right"
+                icon={<Building2 className="w-4 h-4 text-primary shrink-0" />}
+                options={[
+                  { value: "ALL", label: "Toàn chuỗi" },
+                  ...branches.map((b) => ({ value: b.id, label: b.name })),
+                ]}
+              />
             )}
             <RefreshButton onClick={loadData} loading={loading} />
           </>
         }
       />
 
-      {/* Thẻ số liệu: nhãn, số, 1 dòng phụ. Bấm cả thẻ để mở danh sách tương ứng */}
-      <div className={`grid grid-cols-2 gap-3 ${statsList.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      {/* 1. THẺ SỐ LIỆU VẬN HÀNH HÔM NAY (Đặt trên cùng, gọn gàng) */}
+      <div
+        className={`grid grid-cols-2 gap-3.5 ${
+          statsList.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"
+        }`}
+      >
         {loading
           ? Array.from({ length: statsList.length }).map((_, i) => (
-              <div key={i} className="h-[92px] bg-surface p-4 rounded-2xl border border-border animate-pulse space-y-2">
-                <div className="h-3 w-20 bg-surface-soft rounded" />
-                <div className="h-6 w-16 bg-surface-soft rounded" />
-                <div className="h-3 w-28 bg-surface-soft rounded" />
+              <div
+                key={i}
+                className="h-[78px] bg-surface p-4 rounded-2xl border border-border animate-pulse flex items-center justify-between gap-3"
+              >
+                <div className="space-y-2 flex-1">
+                  <div className="h-3 w-20 bg-surface-soft rounded" />
+                  <div className="h-6 w-24 bg-surface-soft rounded" />
+                </div>
+                <div className="w-10 h-10 bg-surface-soft rounded-xl shrink-0" />
               </div>
             ))
           : statsList.map((stat) => {
+              const Icon = stat.icon;
+              const style = kpiStyles[stat.tone];
               const body = (
-                <>
-                  <p className="text-xs font-medium text-muted">{stat.name}</p>
-                  <p className="text-2xl font-bold text-foreground tabular-nums leading-tight mt-0.5 truncate">
-                    {stat.value}
-                  </p>
-                  <p className="text-xs text-muted mt-1 sm:truncate">
-                    {stat.trend && (
-                      <span
-                        className={`font-semibold ${
-                          stat.isPositive === true ? "text-success-dark" : stat.isPositive === false ? "text-danger-dark" : ""
-                        }`}
-                      >
-                        {stat.trend}{" "}
-                      </span>
-                    )}
-                    {stat.sub}
-                  </p>
-                </>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-medium text-muted truncate">{stat.name}</p>
+                      {stat.href && (
+                        <ArrowUpRight className="w-3.5 h-3.5 text-muted/60 group-hover:text-primary-dark group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0" />
+                      )}
+                    </div>
+                    <div className="flex items-baseline gap-2 mt-1.5 flex-wrap">
+                      <p className="text-xl sm:text-2xl font-bold text-foreground tabular-nums leading-none truncate">
+                        {stat.value}
+                      </p>
+                      {stat.trend && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums leading-none ${
+                            stat.isPositive === true
+                              ? "bg-success-pastel text-success-dark"
+                              : stat.isPositive === false
+                              ? "bg-danger-pastel text-danger-dark"
+                              : "bg-surface-soft text-muted"
+                          }`}
+                        >
+                          {stat.trend}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${style.iconBg}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                </div>
               );
-              const cls = `block bg-surface p-4 rounded-2xl border ${kpiTone[stat.tone]} transition-colors`;
+              const cls = `group block bg-surface p-4 rounded-2xl border border-border shadow-card transition-all`;
               return stat.href ? (
                 <Link
                   key={stat.name}
                   to={stat.href}
-                  className={`${cls} hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`}
+                  className={`${cls} hover:border-primary/40 hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`}
                 >
                   {body}
                 </Link>
@@ -657,181 +731,38 @@ export function DashboardPage() {
             })}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-        {/* Đơn cần xử lý */}
-        <section aria-labelledby="urgent-orders-title" className="xl:col-span-2 bg-surface rounded-2xl border border-border">
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
-            <h2 id="urgent-orders-title" className="text-base font-semibold text-foreground">
-              Đơn cần xử lý <span className="text-muted font-normal">· {urgentOrders.length}</span>
-            </h2>
-            <Link to="/admin/orders?status=PENDING" className="text-sm font-semibold text-primary-dark hover:underline">
-              Xem tất cả
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-10 bg-surface-soft rounded-lg animate-pulse" />
-              ))}
-            </div>
-          ) : urgentOrders.length === 0 ? (
-            <EmptyState compact icon={CheckCircle2} title="Không có đơn nào cần xử lý" description="Đơn mới sẽ hiện ở đây." />
-          ) : (
-            <ul className="divide-y divide-border">
-              {urgentOrders.slice(0, 6).map((order) => {
-                const isUpdating = isUpdatingStatusId === order.id;
-                // Đơn online chưa trả tiền: chờ cổng thanh toán xác nhận, không có nút chính
-                const awaitingPayment = isAwaitingOnlinePayment(order);
-                const primary =
-                  order.status === "PENDING"
-                    ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
-                    : order.status === "CONFIRMED"
-                    ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
-                    : { label: "Giao hàng", icon: Truck, target: "SHIPPED" as OrderStatus };
-                const PrimaryIcon = primary.icon;
-                return (
-                  <li
-                    key={order.id}
-                    className="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-surface-soft/60 transition-colors"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedDetailOrder(order)}
-                      className="basis-full sm:basis-auto flex-1 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
-                      aria-label={`Xem chi tiết đơn #${order.id.slice(0, 8)}`}
-                    >
-                      <span className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-semibold text-sm text-foreground">#{order.id.slice(0, 8)}</span>
-                        <OrderStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none" />
-                      </span>
-                      <span className="block text-xs text-muted mt-0.5 truncate">
-                        {selectedBranchId === "ALL" && !isManager ? `${branchNameOf(order.branch_id)} · ` : ""}
-                        {order.payment_method} · {order.items?.length || 0} món · {timeAgo(order.created_at)}
-                      </span>
-                    </button>
-                    <span className="text-sm font-semibold text-foreground tabular-nums sm:w-28 sm:text-right">
-                      {formatCurrency(Number(order.total_amount) || 0)}
-                    </span>
-                    <div className="flex items-center gap-1 ml-auto sm:ml-0">
-                      {awaitingPayment ? (
-                        <span className="text-xs text-muted px-2 whitespace-nowrap">Chờ khách thanh toán</span>
-                      ) : (
-                        <Button
-                          size="sm"
-                          disabled={isUpdating}
-                          onClick={() => openConfirm(order, primary.target)}
-                          className="rounded-lg text-xs font-semibold h-8 px-3 flex items-center gap-1.5 bg-primary hover:bg-primary-dark text-white"
-                        >
-                          <PrimaryIcon className="w-3.5 h-3.5" />
-                          {primary.label}
-                        </Button>
-                      )}
-                      <RowActionsMenu
-                        label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
-                        actions={[
-                          { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDetailOrder(order) },
-                          {
-                            label: "Hủy đơn…",
-                            icon: XCircle,
-                            danger: true,
-                            disabled: isUpdating,
-                            onClick: () => openConfirm(order, "CANCELLED"),
-                          },
-                        ]}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {/* Hàng sắp hết */}
-        <section aria-labelledby="stock-alerts-title" className="bg-surface rounded-2xl border border-border">
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
-            <h2 id="stock-alerts-title" className="text-base font-semibold text-foreground">
-              Sắp hết hàng <span className="text-muted font-normal">· {lowStockItems.length}</span>
-            </h2>
-            <Link to="/admin/inventory" className="text-sm font-semibold text-primary-dark hover:underline">
-              Đến tồn kho
-            </Link>
-          </div>
-          {!canRestock && lowStockItems.length > 0 && (
-            <p className="px-4 pt-3 text-xs text-muted">Báo quản lý chi nhánh để nhập thêm hàng.</p>
-          )}
-
-          {loading ? (
-            <div className="p-4 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="h-10 bg-surface-soft rounded-lg animate-pulse" />
-              ))}
-            </div>
-          ) : lowStockItems.length === 0 ? (
-            <EmptyState compact icon={Package} title="Kho ổn định" description="Không mặt hàng nào còn từ 5 trở xuống." />
-          ) : (
-            <ul className="divide-y divide-border">
-              {lowStockItems.slice(0, 6).map((item) => {
-                const isOut = item.status === "OUT_OF_STOCK";
-                return (
-                  <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate" title={item.productName}>
-                        {item.productName}
-                      </p>
-                      <p className="text-xs text-muted truncate">
-                        {selectedBranchId === "ALL" && !isManager ? item.branchName : item.sku}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
-                        isOut ? "bg-danger-pastel text-danger-dark" : "bg-warning-pastel text-warning-dark"
-                      }`}
-                      title={`Tồn thực ${item.quantity} · đang giữ chỗ ${item.reserved}`}
-                    >
-                      {isOut ? "Hết" : `Còn ${item.available}`}
-                    </span>
-                    {canRestock && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const branch = branches.find((b) => b.id === item.branchId) || branches[0];
-                          const params = new URLSearchParams();
-                          if (branch?.id) params.set("branchId", branch.id);
-                          if (item.productId) params.set("productId", item.productId);
-                          navigate(`/admin/inventory/restock?${params.toString()}`);
-                        }}
-                        className="shrink-0 rounded-lg text-xs font-semibold h-8 px-3"
-                      >
-                        Nhập
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      {/* Biểu đồ doanh thu & đơn hàng - chỉ quản lý / admin */}
+      {/* 2. BIỂU ĐỒ DOANH THU & ĐƠN HÀNG (Dành cho Quản lý / Admin) */}
       {canViewReports && (
-        <section aria-labelledby="chart-title" className="bg-surface rounded-2xl border border-border p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <h2 id="chart-title" className="text-base font-semibold text-foreground">
-                {chartTitle}
-              </h2>
-              <p className="text-xs text-muted mt-0.5 tabular-nums">
-                {periodSummary.totalOrders} đơn · đã thu {formatCurrency(periodSummary.totalRevenue)}
-                {periodSummary.totalOrders > 0 && <> · TB {formatCurrency(periodSummary.aov)}/đơn</>}
-              </p>
+        <section
+          aria-labelledby="chart-title"
+          className="bg-surface rounded-2xl border border-border shadow-card"
+        >
+          {/* Thanh tiêu đề & bộ lọc */}
+          <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                  metricView === "revenue"
+                    ? "bg-pastel-mint text-primary-dark"
+                    : "bg-pastel-sky text-info-dark"
+                }`}
+              >
+                <TrendingUp className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 id="chart-title" className="text-base sm:text-lg font-bold text-foreground truncate">
+                  {chartTitle}
+                </h2>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="bg-surface-soft p-1 rounded-xl border border-border flex items-center" role="group" aria-label="Chỉ số">
+              {/* Chuyển chỉ số Doanh thu / Số đơn */}
+              <div
+                className="bg-surface-soft p-1 rounded-xl border border-border flex items-center"
+                role="group"
+                aria-label="Chỉ số biểu đồ"
+              >
                 {(
                   [
                     ["revenue", "Doanh thu"],
@@ -843,8 +774,10 @@ export function DashboardPage() {
                     type="button"
                     aria-pressed={metricView === v}
                     onClick={() => setMetricView(v)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                      metricView === v ? "bg-surface text-primary-dark shadow-xs" : "text-muted hover:text-foreground"
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      metricView === v
+                        ? "bg-surface text-foreground shadow-sm"
+                        : "text-muted hover:text-foreground"
                     }`}
                   >
                     {l}
@@ -852,73 +785,495 @@ export function DashboardPage() {
                 ))}
               </div>
 
-              <select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value as DashboardPeriod)}
-                aria-label="Chọn khoảng thời gian"
-                className="h-8 bg-surface text-xs font-semibold text-foreground px-3 rounded-xl border border-border focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+              {/* Chọn khoảng thời gian dạng pill */}
+              <div
+                className="bg-surface-soft p-1 rounded-xl border border-border flex items-center flex-wrap"
+                role="group"
+                aria-label="Khoảng thời gian"
               >
-                <option value="7_DAYS">7 ngày qua</option>
-                <option value="30_DAYS">30 ngày qua</option>
-                <option value="MONTH">12 tháng</option>
-                <option value="YEAR">Theo năm</option>
-              </select>
+                {PERIOD_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={period === opt.value}
+                    onClick={() => setPeriod(opt.value)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                      period === opt.value
+                        ? "bg-surface text-primary-dark shadow-sm"
+                        : "text-muted hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Chọn khoảng ngày khi bấm Tùy chọn */}
+              {period === "CUSTOM" && (
+                <DateRangePicker
+                  startDate={customFromDate}
+                  endDate={customToDate}
+                  onChange={({ startDate, endDate }) => {
+                    setCustomFromDate(startDate);
+                    setCustomToDate(endDate);
+                  }}
+                  max={getTodayDateStr()}
+                  align="right"
+                  placeholder="Chọn khoảng ngày..."
+                  aria-label="Chọn khoảng ngày cho biểu đồ"
+                  triggerClassName="h-8 text-xs"
+                />
+              )}
             </div>
           </div>
 
-          <div className="h-56 sm:h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartPoints} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorMetric" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4E9F76" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#4E9F76" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EBE6" />
-                <XAxis dataKey="shortLabel" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#64756D" }} />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11, fill: "#64756D" }}
-                  tickFormatter={(val) =>
-                    metricView === "revenue"
-                      ? val >= 1000000
-                        ? `${(val / 1000000).toFixed(1)}M`
-                        : val >= 1000
-                        ? `${(val / 1000).toFixed(0)}k`
-                        : `${val}`
-                      : `${val}`
-                  }
-                />
-                <Tooltip content={<RevenueTooltip />} />
-                <Area type="monotone" dataKey={metricView} stroke="#4E9F76" strokeWidth={2.5} fillOpacity={1} fill="url(#colorMetric)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          {/* Thanh tóm tắt kỳ đang chọn */}
+          <div className="mx-4 sm:mx-5 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-surface-soft/80 border border-border/70">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted">Doanh thu kỳ này</p>
+              <p className="text-lg sm:text-xl font-bold text-primary-dark tabular-nums mt-0.5 truncate">
+                {loading ? "—" : formatCurrency(periodSummary.totalRevenue)}
+              </p>
+            </div>
+            <div className="min-w-0 sm:border-l sm:border-border/70 sm:pl-4">
+              <p className="text-xs font-medium text-muted">Tổng đơn trong kỳ</p>
+              <p className="text-lg sm:text-xl font-bold text-foreground tabular-nums mt-0.5">
+                {loading ? "—" : `${periodSummary.totalOrders} đơn`}
+              </p>
+            </div>
+            <div className="min-w-0 sm:border-l sm:border-border/70 sm:pl-4">
+              <p className="text-xs font-medium text-muted">Giá trị TB / đơn</p>
+              <p className="text-lg sm:text-xl font-bold text-foreground tabular-nums mt-0.5 truncate">
+                {loading ? "—" : formatCurrency(periodSummary.aov)}
+              </p>
+            </div>
+          </div>
+
+          {/* Vùng vẽ biểu đồ */}
+          <div className="px-3 sm:px-5 pb-5">
+            {loading ? (
+              <div className="h-64 sm:h-72 w-full rounded-xl bg-surface-soft animate-pulse" />
+            ) : (
+              <div className="h-64 sm:h-72 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartPoints} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorMetric" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={chartColor} stopOpacity={0.28} />
+                        <stop offset="95%" stopColor={chartColor} stopOpacity={0.0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2EBE6" />
+                    <XAxis
+                      dataKey="shortLabel"
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      tick={{ fontSize: 11, fill: "#64756D" }}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 11, fill: "#64756D" }}
+                      tickFormatter={(val) =>
+                        metricView === "revenue"
+                          ? val >= 1000000
+                            ? `${(val / 1000000).toFixed(1)}M`
+                            : val >= 1000
+                            ? `${(val / 1000).toFixed(0)}k`
+                            : `${val}`
+                          : `${val}`
+                      }
+                    />
+                    <Tooltip content={<RevenueTooltip metricView={metricView} />} />
+                    <Area
+                      type="monotone"
+                      dataKey={metricView}
+                      stroke={chartColor}
+                      strokeWidth={2.5}
+                      fillOpacity={1}
+                      fill="url(#colorMetric)"
+                      activeDot={{ r: 5, fill: chartColor, stroke: "#FFFFFF", strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
         </section>
       )}
 
-      {/* Modal Chi Tiết Đơn Hàng */}
-      {selectedDetailOrder && (
-        <OrderDetailModal
-          branchName={branchNameOf(selectedDetailOrder.branch_id)}
-          isOpen={Boolean(selectedDetailOrder)}
-          onClose={() => setSelectedDetailOrder(null)}
-          order={selectedDetailOrder}
-        />
-      )}
+      {/* 3. KHU VỰC XỬ LÝ VẬN HÀNH: ĐƠN CẦN XỬ LÝ & HÀNG SẮP HẾT */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        {/* Đơn cần xử lý */}
+        <section
+          aria-labelledby="urgent-orders-title"
+          className="xl:col-span-7 bg-surface rounded-2xl border border-border shadow-card overflow-hidden flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-border">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-warning-pastel text-warning-dark flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 id="urgent-orders-title" className="text-sm sm:text-base font-semibold text-foreground">
+                    Đơn cần xử lý
+                  </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                      urgentOrders.length > 0
+                        ? "bg-warning-pastel text-warning-dark"
+                        : "bg-surface-soft text-muted"
+                    }`}
+                  >
+                    {urgentOrders.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <Link
+              to="/admin/orders?status=PENDING"
+              className="text-xs sm:text-sm font-semibold text-primary-dark underline underline-offset-4 hover:text-primary transition-colors shrink-0"
+            >
+              Xem tất cả
+            </Link>
+          </div>
+
+          <div className="flex-1">
+            {loading ? (
+              <div className="p-4 space-y-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="h-12 bg-surface-soft rounded-xl animate-pulse" />
+                ))}
+              </div>
+            ) : urgentOrders.length === 0 ? (
+              <EmptyState
+                compact
+                icon={CheckCircle2}
+                title="Không có đơn nào cần xử lý"
+                description="Đơn mới sẽ hiện ở đây."
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-surface-soft/60 border-b border-border/70 text-xs font-medium text-muted">
+                      <th scope="col" className="py-2.5 pl-4 sm:pl-5 pr-3 font-medium whitespace-nowrap">
+                        Đơn hàng
+                      </th>
+                      <th scope="col" className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
+                        Tổng tiền
+                      </th>
+                      <th scope="col" className="py-2.5 pl-3 pr-4 sm:pr-5 font-medium text-right whitespace-nowrap">
+                        Thao tác
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {paginate(urgentOrders, urgentPage, DASHBOARD_LIST_PAGE_SIZE).map((order) => {
+                      const isUpdating = isUpdatingStatusId === order.id;
+                      const awaitingPayment = isAwaitingOnlinePayment(order);
+                      const primary =
+                        order.status === "PENDING"
+                          ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
+                          : order.status === "CONFIRMED"
+                          ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
+                          : { label: "Giao hàng", icon: Truck, target: "SHIPPED" as OrderStatus };
+                      const PrimaryIcon = primary.icon;
+                      return (
+                        <tr
+                          key={order.id}
+                          className="hover:bg-surface-soft/50 transition-colors align-middle"
+                        >
+                          <td className="py-3 pl-4 sm:pl-5 pr-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDetailOrder(order)}
+                              className="w-full text-left group/row focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-lg"
+                              aria-label={`Xem chi tiết đơn #${order.id.slice(0, 8)}`}
+                            >
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-semibold text-sm text-foreground group-hover/row:text-primary-dark transition-colors">
+                                  #{order.id.slice(0, 8)}
+                                </span>
+                                <OrderStatusBadge
+                                  status={order.status}
+                                  className="!px-2 !py-0.5 !shadow-none !text-[11px]"
+                                />
+                                {order.status === "PAID" || order.status === "SHIPPED" ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-tint text-primary-dark border border-primary/30">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                    Đã thanh toán
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning-pastel text-warning-dark border border-warning/30">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-warning-dark" />
+                                    Chưa thanh toán
+                                  </span>
+                                )}
+                              </div>
+                              <dl className="mt-1.5 space-y-0.5 text-xs text-muted">
+                                {selectedBranchId === "ALL" && !isManager && (
+                                  <div className="flex gap-1">
+                                    <dt className="shrink-0">Chi nhánh:</dt>
+                                    <dd className="text-foreground/90 font-medium truncate">
+                                      {branchNameOf(order.branch_id)}
+                                    </dd>
+                                  </div>
+                                )}
+                                <div className="flex gap-1">
+                                  <dt className="shrink-0">Phương thức thanh toán:</dt>
+                                  <dd className="text-foreground/90 font-medium">{order.payment_method}</dd>
+                                </div>
+                                <div className="flex gap-1">
+                                  <dt className="shrink-0">Số lượng:</dt>
+                                  <dd className="text-foreground/90 font-medium">
+                                    {order.items?.length || 0} món
+                                  </dd>
+                                </div>
+                                <div className="flex gap-1">
+                                  <dt className="shrink-0">Thời gian:</dt>
+                                  <dd>{timeAgo(order.created_at)}</dd>
+                                </div>
+                              </dl>
+                            </button>
+                          </td>
+
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            <span className="text-sm font-bold text-foreground tabular-nums">
+                              {formatCurrency(Number(order.total_amount) || 0)}
+                            </span>
+                          </td>
+
+                          <td className="py-3 pl-3 pr-4 sm:pr-5 whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {awaitingPayment ? (
+                                <span className="text-xs text-muted bg-surface-soft px-2.5 py-1 rounded-lg">
+                                  Chờ thanh toán
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isUpdating}
+                                  onClick={() => openConfirm(order, primary.target)}
+                                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-pastel-mint text-primary-dark border border-primary/25 hover:bg-primary hover:text-white hover:border-primary transition-colors disabled:opacity-50"
+                                >
+                                  <PrimaryIcon className="w-3.5 h-3.5" />
+                                  {primary.label}
+                                </button>
+                              )}
+                              <RowActionsMenu
+                                label={`Thao tác khác cho đơn #${order.id.slice(0, 8)}`}
+                                actions={[
+                                  {
+                                    label: "Xem chi tiết",
+                                    icon: Eye,
+                                    onClick: () => setSelectedDetailOrder(order),
+                                  },
+                                  {
+                                    label: "Hủy đơn…",
+                                    icon: XCircle,
+                                    danger: true,
+                                    disabled: isUpdating,
+                                    onClick: () => openConfirm(order, "CANCELLED"),
+                                  },
+                                ]}
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {!loading && urgentOrders.length > 0 && (
+            <div className="px-4 sm:px-5 py-2.5 bg-surface-soft/50 border-t border-border/70">
+              <Pagination
+                page={urgentPage}
+                pageSize={DASHBOARD_LIST_PAGE_SIZE}
+                total={urgentOrders.length}
+                onPageChange={setUrgentPage}
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Hàng sắp hết */}
+        <section
+          aria-labelledby="stock-alerts-title"
+          className="xl:col-span-5 bg-surface rounded-2xl border border-border shadow-card overflow-hidden flex flex-col"
+        >
+          <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-border">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-danger-pastel text-danger-dark flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 id="stock-alerts-title" className="text-sm sm:text-base font-semibold text-foreground">
+                    Sắp hết hàng
+                  </h2>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                      lowStockItems.length > 0
+                        ? "bg-danger-pastel text-danger-dark"
+                        : "bg-surface-soft text-muted"
+                    }`}
+                  >
+                    {lowStockItems.length}
+                  </span>
+                </div>
+                {!canRestock && lowStockItems.length > 0 && (
+                  <p className="text-xs text-muted truncate">Báo quản lý chi nhánh để nhập thêm</p>
+                )}
+              </div>
+            </div>
+            <Link
+              to="/admin/inventory"
+              className="text-xs sm:text-sm font-semibold text-primary-dark underline underline-offset-4 hover:text-primary transition-colors shrink-0"
+            >
+              Tồn kho
+            </Link>
+          </div>
+
+          <div className="flex-1">
+            {loading ? (
+              <div className="p-4 space-y-3">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="h-12 bg-surface-soft rounded-xl animate-pulse" />
+                ))}
+              </div>
+            ) : lowStockItems.length === 0 ? (
+              <EmptyState
+                compact
+                icon={Package}
+                title="Kho ổn định"
+                description="Không mặt hàng nào còn từ 5 trở xuống."
+              />
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {paginate(lowStockItems, lowStockPage, DASHBOARD_LIST_PAGE_SIZE).map((item) => {
+                  const isOut = item.status === "OUT_OF_STOCK";
+                  const pctWidth = Math.min(100, Math.round((item.available / 5) * 100));
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex items-center gap-3 px-4 sm:px-5 py-3 hover:bg-surface-soft/50 transition-colors"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate" title={item.productName}>
+                          {item.productName}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-xs text-muted truncate">
+                            {selectedBranchId === "ALL" && !isManager ? item.branchName : item.sku}
+                          </span>
+                        </div>
+                        {/* Thanh mức tồn kho mini (thang 0-5) */}
+                        <div className="mt-1.5 h-1.5 w-24 rounded-full bg-surface-soft overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isOut ? "bg-danger" : "bg-warning"
+                            }`}
+                            style={{ width: `${isOut ? 100 : Math.max(18, pctWidth)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                            isOut
+                              ? "bg-danger-pastel text-danger-dark"
+                              : "bg-warning-pastel text-warning-dark"
+                          }`}
+                          title={`Tồn thực ${item.quantity} · đang giữ chỗ ${item.reserved}`}
+                        >
+                          {isOut ? "Hết hàng" : `Còn ${item.available}`}
+                        </span>
+                        {canRestock && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const branch = branches.find((b) => b.id === item.branchId) || branches[0];
+                              const params = new URLSearchParams();
+                              if (branch?.id) params.set("branchId", branch.id);
+                              if (item.productId) params.set("productId", item.productId);
+                              navigate(`/admin/inventory/restock?${params.toString()}`);
+                            }}
+                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-foreground bg-surface-soft border border-border hover:bg-primary hover:text-white hover:border-primary transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            Nhập
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {!loading && lowStockItems.length > 0 && (
+            <div className="px-4 sm:px-5 py-2.5 bg-surface-soft/50 border-t border-border/70">
+              <Pagination
+                page={lowStockPage}
+                pageSize={DASHBOARD_LIST_PAGE_SIZE}
+                total={lowStockItems.length}
+                onPageChange={setLowStockPage}
+              />
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Ngăn kéo Chi Tiết Đơn Hàng (dùng chung với trang Đơn hàng) */}
+      <OrderDetailDrawer
+        order={selectedDetailOrder}
+        isOpen={Boolean(selectedDetailOrder)}
+        onClose={() => setSelectedDetailOrder(null)}
+        branchName={selectedDetailOrder ? branchNameOf(selectedDetailOrder.branch_id) : undefined}
+        isUpdatingStatus={Boolean(isUpdatingStatusId)}
+        onUpdateStatus={async (orderId, targetStatus) => {
+          const target = allOrders.find((o) => o.id === orderId) || selectedDetailOrder;
+          if (!target) return;
+          setIsUpdatingStatusId(orderId);
+          try {
+            await orderApi.updateOrderStatus(orderId, targetStatus);
+            showToast(orderStatusDoneText(target, targetStatus));
+            setSelectedDetailOrder((prev) =>
+              prev && prev.id === orderId ? { ...prev, status: targetStatus } : prev
+            );
+            await loadData();
+          } catch (err: unknown) {
+            const errorObj = err as { response?: { data?: { message?: string } }; message?: string };
+            const msg = errorObj.response?.data?.message || errorObj.message || "Không thể chuyển trạng thái.";
+            showToast(msg, "error");
+          } finally {
+            setIsUpdatingStatusId(null);
+          }
+        }}
+      />
 
       {/* Hộp thoại xác nhận chuyển trạng thái */}
       {actionConfirmOrder && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 !mt-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-status-title"
         >
           <div className="bg-surface rounded-2xl border border-border shadow-2xl p-5 max-w-sm w-full space-y-3">
-            <h3 id="confirm-status-title" className="font-semibold text-base text-foreground flex items-center gap-2">
+            <h3
+              id="confirm-status-title"
+              className="font-semibold text-base text-foreground flex items-center gap-2"
+            >
               {actionConfirmOrder.isDangerous ? (
                 <AlertTriangle className="w-5 h-5 text-danger" />
               ) : (
@@ -928,7 +1283,12 @@ export function DashboardPage() {
             </h3>
             <p className="text-sm text-muted">{actionConfirmOrder.description}</p>
             <div className="pt-2 flex items-center justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setActionConfirmOrder(null)} className="rounded-xl text-xs font-semibold">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActionConfirmOrder(null)}
+                className="rounded-xl text-xs font-semibold"
+              >
                 Quay lại
               </Button>
               <Button

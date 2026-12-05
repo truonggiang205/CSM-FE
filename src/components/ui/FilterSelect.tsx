@@ -78,7 +78,7 @@ export function FilterSelect<T extends string = string>({
           role="listbox"
           className={`absolute ${
             align === "right" ? "right-0" : "left-0"
-          } z-40 mt-1.5 min-w-full w-max max-w-[320px] rounded-xl border border-border bg-surface shadow-modal py-1 max-h-64 overflow-y-auto`}
+          } z-40 mt-1.5 min-w-full w-max max-w-[320px] rounded-xl border border-border bg-surface shadow-lg py-1 max-h-64 overflow-y-auto`}
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
