@@ -29,6 +29,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ExpandableText } from "../../../components/ui/ExpandableText";
 import { DateTimePicker, getTodayDateStr } from "../../../components/ui/DateTimePicker";
 import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
@@ -1091,10 +1092,10 @@ export function AdminComboFormPage() {
                     </div>
 
                     <div className="rounded-2xl border border-border overflow-hidden">
-                      <table className="w-full text-xs text-left">
+                      <table className="w-full table-fixed text-xs text-left">
                         <tbody className="divide-y divide-border/70">
                           <tr className="bg-surface-soft/50">
-                            <th className="px-4 py-3 font-semibold text-muted w-44 align-top">Hình ảnh</th>
+                            <th className="px-4 py-3 font-semibold text-muted w-36 sm:w-44 align-top">Hình ảnh</th>
                             <td className="px-4 py-3">
                               {effectivePreviewImg ? (
                                 <div className="w-24 h-24 rounded-xl border border-border bg-surface overflow-hidden">
@@ -1106,12 +1107,16 @@ export function AdminComboFormPage() {
                             </td>
                           </tr>
                           <tr>
-                            <th className="px-4 py-3 font-semibold text-muted">Tên Combo</th>
-                            <td className="px-4 py-3 font-semibold text-foreground">{name.trim()}</td>
+                            <th className="px-4 py-3 font-semibold text-muted align-top">Tên Combo</th>
+                            <td className="px-4 py-3 font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={name.trim()} maxChars={80} />
+                            </td>
                           </tr>
                           <tr className="bg-surface-soft/50">
                             <th className="px-4 py-3 font-semibold text-muted align-top">Mô tả</th>
-                            <td className="px-4 py-3 text-foreground whitespace-pre-line">{description.trim()}</td>
+                            <td className="px-4 py-3 text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={description.trim()} maxChars={180} />
+                            </td>
                           </tr>
                           <tr>
                             <th className="px-4 py-3 font-semibold text-muted align-top">Thời gian áp dụng</th>
@@ -1268,7 +1273,8 @@ export function AdminComboFormPage() {
 
       <ConfirmDialog
         open={confirmMode === "submit"}
-        title={isEditMode ? `Lưu thay đổi cho "${name.trim()}"?` : `Tạo combo "${name.trim()}"?`}
+        title={isEditMode ? "Lưu thay đổi combo" : "Tạo combo mới"}
+        subject={name.trim()}
         description={`Giá bán ${formatVND(comboPrice ?? 0)} · ${items.length} sản phẩm thành phần`}
         confirmLabel="Xác nhận"
         cancelLabel="Quay lại"

@@ -20,6 +20,7 @@ import { Input } from "../../../components/ui/Input";
 import { Label } from "../../../components/ui/Label";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ExpandableText } from "../../../components/ui/ExpandableText";
 import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
@@ -583,15 +584,19 @@ export function BranchFormPage() {
                     </div>
 
                     <div className="rounded-2xl border border-border overflow-hidden">
-                      <table className="w-full text-xs text-left">
+                      <table className="w-full table-fixed text-xs text-left">
                         <tbody className="divide-y divide-border/70">
                           <tr className="bg-surface-soft/50">
-                            <th className="px-4 py-3 font-semibold text-muted w-44">Tên chi nhánh</th>
-                            <td className="px-4 py-3 font-semibold text-foreground">{formData.name.trim()}</td>
+                            <th className="px-4 py-3 font-semibold text-muted w-36 sm:w-44 align-top">Tên chi nhánh</th>
+                            <td className="px-4 py-3 font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={formData.name.trim()} maxChars={80} />
+                            </td>
                           </tr>
                           <tr>
                             <th className="px-4 py-3 font-semibold text-muted align-top">Địa chỉ</th>
-                            <td className="px-4 py-3 text-foreground">{formData.address.trim()}</td>
+                            <td className="px-4 py-3 text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={formData.address.trim()} maxChars={140} />
+                            </td>
                           </tr>
                           <tr className="bg-surface-soft/50">
                             <th className="px-4 py-3 font-semibold text-muted">Số điện thoại</th>
@@ -701,7 +706,8 @@ export function BranchFormPage() {
 
       <ConfirmDialog
         open={confirmMode === "submit"}
-        title={isEditMode ? `Lưu thay đổi cho "${formData.name.trim()}"?` : `Thêm chi nhánh "${formData.name.trim()}"?`}
+        title={isEditMode ? "Lưu thay đổi chi nhánh" : "Thêm chi nhánh mới"}
+        subject={formData.name.trim()}
         description={formData.address.trim()}
         confirmLabel="Xác nhận"
         cancelLabel="Quay lại"

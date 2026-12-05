@@ -34,6 +34,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ExpandableText } from "../../../components/ui/ExpandableText";
 import { DateTimePicker } from "../../../components/ui/DateTimePicker";
 import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
@@ -1005,7 +1006,9 @@ export function AdminFlashSaleFormPage() {
                             Sửa
                           </button>
                         </div>
-                        <p className="text-sm font-bold text-foreground break-words">{name.trim()}</p>
+                        <p className="text-sm font-bold text-foreground break-words [overflow-wrap:anywhere]">
+                          <ExpandableText text={name.trim()} maxChars={80} />
+                        </p>
                         <Badge variant={isActive ? "success" : "secondary"}>
                           {isActive ? "Kích hoạt ngay khi lưu" : "Tạm ngưng"}
                         </Badge>
@@ -1164,7 +1167,8 @@ export function AdminFlashSaleFormPage() {
       {/* Popup xác nhận lưu */}
       <ConfirmDialog
         open={confirmMode === "submit"}
-        title={isEditMode ? `Lưu thay đổi cho "${name.trim()}"?` : `Tạo ca Giờ Vàng "${name.trim()}"?`}
+        title={isEditMode ? "Lưu thay đổi ca Giờ Vàng" : "Tạo ca Giờ Vàng mới"}
+        subject={name.trim()}
         description={`${items.length} sản phẩm · tổng ${totalSlots} suất mở bán`}
         confirmLabel="Xác nhận"
         cancelLabel="Quay lại"

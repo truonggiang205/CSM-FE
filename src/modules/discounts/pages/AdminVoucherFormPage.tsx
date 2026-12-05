@@ -20,6 +20,7 @@ import { Badge } from "../../../components/ui/Badge";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ExpandableText } from "../../../components/ui/ExpandableText";
 import { DateTimePicker, getTodayDateStr } from "../../../components/ui/DateTimePicker";
 import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
@@ -784,18 +785,20 @@ export function AdminVoucherFormPage() {
                     </div>
 
                     <div className="rounded-2xl border border-border overflow-hidden">
-                      <table className="w-full text-xs text-left">
+                      <table className="w-full table-fixed text-xs text-left">
                         <tbody className="divide-y divide-border/70">
                           <tr className="bg-surface-soft/50">
-                            <th className="px-4 py-3 font-semibold text-muted w-44">Mã voucher</th>
-                            <td className="px-4 py-3 font-mono font-semibold text-foreground">
-                              {formData.code.trim().toUpperCase()}
+                            <th className="px-4 py-3 font-semibold text-muted w-36 sm:w-44 align-top">Mã voucher</th>
+                            <td className="px-4 py-3 font-mono font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={formData.code.trim().toUpperCase()} maxChars={60} />
                             </td>
                           </tr>
                           {formData.description.trim() && (
                             <tr>
-                              <th className="px-4 py-3 font-semibold text-muted">Mô tả</th>
-                              <td className="px-4 py-3 text-foreground">{formData.description.trim()}</td>
+                              <th className="px-4 py-3 font-semibold text-muted align-top">Mô tả</th>
+                              <td className="px-4 py-3 text-foreground break-words [overflow-wrap:anywhere]">
+                                <ExpandableText text={formData.description.trim()} maxChars={160} />
+                              </td>
                             </tr>
                           )}
                           <tr className="bg-surface-soft/50">
@@ -940,11 +943,8 @@ export function AdminVoucherFormPage() {
       {/* Popup xác nhận lưu */}
       <ConfirmDialog
         open={confirmMode === "submit"}
-        title={
-          isEditMode
-            ? `Lưu thay đổi cho voucher "${formData.code.trim().toUpperCase()}"?`
-            : `Tạo voucher "${formData.code.trim().toUpperCase()}"?`
-        }
+        title={isEditMode ? "Lưu thay đổi voucher" : "Tạo voucher mới"}
+        subject={formData.code.trim().toUpperCase()}
         description={
           isPercent
             ? `Giảm ${formData.discount_value ?? 0}% (tối đa ${fmtVnd(formData.max_discount_amount ?? 0)}) · ${formData.usage_limit ?? 0} lượt dùng`

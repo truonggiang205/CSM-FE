@@ -24,6 +24,7 @@ import { Label } from "../../../components/ui/Label";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { NumberInput } from "../../../components/ui/NumberInput";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ExpandableText } from "../../../components/ui/ExpandableText";
 import { ProductSearchSelect } from "../../../components/ui/ProductSearchSelect";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
 import { StepProgress } from "../../../components/admin/StepProgress";
@@ -878,10 +879,10 @@ export function AdminProductFormPage() {
                     </div>
 
                     <div className="rounded-2xl border border-border overflow-hidden">
-                      <table className="w-full text-xs text-left">
+                      <table className="w-full table-fixed text-xs text-left">
                         <tbody className="divide-y divide-border/70">
                           <tr className="bg-surface-soft/50">
-                            <th className="px-4 py-3 font-semibold text-muted w-44 align-top">Hình ảnh</th>
+                            <th className="px-4 py-3 font-semibold text-muted w-36 sm:w-44 align-top">Hình ảnh</th>
                             <td className="px-4 py-3">
                               {effectivePreviewImg ? (
                                 <div className="w-24 h-24 rounded-xl border border-border bg-surface overflow-hidden">
@@ -897,12 +898,16 @@ export function AdminProductFormPage() {
                             </td>
                           </tr>
                           <tr>
-                            <th className="px-4 py-3 font-semibold text-muted">Tên sản phẩm</th>
-                            <td className="px-4 py-3 font-semibold text-foreground">{formData.name.trim()}</td>
+                            <th className="px-4 py-3 font-semibold text-muted align-top">Tên sản phẩm</th>
+                            <td className="px-4 py-3 font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                              <ExpandableText text={formData.name.trim()} maxChars={80} />
+                            </td>
                           </tr>
                           <tr className="bg-surface-soft/50">
                             <th className="px-4 py-3 font-semibold text-muted">Mã sản phẩm</th>
-                            <td className="px-4 py-3 font-mono font-semibold text-foreground">{formData.sku}</td>
+                            <td className="px-4 py-3 font-mono font-semibold text-foreground break-words [overflow-wrap:anywhere]">
+                              {formData.sku}
+                            </td>
                           </tr>
                           <tr>
                             <th className="px-4 py-3 font-semibold text-muted">Danh mục</th>
@@ -923,22 +928,27 @@ export function AdminProductFormPage() {
                           {formData.description.trim() && (
                             <tr className="bg-surface-soft/50">
                               <th className="px-4 py-3 font-semibold text-muted align-top">Mô tả sản phẩm</th>
-                              <td className="px-4 py-3 text-foreground whitespace-pre-line">
-                                {formData.description.trim()}
+                              <td className="px-4 py-3 text-foreground break-words [overflow-wrap:anywhere]">
+                                <ExpandableText text={formData.description.trim()} maxChars={180} />
                               </td>
                             </tr>
                           )}
                           {Object.values(formData.details).some((v) => v && String(v).trim()) && (
                             <tr>
                               <th className="px-4 py-3 font-semibold text-muted align-top">Thông tin chi tiết</th>
-                              <td className="px-4 py-3 text-foreground">
-                                <div className="flex flex-col space-y-1">
+                              <td className="px-4 py-3 text-foreground break-words [overflow-wrap:anywhere]">
+                                <div className="flex flex-col space-y-1.5">
                                   {[...DETAIL_TEXT_FIELDS, ...DETAIL_LIST_FIELDS, ...DETAIL_NUTRITION_FIELDS].map((f) => {
                                     const val = formData.details[f.key];
                                     if (!val || !String(val).trim()) return null;
                                     return (
-                                      <span key={f.key}>
-                                        {f.label}: <strong className="font-semibold text-foreground">{String(val).trim()}</strong>
+                                      <span key={f.key} className="break-words [overflow-wrap:anywhere]">
+                                        {f.label}:{" "}
+                                        <ExpandableText
+                                          text={String(val).trim()}
+                                          maxChars={120}
+                                          className="font-semibold text-foreground"
+                                        />
                                       </span>
                                     );
                                   })}
@@ -1026,11 +1036,8 @@ export function AdminProductFormPage() {
       {/* Popup xác nhận lưu */}
       <ConfirmDialog
         open={confirmMode === "submit"}
-        title={
-          isEditMode
-            ? `Lưu thay đổi cho "${formData.name.trim()}"?`
-            : `Tạo sản phẩm "${formData.name.trim()}"?`
-        }
+        title={isEditMode ? "Lưu thay đổi sản phẩm" : "Tạo sản phẩm mới"}
+        subject={formData.name.trim()}
         description={`Giá niêm yết ${fmtVnd(formData.base_price ?? 0)}${
           selectedCategoryName ? ` · ${selectedCategoryName}` : ""
         } · ${formData.is_active ? "Đang bán" : "Tạm ngưng"}`}

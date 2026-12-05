@@ -42,10 +42,15 @@ export function GlobalToast() {
               animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.96 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold ${meta.wrap}`}
+              className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold overflow-hidden ${meta.wrap}`}
             >
               <Icon className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="flex-1 leading-relaxed break-words">{item.message}</span>
+              <span
+                className="flex-1 min-w-0 leading-relaxed break-words [overflow-wrap:anywhere] line-clamp-3"
+                title={item.message}
+              >
+                {item.message}
+              </span>
               <button
                 type="button"
                 onClick={() => dismissToast(item.id)}
