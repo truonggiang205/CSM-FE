@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   X,
   Copy,
@@ -16,9 +18,12 @@ import {
   RefreshCw,
   DollarSign,
   Printer,
+  Mail,
+  Phone,
 } from "lucide-react";
 import { Order, OrderStatus } from "../../../api/orderApi";
-import { OrderStatusBadge } from "./OrderStatusBadge";
+import { authApi } from "../../../api/authApi";
+import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
 import { isAwaitingOnlinePayment } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
@@ -51,6 +56,18 @@ export function OrderDetailDrawer({
     isDangerous?: boolean;
   } | null>(null);
 
+  const { data: users = [], isLoading: loadingCustomer } = useQuery({
+    queryKey: ["admin-users"],
+    queryFn: () => authApi.getUsers().catch(() => []),
+    enabled: isOpen && Boolean(order?.user_id),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const customer = useMemo(() => {
+    if (!order?.user_id) return null;
+    return users.find((u) => u.id === order.user_id) ?? null;
+  }, [users, order?.user_id]);
+
   if (!isOpen || !order) return null;
 
   const handleCopyId = () => {
@@ -67,15 +84,10 @@ export function OrderDetailDrawer({
   };
 
   const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return new Intl.DateTimeFormat("vi-VN", {
-        dateStyle: "medium",
-        timeStyle: "medium",
-      }).format(d);
-    } catch {
-      return dateStr;
-    }
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   };
 
   const items = order.items || [];
@@ -86,8 +98,8 @@ export function OrderDetailDrawer({
   const discountAmount = Number(order.discount_amount) || 0;
   const totalAmount = Number(order.total_amount) || 0;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in">
+  const drawerContent = (
+    <div className="fixed inset-0 !mt-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in">
       {/* Backdrop click to close */}
       <div className="flex-1 cursor-pointer" onClick={onClose} aria-label="Đóng ngăn kéo" />
 
@@ -131,36 +143,66 @@ export function OrderDetailDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
-          {/* Thông tin cửa hàng & thời gian */}
-          <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-surface-soft border border-border/60 text-xs">
+          {/* Thông tin cửa hàng, thời gian & khách hàng */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-surface-soft border border-border/60 text-xs">
             <div className="space-y-1">
               <span className="text-muted flex items-center gap-1 font-semibold">
-                <Building2 className="w-3.5 h-3.5 text-primary" /> Chi nhánh xuất
+                <Building2 className="w-3.5 h-3.5 text-primary" /> Chi nhánh
               </span>
-              <p className="font-bold text-foreground truncate">{branchName || order.branch_id}</p>
+              <p className="font-bold text-foreground truncate" title={branchName || order.branch_id}>
+                {branchName || order.branch_id}
+              </p>
             </div>
 
             <div className="space-y-1">
               <span className="text-muted flex items-center gap-1 font-semibold">
                 <Calendar className="w-3.5 h-3.5 text-primary" /> Ngày đặt hàng
               </span>
-              <p className="font-bold text-foreground">{formatDate(order.created_at)}</p>
+              <p className="font-bold text-foreground tabular-nums">{formatDate(order.created_at)}</p>
             </div>
 
-            <div className="space-y-1 pt-2 border-t border-border/50">
+            <div className="space-y-1.5 pt-2 border-t border-border/50 min-w-0">
               <span className="text-muted flex items-center gap-1 font-semibold">
-                <CreditCard className="w-3.5 h-3.5 text-primary" /> Thanh toán
+                <CreditCard className="w-3.5 h-3.5 text-primary" /> Phương thức thanh toán
               </span>
               <p className="font-bold text-foreground">{order.payment_method}</p>
+              <div>
+                <PaymentStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none !text-[11px]" />
+              </div>
             </div>
 
-            <div className="space-y-1 pt-2 border-t border-border/50">
+            <div className="space-y-1.5 pt-2 border-t border-border/50 min-w-0">
               <span className="text-muted flex items-center gap-1 font-semibold">
                 <User className="w-3.5 h-3.5 text-primary" /> Khách hàng
               </span>
-              <p className="font-bold text-foreground truncate font-mono">
-                {order.user_id ? `#${order.user_id.slice(0, 8)}` : "Khách lẻ tại quầy"}
-              </p>
+              {!order.user_id ? (
+                <p className="font-bold text-foreground">Khách lẻ tại quầy</p>
+              ) : loadingCustomer ? (
+                <div className="space-y-1.5 py-0.5">
+                  <div className="h-3.5 w-36 bg-border/60 rounded animate-pulse" />
+                  <div className="h-3 w-48 bg-border/50 rounded animate-pulse" />
+                </div>
+              ) : customer ? (
+                <div className="space-y-1">
+                  <p className="font-bold text-foreground">
+                    {customer.fullName || customer.email}
+                  </p>
+                  {customer.email && (
+                    <p className="text-muted flex items-center gap-1.5 truncate">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{customer.email}</span>
+                    </p>
+                  )}
+                  {customer.phone && (
+                    <p className="text-muted flex items-center gap-1.5 tabular-nums">
+                      <Phone className="w-3.5 h-3.5 shrink-0" />
+                      <span>{customer.phone}</span>
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="font-medium text-muted">Không có thông tin khách hàng</p>
+              )}
             </div>
           </div>
 
@@ -301,10 +343,6 @@ export function OrderDetailDrawer({
                       <DollarSign className="w-3.5 h-3.5" />
                       Đã thanh toán
                     </Button>
-
-                    <p className="col-span-2 text-[11px] text-muted text-center">
-                      Đơn COD cần ghi nhận đã thu tiền rồi mới giao hàng.
-                    </p>
                   </>
                 )}
 
@@ -427,5 +465,8 @@ export function OrderDetailDrawer({
       )}
     </div>
   );
+
+  if (typeof document === "undefined") return drawerContent;
+  return createPortal(drawerContent, document.body);
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Search,
   AlertCircle,
@@ -20,7 +20,6 @@ import { orderApi, Order, OrderStatus, Paginated, PaymentMethod } from "../../..
 import { branchApi } from "../../../api/branchApi";
 import { Branch } from "../../../types/branch";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
-import { OrderDetailDrawer } from "../components/OrderDetailDrawer";
 import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
@@ -70,7 +69,12 @@ export function OrderListPage() {
   return <OrderListContent user={user} />;
 }
 
+const isAwaitingPaymentOrder = (o: Pick<Order, "status" | "payment_method">) =>
+  o.status === "PENDING" ||
+  (o.status === "CONFIRMED" && (o.payment_method || "COD").toUpperCase() === "COD");
+
 function OrderListContent({ user }: { user: AuthUser }) {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isAdmin = user.role === "ADMIN";
@@ -98,7 +102,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [allStatusOrders, setAllStatusOrders] = useState<Order[]>([]);
-  const [selectedDrawerOrder, setSelectedDrawerOrder] = useState<Order | null>(null);
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [actionConfirm, setActionConfirm] = useState<{
@@ -192,9 +195,18 @@ function OrderListContent({ user }: { user: AuthUser }) {
   }, [fetchOrders]);
 
   const statusCounts = useMemo(() => {
-    const counts = { ALL: allStatusOrders.length, PENDING: 0, CONFIRMED: 0, PAID: 0, SHIPPED: 0, CANCELLED: 0 };
+    const counts = {
+      ALL: allStatusOrders.length,
+      PENDING: 0,
+      CONFIRMED: 0,
+      PAID: 0,
+      SHIPPED: 0,
+      CANCELLED: 0,
+      UNPAID: 0,
+    };
     allStatusOrders.forEach((o) => {
       if (o.status in counts) counts[o.status as keyof typeof counts]++;
+      if (isAwaitingPaymentOrder(o)) counts.UNPAID++;
     });
     return counts;
   }, [allStatusOrders]);
@@ -212,7 +224,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
         if (!prev) return null;
         return { ...prev, items: prev.items.map((o) => (o.id === updated.id ? updated : o)) };
       });
-      if (selectedDrawerOrder?.id === order.id) setSelectedDrawerOrder(updated);
 
       setActionConfirm(null);
       await fetchOrders();
@@ -245,17 +256,22 @@ function OrderListContent({ user }: { user: AuthUser }) {
       (isAdmin && branchFilter !== "ALL"),
   );
 
-  // Khi lọc theo phương thức thanh toán, lọc trên tập đầy đủ của chi nhánh để phân trang chính xác
+  // Khi lọc theo phương thức thanh toán hoặc tab "Chờ thanh toán" (gồm cả PENDING online và CONFIRMED COD chưa thu tiền),
+  // lọc trên tập đầy đủ của chi nhánh để phân trang chính xác
   const displayedOrders = useMemo(() => {
-    if (paymentFilter === "ALL") {
+    if (paymentFilter === "ALL" && statusFilter !== "PENDING") {
       return { items: data?.items ?? [], total: data?.total ?? 0 };
     }
     const q = searchQuery.trim().toLowerCase();
     const fromMs = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
     const toMs = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
     const filtered = allStatusOrders.filter((o) => {
-      if (o.payment_method !== paymentFilter) return false;
-      if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+      if (paymentFilter !== "ALL" && o.payment_method !== paymentFilter) return false;
+      if (statusFilter === "PENDING") {
+        if (!isAwaitingPaymentOrder(o)) return false;
+      } else if (statusFilter !== "ALL" && o.status !== statusFilter) {
+        return false;
+      }
       if (q && !o.id.toLowerCase().includes(q)) return false;
       const ms = new Date(o.created_at).getTime();
       if (fromMs !== null && ms < fromMs) return false;
@@ -276,7 +292,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
       order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
 
     const actions: RowAction[] = [
-      { label: "Xem chi tiết", icon: Eye, onClick: () => setSelectedDrawerOrder(order) },
+      { label: "Xem chi tiết", icon: Eye, onClick: () => navigate(`/admin/orders/${order.id}`) },
     ];
     if (primary) {
       actions.push({
@@ -328,7 +344,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
             <Clock className="w-4 h-4 text-warning-dark" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-warning-dark">
-            {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.PENDING.toLocaleString("vi-VN")}
+            {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.UNPAID.toLocaleString("vi-VN")}
           </div>
         </Card>
 
@@ -532,7 +548,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
                     <td className="py-3 px-4">
                       <button
                         type="button"
-                        onClick={() => setSelectedDrawerOrder(order)}
+                        onClick={() => navigate(`/admin/orders/${order.id}`)}
                         className="font-mono font-semibold text-foreground hover:text-primary text-left cursor-pointer"
                         aria-label={`Xem chi tiết đơn #${order.id.slice(0, 8)}`}
                       >
@@ -588,18 +604,6 @@ function OrderListContent({ user }: { user: AuthUser }) {
           />
         )}
       </Card>
-
-      <OrderDetailDrawer
-        order={selectedDrawerOrder}
-        isOpen={Boolean(selectedDrawerOrder)}
-        onClose={() => setSelectedDrawerOrder(null)}
-        onUpdateStatus={async (orderId, status) => {
-          const target = data?.items.find((o) => o.id === orderId) || selectedDrawerOrder;
-          if (target) await executeStatusUpdate(target, status);
-        }}
-        isUpdatingStatus={isUpdatingStatus}
-        branchName={selectedDrawerOrder ? branchNameOf(selectedDrawerOrder.branch_id) : undefined}
-      />
 
       <ConfirmDialog
         open={!!actionConfirm}
