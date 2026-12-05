@@ -81,6 +81,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin": { title: "Tổng quan" },
   "/admin/orders": { title: "Đơn hàng" },
   "/admin/inventory": { title: "Tồn kho" },
+  "/admin/inventory/alerts": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Cảnh báo hết hàng" },
   "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },

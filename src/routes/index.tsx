@@ -26,6 +26,9 @@ const DashboardPage = lazy(() =>
 const OrderListPage = lazy(() =>
   import("../modules/orders/pages/OrderListPage").then((m) => ({ default: m.OrderListPage }))
 );
+const AdminOrderDetailPage = lazy(() =>
+  import("../modules/orders/pages/AdminOrderDetailPage").then((m) => ({ default: m.AdminOrderDetailPage }))
+);
 const MyOrdersPage = lazy(() =>
   import("../modules/orders/pages/MyOrdersPage").then((m) => ({ default: m.MyOrdersPage }))
 );
@@ -37,6 +40,9 @@ const InventoryPage = lazy(() =>
 );
 const RestockPage = lazy(() =>
   import("../modules/inventory/pages/RestockPage").then((m) => ({ default: m.RestockPage }))
+);
+const LowStockAlertsPage = lazy(() =>
+  import("../modules/inventory/pages/LowStockAlertsPage").then((m) => ({ default: m.LowStockAlertsPage }))
 );
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
@@ -245,6 +251,10 @@ const router = createBrowserRouter([
             element: withSuspense(OrderListPage),
           },
           {
+            path: "orders/:id",
+            element: withSuspense(AdminOrderDetailPage),
+          },
+          {
             path: "profile",
             element: withSuspense(ProfilePage),
           },
@@ -252,6 +262,10 @@ const router = createBrowserRouter([
             // Nhân viên được xem tồn kho chi nhánh mình (chỉ đọc, không nhập kho)
             path: "inventory",
             element: withSuspense(InventoryPage),
+          },
+          {
+            path: "inventory/alerts",
+            element: withSuspense(LowStockAlertsPage),
           },
           {
             element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "ADMIN"]} />,
