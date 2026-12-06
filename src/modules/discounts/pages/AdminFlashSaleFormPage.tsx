@@ -41,7 +41,8 @@ import { toast } from "../../../store/useToastStore";
 import { ProductSearchSelect, ProductOption } from "../../../components/ui/ProductSearchSelect";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
 import { formatDateTimeVN, toLocalMs } from "../../../lib/datetime";
-import { getStockSummaries } from "../../../lib/stock";
+import { getStockSummaries, StockSummary } from "../../../lib/stock";
+import { BranchStockBreakdown } from "../../../components/admin/BranchStockBreakdown";
 
 interface ItemRow {
   product_id: string;
@@ -116,6 +117,7 @@ export function AdminFlashSaleFormPage() {
   const [items, setItems] = useState<ItemRow[]>([]);
   const [collapsedRows, setCollapsedRows] = useState<Record<number, boolean>>({});
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  const [branchStockByProduct, setBranchStockByProduct] = useState<Record<string, StockSummary["branches"]>>({});
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -191,6 +193,11 @@ export function AdminFlashSaleFormPage() {
       setStockByProduct((prev) => {
         const next = { ...prev };
         for (const [pid, s] of Object.entries(map)) next[pid] = s.totalAvailable;
+        return next;
+      });
+      setBranchStockByProduct((prev) => {
+        const next = { ...prev };
+        for (const [pid, s] of Object.entries(map)) next[pid] = s.branches;
         return next;
       });
     });
@@ -957,7 +964,7 @@ export function AdminFlashSaleFormPage() {
                                     className="rounded-xl text-xs h-9 font-mono"
                                   />
                                   {row.product_id && stock !== undefined && Number.isFinite(stock) && (
-                                    <p className="text-[10px] text-muted">Tồn kho khả dụng: {stock}</p>
+                                    <p className="text-[10px] text-muted">Tổng tồn toàn chuỗi: {stock.toLocaleString("vi-VN")}</p>
                                   )}
                                   <FieldError message={errors[`item.${idx}.quantity`]} />
                                 </div>
@@ -977,6 +984,21 @@ export function AdminFlashSaleFormPage() {
                                   <FieldError message={errors[`item.${idx}.maxPerUser`]} />
                                 </div>
                               </div>
+                            )}
+                            {!collapsed && row.product_id && (branchStockByProduct[row.product_id]?.length ?? 0) > 0 && (
+                              <BranchStockBreakdown
+                                className="mt-3"
+                                title="Tồn kho theo cửa hàng"
+                                unit="sp"
+                                entries={branchStockByProduct[row.product_id].map((b) => ({
+                                  id: b.id,
+                                  name: b.name,
+                                  value: b.available,
+                                }))}
+                                totalLabel={`Số suất là trần chung toàn chuỗi, tối đa bằng tổng tồn kho (${(
+                                  stock ?? 0
+                                ).toLocaleString("vi-VN")} sp). Khách chỉ mua được ở cửa hàng còn hàng.`}
+                              />
                             )}
                           </div>
                         );
