@@ -449,7 +449,7 @@ export function DashboardPage() {
 
     // 2. Tạo dữ liệu biểu đồ và tiêu đề theo Bộ lọc thời gian
     const dayNames = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    let points: Array<{
+    const points: Array<{
       label: string;
       shortLabel: string;
       date: string;

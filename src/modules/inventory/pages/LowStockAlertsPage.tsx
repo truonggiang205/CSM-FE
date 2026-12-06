@@ -158,15 +158,16 @@ export function LowStockAlertsPage() {
   const paginatedRows = paginate(filteredRows, page, pageSize);
   const showBranchCol = isAdmin && selectedBranchId === "ALL";
 
+  const ownBranchId = user?.branch_id;
   const scopedBranchName = useMemo(() => {
-    if (isBranchScoped && user?.branch_id) {
-      return branches.find((b) => b.id === user.branch_id)?.name ?? user.branch_id;
+    if (isBranchScoped && ownBranchId) {
+      return branches.find((b) => b.id === ownBranchId)?.name ?? ownBranchId;
     }
     if (selectedBranchId !== "ALL") {
       return branches.find((b) => b.id === selectedBranchId)?.name ?? "Chi nhánh đã chọn";
     }
     return "toàn bộ các chi nhánh";
-  }, [isBranchScoped, user?.branch_id, selectedBranchId, branches]);
+  }, [isBranchScoped, ownBranchId, selectedBranchId, branches]);
 
   return (
     <div className="space-y-5">

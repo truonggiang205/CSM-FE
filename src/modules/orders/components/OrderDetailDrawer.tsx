@@ -69,10 +69,11 @@ export function OrderDetailDrawer({
     staleTime: 5 * 60 * 1000,
   });
 
+  const orderUserId = order?.user_id;
   const customer = useMemo(() => {
-    if (!order?.user_id) return null;
-    return users.find((u) => u.id === order.user_id) ?? null;
-  }, [users, order?.user_id]);
+    if (!orderUserId) return null;
+    return users.find((u) => u.id === orderUserId) ?? null;
+  }, [users, orderUserId]);
 
   if (!isOpen || !order) return null;
 

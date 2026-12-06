@@ -255,14 +255,15 @@ export function AdminComboFormPage() {
     [availableProducts, stockByBranch, selectedProductIds],
   );
 
+  // Mốc "bây giờ" chụp lúc mở form (không gọi Date.now() trong lúc render)
+  const [nowMs] = useState(() => Date.now());
   const isWithinAllowedTime = useMemo(() => {
-    const nowMs = Date.now();
     const startMsVal = startDate ? new Date(startDate).getTime() : null;
     const endMsVal = endDate ? new Date(endDate).getTime() : null;
     const afterStart = startMsVal === null || (!Number.isNaN(startMsVal) && nowMs >= startMsVal);
     const beforeEnd = endMsVal === null || (!Number.isNaN(endMsVal) && nowMs <= endMsVal);
     return afterStart && beforeEnd;
-  }, [startDate, endDate]);
+  }, [startDate, endDate, nowMs]);
 
   const effectiveIsActive = isWithinAllowedTime ? isActive : false;
 

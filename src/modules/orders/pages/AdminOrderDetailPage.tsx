@@ -104,15 +104,17 @@ export function AdminOrderDetailPage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const orderBranchId = order?.branch_id;
   const branchName = useMemo(() => {
-    if (!order?.branch_id) return "Chưa xác định";
-    return branches.find((b) => b.id === order.branch_id)?.name ?? order.branch_id;
-  }, [branches, order?.branch_id]);
+    if (!orderBranchId) return "Chưa xác định";
+    return branches.find((b) => b.id === orderBranchId)?.name ?? orderBranchId;
+  }, [branches, orderBranchId]);
 
+  const orderUserId = order?.user_id;
   const customer = useMemo(() => {
-    if (!order?.user_id) return null;
-    return users.find((u) => u.id === order.user_id) ?? null;
-  }, [users, order?.user_id]);
+    if (!orderUserId) return null;
+    return users.find((u) => u.id === orderUserId) ?? null;
+  }, [users, orderUserId]);
 
   const handleCopyId = () => {
     if (!order) return;

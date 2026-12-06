@@ -45,10 +45,11 @@ export function CustomerDetailPage() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const userBranchId = userRecord?.branch_id;
   const branchName = useMemo(() => {
-    if (!userRecord?.branch_id) return "Không áp dụng";
-    return branches.find((b) => b.id === userRecord.branch_id)?.name ?? userRecord.branch_id;
-  }, [branches, userRecord?.branch_id]);
+    if (!userBranchId) return "Không áp dụng";
+    return branches.find((b) => b.id === userBranchId)?.name ?? userBranchId;
+  }, [branches, userBranchId]);
 
   useEffect(() => {
     let cancelled = false;

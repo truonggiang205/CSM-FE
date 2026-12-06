@@ -392,7 +392,7 @@ function CalendarGrid({
                   (!effStart && !effEnd && isSelected);
                 const isInRange = Boolean(hasValidRange && cell.dateStr > effStart && cell.dateStr < effEnd);
 
-                let cellCls = "";
+                let cellCls: string;
                 if (isDisabled) {
                   cellCls = "opacity-30 cursor-not-allowed text-muted rounded-lg";
                 } else if (isSingle) {
@@ -1208,7 +1208,7 @@ export function DateRangePicker({
                   const isBeforeDraftStart = Boolean(isSelectingEnd && cell.dateStr < draftStart);
                   const isDisabled = Boolean((min && cell.dateStr < min) || (max && cell.dateStr > max) || isBeforeDraftStart);
 
-                  let cellCls = "";
+                  let cellCls: string;
                   if (isDisabled) {
                     cellCls = "opacity-30 cursor-not-allowed text-muted rounded-lg";
                   } else if (isSingle) {
