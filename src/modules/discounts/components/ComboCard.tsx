@@ -5,6 +5,7 @@ import { Product } from "../../../types/product";
 import { Button } from "../../../components/ui/Button";
 import { ProductImage } from "../../../components/ui/ProductImage";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
+import { useBranchStore } from "../../../store/useBranchStore";
 
 interface ComboCardProps {
   combo: Combo;
@@ -95,6 +96,7 @@ export function ComboCard({
     remainingQuota,
     maxComboStock,
   } = resolveComboMetrics(combo, products, stockMap);
+  const openBranchPicker = useBranchStore((s) => s.openModal);
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("vi-VN", {
@@ -222,7 +224,14 @@ export function ComboCard({
                   .map((i) => (i.stock > 0 ? `${i.name} (còn ${i.stock}, cần ${i.requiredQty})` : `${i.name} (hết hàng)`))
                   .join(", ")}
               </strong>
-              . Các combo khác vẫn mua được bình thường.
+              . Các combo khác vẫn mua được bình thường.{" "}
+              <button
+                type="button"
+                onClick={() => openBranchPicker()}
+                className="font-bold underline underline-offset-2 hover:text-danger cursor-pointer"
+              >
+                Đổi sang chi nhánh khác
+              </button>
             </span>
           </div>
         )}
