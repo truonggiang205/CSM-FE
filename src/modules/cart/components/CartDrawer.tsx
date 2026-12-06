@@ -410,7 +410,7 @@ export function CartDrawer() {
                     <Button
                       onClick={handleCheckoutClick}
                       disabled={hasStockProblem}
-                      title={hasStockProblem ? "Có món vượt tồn kho chi nhánh, vui lòng giảm số lượng" : undefined}
+                      title={hasStockProblem ? "Có món hết hàng, vượt tồn kho hoặc đã hết suất ưu đãi, vui lòng sửa giỏ" : undefined}
                       className="rounded-2xl text-xs sm:text-sm font-extrabold h-11 gap-1.5 shadow-sm cursor-pointer"
                     >
                       <span>Thanh toán</span>

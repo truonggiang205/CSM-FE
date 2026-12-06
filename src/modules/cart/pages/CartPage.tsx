@@ -458,7 +458,7 @@ export function CartPage() {
               <div className="space-y-2.5 pt-2">
                 {hasStockProblem && (
                   <p className="text-[11px] font-semibold text-danger-dark text-center">
-                    Có món vượt tồn kho chi nhánh, vui lòng giảm số lượng trước khi thanh toán.
+                    Có món hết hàng, vượt tồn kho hoặc đã hết suất ưu đãi, vui lòng sửa giỏ trước khi thanh toán.
                   </p>
                 )}
                 <Button
