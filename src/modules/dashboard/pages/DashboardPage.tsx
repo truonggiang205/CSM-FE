@@ -46,6 +46,7 @@ import {
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
   isPaidStatus,
+  isUnpaidOrder,
   orderStatusDoneText,
   timeAgo,
 } from "../../orders/utils/orderActions";
@@ -375,6 +376,8 @@ export function DashboardPage() {
 
     // Đơn chờ xử lý (PENDING hoặc CONFIRMED)
     const pendingCount = orders.filter((o) => o.status === "PENDING").length;
+    // Chưa thanh toán = online chờ trả + COD đã xác nhận nhưng chưa thu tiền (FE #92)
+    const unpaidCount = orders.filter(isUnpaidOrder).length;
     const confirmedCount = orders.filter((o) => o.status === "CONFIRMED").length;
     const totalProcessing = pendingCount + confirmedCount;
 
@@ -418,7 +421,7 @@ export function DashboardPage() {
         value: `${totalProcessing}`,
         sub:
           totalProcessing > 0
-            ? `${pendingCount} chờ thanh toán · ${confirmedCount} đã xác nhận`
+            ? `${unpaidCount} chưa thanh toán · ${confirmedCount} đã xác nhận`
             : "Đã xử lý hết",
         href: "/admin/orders?status=PENDING",
         tone: totalProcessing > 0 ? "warning" : "default",

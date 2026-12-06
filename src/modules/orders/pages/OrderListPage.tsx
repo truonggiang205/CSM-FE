@@ -17,7 +17,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
-import { orderApi, Order, OrderStatus, Paginated, PaymentMethod } from "../../../api/orderApi";
+import { orderApi, Order, OrderStats, OrderStatus, Paginated, PaymentMethod } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { Branch } from "../../../types/branch";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
@@ -72,9 +72,24 @@ export function OrderListPage() {
   return <OrderListContent user={user} />;
 }
 
-const isAwaitingPaymentOrder = (o: Pick<Order, "status" | "payment_method">) =>
-  o.status === "PENDING" ||
-  (o.status === "CONFIRMED" && (o.payment_method || "COD").toUpperCase() === "COD");
+const EMPTY_STATS: OrderStats = {
+  ALL: 0,
+  UNPAID: 0,
+  PENDING: 0,
+  CONFIRMED: 0,
+  PAID: 0,
+  DELIVERING: 0,
+  SHIPPED: 0,
+  CANCELLED: 0,
+};
+
+type QueryFilters = {
+  branchId?: string;
+  paymentMethod?: PaymentMethod;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+};
 
 function OrderListContent({ user }: { user: AuthUser }) {
   const navigate = useNavigate();
@@ -104,7 +119,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [allStatusOrders, setAllStatusOrders] = useState<Order[]>([]);
+  // Số đơn theo trạng thái do BE đếm (GET /orders/stats), không phải tải hết đơn về để đếm
+  const [statusCounts, setStatusCounts] = useState<OrderStats>(EMPTY_STATS);
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng: mở hộp thoại tải ảnh thay cho hộp thoại xác nhận
@@ -164,58 +180,43 @@ function OrderListContent({ user }: { user: AuthUser }) {
     }
 
     try {
-      const params: any = { page, limit: pageSize };
-      if (statusFilter !== "ALL") params.status = statusFilter;
-      if (isAdmin && branchFilter !== "ALL") params.branchId = branchFilter;
-      if (searchQuery.trim()) params.search = searchQuery.trim();
-      if (fromDate) params.fromDate = new Date(fromDate).toISOString();
+      // Bộ lọc chung cho danh sách và ô thống kê (trừ trạng thái)
+      const filters: QueryFilters = {};
+      if (isAdmin && branchFilter !== "ALL") filters.branchId = branchFilter;
+      if (paymentFilter !== "ALL") filters.paymentMethod = paymentFilter;
+      if (searchQuery.trim()) filters.search = searchQuery.trim();
+      if (fromDate) filters.fromDate = new Date(fromDate).toISOString();
       if (toDate) {
         const d = new Date(toDate);
         d.setHours(23, 59, 59, 999);
-        params.toDate = d.toISOString();
+        filters.toDate = d.toISOString();
       }
 
-      const [res, allRes] = await Promise.all([
-        orderApi.getAllOrders(params),
-        orderApi
-          .getAllOrders({
-            limit: 1000,
-            ...(isAdmin && branchFilter !== "ALL" ? { branchId: branchFilter } : {}),
-          })
-          .catch(() => ({ items: [], total: 0, page: 1, limit: 1000, totalPages: 1 })),
+      // Tab "Chờ thanh toán" = đơn online chờ cổng (PENDING) + đơn COD đã xác nhận nhưng chưa thu tiền (FE #92)
+      const listParams =
+        statusFilter === "PENDING"
+          ? { ...filters, page, limit: pageSize, paymentState: "UNPAID" as const }
+          : { ...filters, page, limit: pageSize, ...(statusFilter !== "ALL" ? { status: statusFilter as OrderStatus } : {}) };
+
+      const [res, stats] = await Promise.all([
+        orderApi.getAllOrders(listParams),
+        orderApi.getOrderStats(filters).catch(() => EMPTY_STATS),
       ]);
 
       setData(res);
-      setAllStatusOrders(allRes.items || []);
+      setStatusCounts(stats);
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Không thể tải danh sách đơn hàng quản trị.";
       setError(typeof msg === "string" ? msg : JSON.stringify(msg));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, statusFilter, branchFilter, searchQuery, fromDate, toDate, isAdmin]);
+  }, [page, pageSize, statusFilter, branchFilter, paymentFilter, searchQuery, fromDate, toDate, isAdmin]);
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
 
-  const statusCounts = useMemo(() => {
-    const counts = {
-      ALL: allStatusOrders.length,
-      PENDING: 0,
-      CONFIRMED: 0,
-      PAID: 0,
-      DELIVERING: 0,
-      SHIPPED: 0,
-      CANCELLED: 0,
-      UNPAID: 0,
-    };
-    allStatusOrders.forEach((o) => {
-      if (o.status in counts) counts[o.status as keyof typeof counts]++;
-      if (isAwaitingPaymentOrder(o)) counts.UNPAID++;
-    });
-    return counts;
-  }, [allStatusOrders]);
 
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val);
@@ -271,30 +272,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
       (isAdmin && branchFilter !== "ALL"),
   );
 
-  // Khi lọc theo phương thức thanh toán hoặc tab "Chờ thanh toán" (gồm cả PENDING online và CONFIRMED COD chưa thu tiền),
-  // lọc trên tập đầy đủ của chi nhánh để phân trang chính xác
-  const displayedOrders = useMemo(() => {
-    if (paymentFilter === "ALL" && statusFilter !== "PENDING") {
-      return { items: data?.items ?? [], total: data?.total ?? 0 };
-    }
-    const q = searchQuery.trim().toLowerCase();
-    const fromMs = fromDate ? new Date(`${fromDate}T00:00:00`).getTime() : null;
-    const toMs = toDate ? new Date(`${toDate}T23:59:59.999`).getTime() : null;
-    const filtered = allStatusOrders.filter((o) => {
-      if (paymentFilter !== "ALL" && o.payment_method !== paymentFilter) return false;
-      if (statusFilter === "PENDING") {
-        if (!isAwaitingPaymentOrder(o)) return false;
-      } else if (statusFilter !== "ALL" && o.status !== statusFilter) {
-        return false;
-      }
-      if (q && !o.id.toLowerCase().includes(q)) return false;
-      const ms = new Date(o.created_at).getTime();
-      if (fromMs !== null && ms < fromMs) return false;
-      if (toMs !== null && ms > toMs) return false;
-      return true;
-    });
-    return { items: paginate(filtered, page, pageSize), total: filtered.length };
-  }, [paymentFilter, data, allStatusOrders, statusFilter, searchQuery, fromDate, toDate, page, pageSize]);
+  // Lọc trạng thái / PTTT / chưa thanh toán đều làm ở BE nên phân trang luôn chính xác
+  const displayedOrders = { items: data?.items ?? [], total: data?.total ?? 0 };
 
   const resetAllFilters = () => {
     setSearchInput("");
@@ -350,8 +329,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
         }
       />
 
-      {/* 6 Thẻ thống kê nhanh */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+      {/* 7 thẻ thống kê nhanh (BE đếm theo đúng bộ lọc đang chọn) */}
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-4">
         <Card className="p-4 sm:p-5 border border-border shadow-card bg-surface rounded-3xl space-y-1">
           <div className="flex items-center justify-between text-muted text-xs">
             <span className="font-bold">Tổng đơn hàng</span>
@@ -370,6 +349,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           <div className="text-xl sm:text-2xl font-black text-warning-dark">
             {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.UNPAID.toLocaleString("vi-VN")}
           </div>
+          <p className="text-[11px] text-warning-dark/80 leading-tight">Online chờ trả + COD chưa thu</p>
         </Card>
 
         <Card className="p-4 sm:p-5 border border-info/30 shadow-card bg-info-pastel/30 rounded-3xl space-y-1">
@@ -392,10 +372,20 @@ function OrderListContent({ user }: { user: AuthUser }) {
           </div>
         </Card>
 
+        <Card className="p-4 sm:p-5 border border-info/30 shadow-card bg-pastel-sky/30 rounded-3xl space-y-1">
+          <div className="flex items-center justify-between text-info-dark text-xs">
+            <span className="font-bold">Đang giao</span>
+            <Truck className="w-4 h-4 text-info-dark" />
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-info-dark">
+            {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.DELIVERING.toLocaleString("vi-VN")}
+          </div>
+        </Card>
+
         <Card className="p-4 sm:p-5 border border-success/30 shadow-card bg-pastel-mint/30 rounded-3xl space-y-1">
           <div className="flex items-center justify-between text-success-dark text-xs">
             <span className="font-bold">Đã giao</span>
-            <Truck className="w-4 h-4 text-success-dark" />
+            <PackageCheck className="w-4 h-4 text-success-dark" />
           </div>
           <div className="text-xl sm:text-2xl font-black text-success-dark">
             {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.SHIPPED.toLocaleString("vi-VN")}
