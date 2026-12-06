@@ -19,6 +19,7 @@ import { productApi } from "../../../api/productApi";
 import { storefrontApi } from "../../../api/storefrontApi";
 import { branchApi } from "../../../api/branchApi";
 import { inventoryApi } from "../../../api/inventoryApi";
+import { BranchStockBreakdown } from "../../../components/admin/BranchStockBreakdown";
 import { Product } from "../../../types/product";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { Card } from "../../../components/ui/Card";
@@ -98,7 +99,7 @@ export function AdminComboFormPage() {
   const [availableProducts, setAvailableProducts] = useState<Product[]>([]);
   const [originalCombo, setOriginalCombo] = useState<Combo | null>(null);
   const [stockByBranch, setStockByBranch] = useState<Map<string, Record<string, number>> | null>(null);
-  const [branchCount, setBranchCount] = useState(0);
+  const [branchList, setBranchList] = useState<{ id: string; name: string }[]>([]);
   const [loadingPage, setLoadingPage] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentStep, setCurrentStep] = useState<ComboStep>(1);
@@ -159,7 +160,7 @@ export function AdminComboFormPage() {
                 map.set(pid, entry);
               }
             });
-            setBranchCount(branches.length);
+            setBranchList(branches.map((b) => ({ id: b.id, name: b.name || b.id })));
             setStockByBranch(map);
           }
         }
@@ -219,16 +220,37 @@ export function AdminComboFormPage() {
     return Math.max(0, ...Object.values(entry));
   };
 
-  const branchesAbleToSell = (comboItems: { product_id: string; quantity: number }[]): number | null => {
-    if (!stockByBranch || branchCount === 0 || comboItems.length === 0) return null;
-    const branchIds = new Set<string>();
-    stockByBranch.forEach((entry) => Object.keys(entry).forEach((bid) => branchIds.add(bid)));
-    let ok = 0;
-    branchIds.forEach((bid) => {
-      if (comboItems.every((ci) => (stockByBranch.get(ci.product_id)?.[bid] ?? 0) >= (Number(ci.quantity) || 1))) ok += 1;
+  /**
+   * Số combo mỗi chi nhánh ghép được từ tồn kho (issue #90): một đơn combo chỉ lấy hàng ở một chi nhánh,
+   * nên = min(tồn món / số lượng món trong combo). Tổng các chi nhánh là trần cho số suất còn mở bán.
+   */
+  const comboCapacity = useMemo(() => {
+    const picked = items.filter((i) => i.product_id);
+    if (!stockByBranch || branchList.length === 0 || picked.length === 0) return null;
+    let total = 0;
+    const entries = branchList.map((b) => {
+      let cap = Number.POSITIVE_INFINITY;
+      let limiting = "";
+      for (const ci of picked) {
+        const qty = Math.max(1, Number(ci.quantity) || 1);
+        const have = stockByBranch.get(ci.product_id)?.[b.id] ?? 0;
+        const n = Math.floor(have / qty);
+        if (n < cap) {
+          cap = n;
+          limiting = ci.product_name || ci.product_id;
+        }
+      }
+      const value = Number.isFinite(cap) ? Math.max(0, cap) : 0;
+      total += value;
+      return {
+        id: b.id,
+        name: b.name,
+        value,
+        note: picked.length > 1 ? `Thiếu nhất: ${limiting}` : undefined,
+      };
     });
-    return ok;
-  };
+    return { entries, total };
+  }, [items, stockByBranch, branchList]);
 
   const selectedProductIds = useMemo(() => new Set(items.map((i) => i.product_id).filter(Boolean)), [items]);
 
@@ -462,6 +484,8 @@ export function AdminComboFormPage() {
             ? `"${short.product_name}" đã hết hàng ở tất cả chi nhánh, không thể thêm vào combo.`
             : `"${short.product_name}" chỉ còn tối đa ${best} tại một chi nhánh, không đủ ${short.quantity} cho mỗi suất combo.`;
       }
+      else if (comboCapacity && comboCapacity.total === 0)
+        e.items = "Không cửa hàng nào còn đủ tất cả món để ghép 1 suất combo (các món đang nằm ở những cửa hàng khác nhau).";
     }
 
     const fmt = (v: number) => new Intl.NumberFormat("vi-VN").format(v) + "đ";
@@ -489,6 +513,14 @@ export function AdminComboFormPage() {
       (!Number.isFinite(maxQuantity) || !Number.isSafeInteger(maxQuantity) || maxQuantity < 1 || maxQuantity > L.maxQuantityMax)
     )
       e.max_quantity = `Số suất tối đa phải từ 1 đến ${new Intl.NumberFormat("vi-VN").format(L.maxQuantityMax)}.`;
+    else if (maxQuantity !== null && comboCapacity) {
+      const sold = Number(originalCombo?.sold_count || 0);
+      const remaining = maxQuantity - sold;
+      if (maxQuantity < sold)
+        e.max_quantity = `Số suất tối đa không được nhỏ hơn số suất đã bán (${sold.toLocaleString("vi-VN")}).`;
+      else if (remaining > comboCapacity.total)
+        e.max_quantity = `Số suất còn mở bán (${remaining.toLocaleString("vi-VN")}) vượt quá số combo các cửa hàng ghép được từ tồn kho (${comboCapacity.total.toLocaleString("vi-VN")}).`;
+    }
 
     return e;
   };
@@ -620,7 +652,6 @@ export function AdminComboFormPage() {
   }
 
   const effectivePreviewImg = imagePreview || (imageUrl.trim() ? resolveAssetUrl(imageUrl.trim()) : null);
-  const ableBranches = branchesAbleToSell(items.filter((i) => i.product_id));
 
   return (
     <div className="space-y-6">
@@ -1080,6 +1111,17 @@ export function AdminComboFormPage() {
                           <FieldError message={fieldErrors.max_quantity} />
                         </div>
                       </div>
+
+                      {comboCapacity && (
+                        <BranchStockBreakdown
+                          title="Số combo mỗi cửa hàng ghép được từ tồn kho"
+                          unit="combo"
+                          entries={comboCapacity.entries}
+                          totalLabel={`Tổng toàn chuỗi: ${comboCapacity.total.toLocaleString("vi-VN")} combo. Số suất là trần chung, không được vượt con số này${
+                            originalCombo?.sold_count ? ` (đã bán ${Number(originalCombo.sold_count).toLocaleString("vi-VN")} suất, không tính vào)` : ""
+                          }. Khách chỉ đặt được ở cửa hàng còn ghép được combo.`}
+                        />
+                      )}
                     </div>
                   </div>
                 )}

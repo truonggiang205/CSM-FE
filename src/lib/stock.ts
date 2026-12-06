@@ -8,6 +8,8 @@ export interface StockSummary {
   totalAvailable: number;
   /** Số còn bán được theo từng chi nhánh. */
   byBranch: Record<string, number>;
+  /** Danh sách chi nhánh kèm tên và số còn bán được (theo thứ tự tên chi nhánh). */
+  branches: { id: string; name: string; available: number }[];
 }
 
 /** Lấy tồn kho khả dụng của một sản phẩm (có cache 30 giây để không gọi API liên tục). */
@@ -18,17 +20,19 @@ export function getStockSummary(productId: string): Promise<StockSummary> {
     .getStockByProduct(productId)
     .then((rows) => {
       const byBranch: Record<string, number> = {};
+      const branches: StockSummary["branches"] = [];
       let totalAvailable = 0;
       for (const r of rows || []) {
         const available = Math.max(0, Number(r.available ?? Number(r.quantity) - Number(r.reserved_quantity)) || 0);
         byBranch[r.branch_id] = available;
+        branches.push({ id: r.branch_id, name: r.branch_name || r.branch_id, available });
         totalAvailable += available;
       }
-      return { totalAvailable, byBranch };
+      return { totalAvailable, byBranch, branches };
     })
     .catch(() => {
       cache.delete(productId);
-      return { totalAvailable: Number.POSITIVE_INFINITY, byBranch: {} };
+      return { totalAvailable: Number.POSITIVE_INFINITY, byBranch: {}, branches: [] };
     });
   cache.set(productId, { at: Date.now(), value });
   return value;
