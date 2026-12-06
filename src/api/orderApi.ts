@@ -98,7 +98,13 @@ export interface QueryAllOrdersParams {
   search?: string;
   fromDate?: string;
   toDate?: string;
+  /** UNPAID = đơn chưa thanh toán: PENDING (online) + CONFIRMED (COD chưa thu tiền). Khi có thì BE bỏ qua status */
+  paymentState?: "UNPAID";
+  paymentMethod?: PaymentMethod;
 }
+
+/** Số đơn theo trạng thái (GET /orders/stats), cùng phạm vi/bộ lọc với danh sách quản trị */
+export type OrderStats = Record<OrderStatus | "ALL" | "UNPAID", number>;
 
 export interface CreatePaymentPayload {
   orderId: string;
@@ -208,6 +214,23 @@ export const orderApi = {
   getAllOrders: async (params?: QueryAllOrdersParams): Promise<Paginated<Order>> => {
     const res = await apiClient.get<any>("/orders", { params });
     return mapBackendOrdersPageToFrontend(res.data);
+  },
+
+  getOrderStats: async (
+    params?: Omit<QueryAllOrdersParams, "page" | "limit" | "status" | "paymentState">,
+  ): Promise<OrderStats> => {
+    const res = await apiClient.get<Partial<OrderStats>>("/orders/stats", { params });
+    const d = res.data || {};
+    return {
+      ALL: Number(d.ALL) || 0,
+      UNPAID: Number(d.UNPAID) || 0,
+      PENDING: Number(d.PENDING) || 0,
+      CONFIRMED: Number(d.CONFIRMED) || 0,
+      PAID: Number(d.PAID) || 0,
+      DELIVERING: Number(d.DELIVERING) || 0,
+      SHIPPED: Number(d.SHIPPED) || 0,
+      CANCELLED: Number(d.CANCELLED) || 0,
+    };
   },
 
   updateOrderStatus: async (id: string, status: OrderStatus): Promise<Order> => {

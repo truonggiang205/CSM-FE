@@ -74,6 +74,14 @@ export function isAwaitingOnlinePayment(order: Pick<Order, "status" | "payment_m
   return order.status === "PENDING" && isOnlinePayment(order.payment_method);
 }
 
+/**
+ * Đơn chưa thanh toán (FE #92): đơn online đang chờ cổng (PENDING) hoặc đơn COD đã xác nhận nhưng chưa thu tiền.
+ * Khớp với BE `paymentState=UNPAID` và `GET /orders/stats`.UNPAID.
+ */
+export function isUnpaidOrder(order: Pick<Order, "status" | "payment_method">): boolean {
+  return order.status === "PENDING" || (order.status === "CONFIRMED" && !isOnlinePayment(order.payment_method));
+}
+
 /** Nút chính trên mỗi dòng đơn theo trạng thái (null nếu không còn bước tiếp theo). */
 export function primaryOrderAction(
   order: Pick<Order, "status" | "payment_method">,
