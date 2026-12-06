@@ -14,6 +14,7 @@ import {
   Truck,
   RotateCcw,
   Building2,
+  PackageCheck,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { orderApi, Order, OrderStatus, Paginated, PaymentMethod } from "../../../api/orderApi";
@@ -25,6 +26,7 @@ import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { DeliveryProofDialog } from "../components/DeliveryProofDialog";
 import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { FilterSelect, FilterSelectOption } from "../../../components/ui/FilterSelect";
 import { Pagination, paginate } from "../../../components/ui/Pagination";
@@ -41,6 +43,7 @@ const STATUS_TABS = [
   { value: "PENDING", label: "Chờ thanh toán" },
   { value: "CONFIRMED", label: "Đã xác nhận" },
   { value: "PAID", label: "Đã thanh toán" },
+  { value: "DELIVERING", label: "Đang giao" },
   { value: "SHIPPED", label: "Đã giao" },
   { value: "CANCELLED", label: "Đã hủy" },
 ] as const;
@@ -104,6 +107,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const [allStatusOrders, setAllStatusOrders] = useState<Order[]>([]);
 
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng: mở hộp thoại tải ảnh thay cho hộp thoại xác nhận
+  const [proofDialog, setProofDialog] = useState<{ order: Order; target: "DELIVERING" | "SHIPPED" } | null>(null);
   const [actionConfirm, setActionConfirm] = useState<{
     order: Order;
     targetStatus: OrderStatus;
@@ -200,6 +205,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
       PENDING: 0,
       CONFIRMED: 0,
       PAID: 0,
+      DELIVERING: 0,
       SHIPPED: 0,
       CANCELLED: 0,
       UNPAID: 0,
@@ -214,19 +220,23 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const formatCurrency = (val: number) =>
     new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(val);
 
+  // Sau khi đổi trạng thái thành công (kể cả qua hộp thoại ảnh minh chứng): báo, cập nhật bảng
+  const applyUpdatedOrder = async (order: Order, updated: Order, targetStatus: OrderStatus) => {
+    showToast(orderStatusDoneText(order, targetStatus));
+    setData((prev) => {
+      if (!prev) return null;
+      return { ...prev, items: prev.items.map((o) => (o.id === updated.id ? updated : o)) };
+    });
+    setActionConfirm(null);
+    setProofDialog(null);
+    await fetchOrders();
+  };
+
   const executeStatusUpdate = async (order: Order, targetStatus: OrderStatus) => {
     setIsUpdatingStatus(true);
     try {
       const updated = await orderApi.updateOrderStatus(order.id, targetStatus);
-      showToast(orderStatusDoneText(order, targetStatus));
-
-      setData((prev) => {
-        if (!prev) return null;
-        return { ...prev, items: prev.items.map((o) => (o.id === updated.id ? updated : o)) };
-      });
-
-      setActionConfirm(null);
-      await fetchOrders();
+      await applyUpdatedOrder(order, updated, targetStatus);
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Cập nhật trạng thái thất bại.";
       showToast(typeof msg === "string" ? msg : JSON.stringify(msg), "error");
@@ -235,8 +245,13 @@ function OrderListContent({ user }: { user: AuthUser }) {
     }
   };
 
-  const openConfirm = (order: Order, targetStatus: OrderStatus) =>
+  const openConfirm = (order: Order, targetStatus: OrderStatus) => {
+    if (targetStatus === "DELIVERING" || targetStatus === "SHIPPED") {
+      setProofDialog({ order, target: targetStatus });
+      return;
+    }
     setActionConfirm({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
+  };
 
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   const branchOptions = useMemo<FilterSelectOption[]>(
@@ -289,7 +304,9 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const buildOrderActions = (order: Order): RowAction[] => {
     const primary = primaryOrderAction(order);
     const canCancel =
-      order.status === "PENDING" || order.status === "CONFIRMED" || (order.status === "PAID" && canCancelPaid);
+      order.status === "PENDING" ||
+      order.status === "CONFIRMED" ||
+      ((order.status === "PAID" || order.status === "DELIVERING") && canCancelPaid);
 
     const actions: RowAction[] = [
       { label: "Xem chi tiết", icon: Eye, onClick: () => navigate(`/admin/orders/${order.id}`) },
@@ -297,7 +314,14 @@ function OrderListContent({ user }: { user: AuthUser }) {
     if (primary) {
       actions.push({
         label: primary.label,
-        icon: primary.target === "SHIPPED" ? Truck : primary.target === "PAID" ? CreditCard : CheckCircle2,
+        icon:
+          primary.target === "DELIVERING"
+            ? Truck
+            : primary.target === "SHIPPED"
+              ? PackageCheck
+              : primary.target === "PAID"
+                ? CreditCard
+                : CheckCircle2,
         disabled: isUpdatingStatus,
         onClick: () => openConfirm(order, primary.target),
       });
@@ -604,6 +628,15 @@ function OrderListContent({ user }: { user: AuthUser }) {
           />
         )}
       </Card>
+
+      {proofDialog && (
+        <DeliveryProofDialog
+          order={proofDialog.order}
+          target={proofDialog.target}
+          onClose={() => setProofDialog(null)}
+          onDone={(updated) => applyUpdatedOrder(proofDialog.order, updated, proofDialog.target)}
+        />
+      )}
 
       <ConfirmDialog
         open={!!actionConfirm}

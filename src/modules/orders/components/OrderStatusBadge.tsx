@@ -41,6 +41,16 @@ export function OrderStatusBadge({ status, className = "", onClick }: OrderStatu
           Đã thanh toán
         </span>
       );
+    case "DELIVERING":
+      return (
+        <span
+          onClick={onClick}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-xs ${clickableClass} ${className}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 animate-pulse" />
+          Đang giao
+        </span>
+      );
     case "SHIPPED":
       return (
         <span
@@ -82,7 +92,7 @@ export function PaymentStatusBadge({
   className?: string;
   onClick?: () => void;
 }) {
-  const isPaid = status === "PAID" || status === "SHIPPED";
+  const isPaid = status === "PAID" || status === "DELIVERING" || status === "SHIPPED";
   const isCancelled = status === "CANCELLED";
   const clickableClass = onClick ? "cursor-pointer hover:shadow-xs hover:scale-105 active:scale-95 transition-all" : "";
 
@@ -145,6 +155,17 @@ export function DeliveryStatusBadge({
         >
           <span className="w-1.5 h-1.5 rounded-full bg-success" />
           Đã giao hàng
+        </button>
+      );
+    case "DELIVERING":
+      return (
+        <button
+          type="button"
+          onClick={onClick}
+          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-info-pastel text-info-dark border border-info/30 shadow-xs ${clickableClass} ${className}`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-info-dark animate-pulse" />
+          Đang giao
         </button>
       );
     case "PAID":

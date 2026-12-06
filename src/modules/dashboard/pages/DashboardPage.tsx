@@ -45,9 +45,11 @@ import { toast } from "../../../store/useToastStore";
 import {
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
+  isPaidStatus,
   orderStatusDoneText,
   timeAgo,
 } from "../../orders/utils/orderActions";
+import { DeliveryProofDialog } from "../../orders/components/DeliveryProofDialog";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
 
@@ -157,6 +159,8 @@ export function DashboardPage() {
 
   // Modal xem chi tiết đơn hàng
   const [selectedDetailOrder, setSelectedDetailOrder] = useState<Order | null>(null);
+  // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng
+  const [proofDialog, setProofDialog] = useState<{ order: Order; target: "DELIVERING" | "SHIPPED" } | null>(null);
 
   // Modal xác nhận chuyển trạng thái nhanh
   const [actionConfirmOrder, setActionConfirmOrder] = useState<{
@@ -339,8 +343,8 @@ export function DashboardPage() {
 
     // 1. Thống kê hôm nay & hôm qua
     const todayOrders = orders.filter((o) => new Date(o.created_at).getTime() >= startOfToday);
-    // DOANH THU THẬT: Chỉ tính từ các đơn hàng ĐÃ THANH TOÁN (PAID)
-    const todayPaidOrders = todayOrders.filter((o) => o.status === "PAID");
+    // DOANH THU THẬT: Chỉ tính từ các đơn đã có tiền (PAID, DELIVERING, SHIPPED)
+    const todayPaidOrders = todayOrders.filter((o) => isPaidStatus(o.status));
     const todayPaidRevenue = todayPaidOrders.reduce(
       (sum, o) => sum + (Number(o.total_amount) || 0),
       0
@@ -350,7 +354,7 @@ export function DashboardPage() {
       const t = new Date(o.created_at).getTime();
       return t >= startOfYesterday && t < startOfToday;
     });
-    const yesterdayPaidOrders = yesterdayOrders.filter((o) => o.status === "PAID");
+    const yesterdayPaidOrders = yesterdayOrders.filter((o) => isPaidStatus(o.status));
     const yesterdayPaidRevenue = yesterdayPaidOrders.reduce(
       (sum, o) => sum + (Number(o.total_amount) || 0),
       0
@@ -467,7 +471,7 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
         const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dayName = i === 0 ? "Hôm nay" : dayNames[d.getDay()];
@@ -494,7 +498,7 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
         const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -521,7 +525,7 @@ export function DashboardPage() {
           return d.getFullYear() === curYear && d.getMonth() === m;
         });
 
-        const paidMonthOrders = monthOrders.filter((o) => o.status === "PAID");
+        const paidMonthOrders = monthOrders.filter((o) => isPaidStatus(o.status));
         const monthRev = paidMonthOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
 
         points.push({
@@ -563,7 +567,7 @@ export function DashboardPage() {
           return t >= startDay && t < endDay;
         });
 
-        const paidDayOrders = dayOrders.filter((o) => o.status === "PAID");
+        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
         const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
         const dateStr = `${String(cur.getDate()).padStart(2, "0")}/${String(cur.getMonth() + 1).padStart(2, "0")}`;
 
@@ -600,6 +604,10 @@ export function DashboardPage() {
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
 
   const openConfirm = (order: Order, targetStatus: OrderStatus) => {
+    if (targetStatus === "DELIVERING" || targetStatus === "SHIPPED") {
+      setProofDialog({ order, target: targetStatus });
+      return;
+    }
     setActionConfirmOrder({ order, targetStatus, ...getOrderConfirmCopy(order, targetStatus) });
   };
 
@@ -979,7 +987,7 @@ export function DashboardPage() {
                           ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
                           : order.status === "CONFIRMED"
                           ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
-                          : { label: "Giao hàng", icon: Truck, target: "SHIPPED" as OrderStatus };
+                          : { label: "Bắt đầu giao", icon: Truck, target: "DELIVERING" as OrderStatus };
                       const PrimaryIcon = primary.icon;
                       return (
                         <tr
@@ -1001,7 +1009,7 @@ export function DashboardPage() {
                                   status={order.status}
                                   className="!px-2 !py-0.5 !shadow-none !text-[11px]"
                                 />
-                                {order.status === "PAID" || order.status === "SHIPPED" ? (
+                                {isPaidStatus(order.status) ? (
                                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-tint text-primary-dark border border-primary/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                                     Đã thanh toán
@@ -1259,7 +1267,22 @@ export function DashboardPage() {
             setIsUpdatingStatusId(null);
           }
         }}
+        onRequestProof={(target) => selectedDetailOrder && setProofDialog({ order: selectedDetailOrder, target })}
       />
+
+      {proofDialog && (
+        <DeliveryProofDialog
+          order={proofDialog.order}
+          target={proofDialog.target}
+          onClose={() => setProofDialog(null)}
+          onDone={async (updated) => {
+            showToast(orderStatusDoneText(proofDialog.order, proofDialog.target));
+            setSelectedDetailOrder((prev) => (prev && prev.id === updated.id ? updated : prev));
+            setProofDialog(null);
+            await loadData();
+          }}
+        />
+      )}
 
       {/* Hộp thoại xác nhận chuyển trạng thái */}
       {actionConfirmOrder && (

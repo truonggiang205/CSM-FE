@@ -13,6 +13,7 @@ import {
   DollarSign,
   Mail,
   Package,
+  PackageCheck,
   Phone,
   Printer,
   ShoppingBag,
@@ -33,6 +34,8 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { DeliveryProofDialog, DeliveryProofGallery } from "../components/DeliveryProofDialog";
+import { resolveAssetUrl } from "../../../lib/assetUrl";
 
 function formatCurrency(val: number): string {
   return new Intl.NumberFormat("vi-VN", {
@@ -59,6 +62,8 @@ export function AdminOrderDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng (đóng gói / giao hàng)
+  const [proofTarget, setProofTarget] = useState<"DELIVERING" | "SHIPPED" | null>(null);
   const [confirmAction, setConfirmAction] = useState<{
     targetStatus: OrderStatus;
     title: string;
@@ -118,6 +123,10 @@ export function AdminOrderDetailPage() {
 
   const openConfirm = (targetStatus: OrderStatus) => {
     if (!order) return;
+    if (targetStatus === "DELIVERING" || targetStatus === "SHIPPED") {
+      setProofTarget(targetStatus);
+      return;
+    }
     setConfirmAction({
       targetStatus,
       ...getOrderConfirmCopy(order, targetStatus),
@@ -129,7 +138,7 @@ export function AdminOrderDetailPage() {
     setIsUpdating(true);
     try {
       const updated = await orderApi.updateOrderStatus(order.id, confirmAction.targetStatus);
-      setOrder((prev) => (prev ? { ...prev, status: updated.status || confirmAction.targetStatus } : updated));
+      setOrder((prev) => (prev ? { ...prev, ...updated, status: updated.status || confirmAction.targetStatus } : updated));
       toast.success(orderStatusDoneText(order, confirmAction.targetStatus));
       setConfirmAction(null);
     } catch (err: unknown) {
@@ -348,17 +357,26 @@ export function AdminOrderDetailPage() {
               </div>
             )}
 
-            {order.status === "PAID" && (
+            {(order.status === "PAID" || order.status === "DELIVERING") && (
               <div className="flex flex-wrap items-center gap-2.5">
                 <Button
                   variant="default"
                   size="sm"
                   disabled={isUpdating}
-                  onClick={() => openConfirm("SHIPPED")}
+                  onClick={() => openConfirm(order.status === "PAID" ? "DELIVERING" : "SHIPPED")}
                   className="rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-white gap-1.5 h-9 px-4"
                 >
-                  <Truck className="w-4 h-4" />
-                  Xác nhận giao hàng
+                  {order.status === "PAID" ? (
+                    <>
+                      <Truck className="w-4 h-4" />
+                      Bắt đầu giao
+                    </>
+                  ) : (
+                    <>
+                      <PackageCheck className="w-4 h-4" />
+                      Đã giao
+                    </>
+                  )}
                 </Button>
                 {canCancelPaid && (
                   <Button
@@ -371,6 +389,11 @@ export function AdminOrderDetailPage() {
                     Hủy & hoàn tiền
                   </Button>
                 )}
+                <p className="basis-full text-xs text-muted">
+                  {order.status === "PAID"
+                    ? "Cần chụp ảnh hàng đã đóng gói trước khi bắt đầu giao."
+                    : "Cần chụp ảnh lúc giao cho khách trước khi xác nhận đã giao."}
+                </p>
               </div>
             )}
 
@@ -383,6 +406,9 @@ export function AdminOrderDetailPage() {
               </div>
             )}
           </Card>
+
+          {/* Ảnh minh chứng đóng gói / giao hàng */}
+          <DeliveryProofGallery order={order} resolveUrl={resolveAssetUrl} />
         </div>
 
         {/* Cột phải: Thông tin đơn hàng & Khách hàng */}
@@ -453,6 +479,19 @@ export function AdminOrderDetailPage() {
           </Card>
         </div>
       </div>
+
+      {proofTarget && (
+        <DeliveryProofDialog
+          order={order}
+          target={proofTarget}
+          onClose={() => setProofTarget(null)}
+          onDone={(updated) => {
+            toast.success(orderStatusDoneText(order, proofTarget));
+            setOrder((prev) => (prev ? { ...prev, ...updated } : updated));
+            setProofTarget(null);
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(confirmAction)}
