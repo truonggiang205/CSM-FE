@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { GlobalToast } from "../components/ui/GlobalToast";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -80,13 +81,19 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin": { title: "Tổng quan" },
   "/admin/orders": { title: "Đơn hàng" },
   "/admin/inventory": { title: "Tồn kho" },
+  "/admin/inventory/alerts": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Cảnh báo hết hàng" },
   "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },
+  "/admin/products/new": { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Thêm sản phẩm" },
   "/admin/vouchers": { title: "Voucher" },
+  "/admin/vouchers/new": { parent: { title: "Voucher", href: "/admin/vouchers" }, title: "Tạo voucher" },
   "/admin/flash-sales": { title: "Giờ vàng" },
+  "/admin/flash-sales/new": { parent: { title: "Giờ vàng", href: "/admin/flash-sales" }, title: "Tạo ca giờ vàng" },
   "/admin/combos": { title: "Combo" },
+  "/admin/combos/new": { parent: { title: "Combo", href: "/admin/combos" }, title: "Tạo combo" },
   "/admin/branches": { title: "Chi nhánh" },
+  "/admin/branches/new": { parent: { title: "Chi nhánh", href: "/admin/branches" }, title: "Thêm chi nhánh" },
   "/admin/customers": { title: "Người dùng" },
   "/admin/settings": { title: "Cài đặt" },
   "/admin/profile": { title: "Hồ sơ của tôi" },
@@ -309,6 +316,39 @@ export default function AdminLayout() {
     if (location.pathname.startsWith("/admin/orders/")) {
       return { parent: { title: "Đơn hàng", href: "/admin/orders" }, title: "Chi tiết đơn hàng" };
     }
+    if (location.pathname.startsWith("/admin/products/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Chỉnh sửa sản phẩm" };
+    }
+    if (location.pathname.startsWith("/admin/products/")) {
+      return { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Chi tiết sản phẩm" };
+    }
+    if (location.pathname.startsWith("/admin/vouchers/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Voucher", href: "/admin/vouchers" }, title: "Chỉnh sửa voucher" };
+    }
+    if (location.pathname.startsWith("/admin/vouchers/")) {
+      return { parent: { title: "Voucher", href: "/admin/vouchers" }, title: "Chi tiết voucher" };
+    }
+    if (location.pathname.startsWith("/admin/flash-sales/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Giờ vàng", href: "/admin/flash-sales" }, title: "Chỉnh sửa ca giờ vàng" };
+    }
+    if (location.pathname.startsWith("/admin/flash-sales/")) {
+      return { parent: { title: "Giờ vàng", href: "/admin/flash-sales" }, title: "Chi tiết ca giờ vàng" };
+    }
+    if (location.pathname.startsWith("/admin/combos/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Combo", href: "/admin/combos" }, title: "Chỉnh sửa combo" };
+    }
+    if (location.pathname.startsWith("/admin/combos/")) {
+      return { parent: { title: "Combo", href: "/admin/combos" }, title: "Chi tiết combo" };
+    }
+    if (location.pathname.startsWith("/admin/branches/") && location.pathname.endsWith("/edit")) {
+      return { parent: { title: "Chi nhánh", href: "/admin/branches" }, title: "Chỉnh sửa chi nhánh" };
+    }
+    if (location.pathname.startsWith("/admin/branches/")) {
+      return { parent: { title: "Chi nhánh", href: "/admin/branches" }, title: "Chi tiết chi nhánh" };
+    }
+    if (location.pathname.startsWith("/admin/customers/")) {
+      return { parent: { title: "Người dùng", href: "/admin/customers" }, title: "Chi tiết người dùng" };
+    }
     return { title: "Quản trị CSM" };
   }, [location.pathname]);
 
@@ -460,6 +500,7 @@ export default function AdminLayout() {
           </AnimatePresence>
         </div>
       </main>
+      <GlobalToast />
     </div>
   );
 }

@@ -26,6 +26,9 @@ const DashboardPage = lazy(() =>
 const OrderListPage = lazy(() =>
   import("../modules/orders/pages/OrderListPage").then((m) => ({ default: m.OrderListPage }))
 );
+const AdminOrderDetailPage = lazy(() =>
+  import("../modules/orders/pages/AdminOrderDetailPage").then((m) => ({ default: m.AdminOrderDetailPage }))
+);
 const MyOrdersPage = lazy(() =>
   import("../modules/orders/pages/MyOrdersPage").then((m) => ({ default: m.MyOrdersPage }))
 );
@@ -38,11 +41,20 @@ const InventoryPage = lazy(() =>
 const RestockPage = lazy(() =>
   import("../modules/inventory/pages/RestockPage").then((m) => ({ default: m.RestockPage }))
 );
+const LowStockAlertsPage = lazy(() =>
+  import("../modules/inventory/pages/LowStockAlertsPage").then((m) => ({ default: m.LowStockAlertsPage }))
+);
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
 );
+const AdminProductFormPage = lazy(() =>
+  import("../modules/products/pages/AdminProductFormPage").then((m) => ({ default: m.AdminProductFormPage }))
+);
 const AdminVoucherListPage = lazy(() =>
   import("../modules/discounts/pages/AdminVoucherListPage").then((m) => ({ default: m.AdminVoucherListPage }))
+);
+const AdminVoucherFormPage = lazy(() =>
+  import("../modules/discounts/pages/AdminVoucherFormPage").then((m) => ({ default: m.AdminVoucherFormPage }))
 );
 const AdminStorefrontPage = lazy(() =>
   import("../modules/storefront/pages/AdminStorefrontPage").then((m) => ({ default: m.AdminStorefrontPage }))
@@ -50,8 +62,14 @@ const AdminStorefrontPage = lazy(() =>
 const AdminFlashSaleListPage = lazy(() =>
   import("../modules/discounts/pages/AdminFlashSaleListPage").then((m) => ({ default: m.AdminFlashSaleListPage }))
 );
+const AdminFlashSaleFormPage = lazy(() =>
+  import("../modules/discounts/pages/AdminFlashSaleFormPage").then((m) => ({ default: m.AdminFlashSaleFormPage }))
+);
 const AdminComboListPage = lazy(() =>
   import("../modules/discounts/pages/AdminComboListPage").then((m) => ({ default: m.AdminComboListPage }))
+);
+const AdminComboFormPage = lazy(() =>
+  import("../modules/discounts/pages/AdminComboFormPage").then((m) => ({ default: m.AdminComboFormPage }))
 );
 const DealsPage = lazy(() =>
   import("../modules/discounts/pages/DealsPage").then((m) => ({ default: m.DealsPage }))
@@ -62,8 +80,14 @@ const ExplorePage = lazy(() =>
 const BranchesPage = lazy(() =>
   import("../modules/branches/pages/BranchesPage").then((m) => ({ default: m.BranchesPage }))
 );
+const BranchFormPage = lazy(() =>
+  import("../modules/branches/pages/BranchFormPage").then((m) => ({ default: m.BranchFormPage }))
+);
 const CustomersPage = lazy(() =>
   import("../modules/customers/pages/CustomersPage").then((m) => ({ default: m.CustomersPage }))
+);
+const CustomerDetailPage = lazy(() =>
+  import("../modules/customers/pages/CustomerDetailPage").then((m) => ({ default: m.CustomerDetailPage }))
 );
 const SettingsPage = lazy(() =>
   import("../modules/settings/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
@@ -227,6 +251,10 @@ const router = createBrowserRouter([
             element: withSuspense(OrderListPage),
           },
           {
+            path: "orders/:id",
+            element: withSuspense(AdminOrderDetailPage),
+          },
+          {
             path: "profile",
             element: withSuspense(ProfilePage),
           },
@@ -234,6 +262,10 @@ const router = createBrowserRouter([
             // Nhân viên được xem tồn kho chi nhánh mình (chỉ đọc, không nhập kho)
             path: "inventory",
             element: withSuspense(InventoryPage),
+          },
+          {
+            path: "inventory/alerts",
+            element: withSuspense(LowStockAlertsPage),
           },
           {
             element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "ADMIN"]} />,
@@ -256,12 +288,40 @@ const router = createBrowserRouter([
                 element: withSuspense(AdminProductListPage),
               },
               {
+                path: "products/new",
+                element: withSuspense(AdminProductFormPage),
+              },
+              {
+                path: "products/:id",
+                element: withSuspense(AdminProductFormPage),
+              },
+              {
+                path: "products/:id/edit",
+                element: withSuspense(AdminProductFormPage),
+              },
+              {
                 path: "branches",
                 element: withSuspense(BranchesPage),
               },
               {
+                path: "branches/new",
+                element: withSuspense(BranchFormPage),
+              },
+              {
+                path: "branches/:id",
+                element: withSuspense(BranchFormPage),
+              },
+              {
+                path: "branches/:id/edit",
+                element: withSuspense(BranchFormPage),
+              },
+              {
                 path: "customers",
                 element: withSuspense(CustomersPage),
+              },
+              {
+                path: "customers/:id",
+                element: withSuspense(CustomerDetailPage),
               },
               {
                 path: "settings",
@@ -277,12 +337,48 @@ const router = createBrowserRouter([
                 element: withSuspense(AdminVoucherListPage),
               },
               {
+                path: "vouchers/new",
+                element: withSuspense(AdminVoucherFormPage),
+              },
+              {
+                path: "vouchers/:id",
+                element: withSuspense(AdminVoucherFormPage),
+              },
+              {
+                path: "vouchers/:id/edit",
+                element: withSuspense(AdminVoucherFormPage),
+              },
+              {
                 path: "flash-sales",
                 element: withSuspense(AdminFlashSaleListPage),
               },
               {
+                path: "flash-sales/new",
+                element: withSuspense(AdminFlashSaleFormPage),
+              },
+              {
+                path: "flash-sales/:id",
+                element: withSuspense(AdminFlashSaleFormPage),
+              },
+              {
+                path: "flash-sales/:id/edit",
+                element: withSuspense(AdminFlashSaleFormPage),
+              },
+              {
                 path: "combos",
                 element: withSuspense(AdminComboListPage),
+              },
+              {
+                path: "combos/new",
+                element: withSuspense(AdminComboFormPage),
+              },
+              {
+                path: "combos/:id",
+                element: withSuspense(AdminComboFormPage),
+              },
+              {
+                path: "combos/:id/edit",
+                element: withSuspense(AdminComboFormPage),
               },
             ],
           },

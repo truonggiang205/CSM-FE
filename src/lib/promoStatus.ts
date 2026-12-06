@@ -38,6 +38,6 @@ export const PROMO_STATUS_META: Record<PromoStatus, { label: string; className: 
   ACTIVE: { label: "Đang diễn ra", className: "bg-emerald-100 text-emerald-800 border-emerald-300" },
   UPCOMING: { label: "Sắp diễn ra", className: "bg-amber-100 text-amber-800 border-amber-300" },
   PAUSED: { label: "Tạm ngưng", className: "bg-slate-100 text-slate-700 border-slate-300" },
-  SOLD_OUT: { label: "Hết lượt dùng", className: "bg-rose-100 text-rose-800 border-rose-300" },
+  SOLD_OUT: { label: "Hết lượt", className: "bg-rose-100 text-rose-800 border-rose-300" },
   ENDED: { label: "Đã kết thúc", className: "bg-surface-soft text-muted border-border" },
 };

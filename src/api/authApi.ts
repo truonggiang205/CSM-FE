@@ -43,6 +43,7 @@ export interface UserProfile {
   fullName?: string;
   phone?: string | null;
   avatarUrl?: string | null;
+  is_locked?: boolean;
 }
 
 export interface UpdateProfilePayload {
@@ -138,6 +139,17 @@ export const authApi = {
     const res = await apiClient.get<UserProfile[]>("/auth/users", {
       params: role ? { role } : undefined,
     });
+    return res.data;
+  },
+
+  setUserLockStatus: async (
+    userId: string,
+    is_locked: boolean
+  ): Promise<{ message: string; user: UserProfile }> => {
+    const res = await apiClient.patch<{ message: string; user: UserProfile }>(
+      `/auth/users/${userId}/lock`,
+      { is_locked }
+    );
     return res.data;
   },
 };

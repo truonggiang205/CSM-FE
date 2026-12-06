@@ -137,7 +137,7 @@ export function ComboCard({
             )}
           </div>
 
-          <div className="flex items-stretch justify-center flex-wrap gap-2 mt-4 relative z-10 max-h-56 overflow-y-auto pr-1">
+          <div className="flex items-stretch justify-center flex-wrap gap-2 mt-2 pt-2.5 pl-2.5 pr-1.5 pb-1 relative z-10 max-h-56 overflow-y-auto">
             {resolvedItems.map((item, itemIdx) => {
               const itemOutOfStock = item.stock < item.requiredQty;
               return (

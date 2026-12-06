@@ -1,11 +1,15 @@
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, Trash2, Info } from "lucide-react";
 
 import { Button } from "./Button";
+import { ExpandableText } from "./ExpandableText";
 
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
+  /** Tên đối tượng đang thao tác (hiển thị riêng bên dưới tiêu đề, tự rút gọn khi quá 3 dòng). */
+  subject?: string;
   description?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -24,6 +28,7 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   open,
   title,
+  subject,
   description,
   confirmLabel = "Xác nhận",
   cancelLabel = "Huỷ",
@@ -59,9 +64,9 @@ export function ConfirmDialog({
         : "bg-primary-tint border-primary/25 text-primary-dark";
   const blocked = Boolean(requireText) && typed.trim() !== requireText;
 
-  return (
+  const dialog = (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+      className="fixed inset-0 !mt-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -69,14 +74,29 @@ export function ConfirmDialog({
         if (e.target === e.currentTarget) onCancel();
       }}
     >
-      <div className="w-full max-w-md rounded-3xl bg-surface border border-border p-6 shadow-modal space-y-4">
-        <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${iconBox}`}>
-          <Icon className="w-6 h-6" />
+      <div className="w-full max-w-md rounded-3xl bg-surface border border-border p-6 shadow-modal space-y-4 overflow-hidden">
+        <div className="flex items-center gap-3.5">
+          <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 ${iconBox}`}>
+            <Icon className="w-5 h-5" />
+          </div>
+          <h3 className="min-w-0 flex-1 text-base font-bold text-foreground break-words [overflow-wrap:anywhere]">
+            <ExpandableText text={title} />
+          </h3>
         </div>
-        <div>
-          <h3 className="text-base font-bold text-foreground">{title}</h3>
-          {description && <div className="text-xs text-muted mt-1 leading-relaxed">{description}</div>}
-        </div>
+        {(subject || description) && (
+          <div className="space-y-2">
+            {subject && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-surface-soft border border-border/70 text-sm font-semibold text-foreground">
+                <ExpandableText text={subject} />
+              </div>
+            )}
+            {description && (
+              <div className="text-xs text-muted leading-relaxed break-words [overflow-wrap:anywhere]">
+                {description}
+              </div>
+            )}
+          </div>
+        )}
         {requireText && (
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-foreground">
@@ -107,4 +127,7 @@ export function ConfirmDialog({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return dialog;
+  return createPortal(dialog, document.body);
 }
