@@ -22,6 +22,9 @@ export interface Combo {
   max_quantity?: number | null;
   sold_count: number;
   is_active: boolean;
+  /** BE gắn cho danh sách công khai: combo đã bán hết suất (vẫn hiển thị để khách biết, không mua được) */
+  is_sold_out?: boolean;
+  remaining_quantity?: number | null;
   items: ComboItemDetail[];
   created_at?: string;
   updated_at?: string;

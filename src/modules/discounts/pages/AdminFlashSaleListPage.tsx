@@ -637,6 +637,12 @@ export function AdminFlashSaleListPage() {
                                       <div>
                                         Suất: <strong className="text-foreground">{item.sold_count || 0}/{item.quantity_limit || 0}</strong>
                                       </div>
+                                      {(Number(item.quantity_limit) || 0) > 0 &&
+                                        (Number(item.sold_count) || 0) >= Number(item.quantity_limit) && (
+                                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded-full bg-danger-pastel text-danger-dark border border-danger/30 text-[10px] font-bold">
+                                            Hết suất
+                                          </span>
+                                        )}
                                       <div>
                                         Tối đa: <strong className="text-foreground">{item.max_per_user || 2}</strong>/khách
                                       </div>

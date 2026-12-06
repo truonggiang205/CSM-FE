@@ -272,7 +272,9 @@ export function CartDrawer() {
                           )}
                           {limits[item.product.id]?.overStock && (
                             <p className="mt-1 text-[10px] font-bold text-danger-dark">
-                              {limits[item.product.id]?.maxQty === 0
+                              {limits[item.product.id]?.comboSoldOut
+                                ? "Combo đã hết suất ưu đãi, vui lòng xoá khỏi giỏ."
+                                : limits[item.product.id]?.maxQty === 0
                                 ? "Hết hàng tại chi nhánh này, vui lòng xoá khỏi giỏ."
                                 : `Chi nhánh chỉ còn đủ cho ${limits[item.product.id]?.maxQty} phần.`}
                             </p>
@@ -408,7 +410,7 @@ export function CartDrawer() {
                     <Button
                       onClick={handleCheckoutClick}
                       disabled={hasStockProblem}
-                      title={hasStockProblem ? "Có món vượt tồn kho chi nhánh, vui lòng giảm số lượng" : undefined}
+                      title={hasStockProblem ? "Có món hết hàng, vượt tồn kho hoặc đã hết suất ưu đãi, vui lòng sửa giỏ" : undefined}
                       className="rounded-2xl text-xs sm:text-sm font-extrabold h-11 gap-1.5 shadow-sm cursor-pointer"
                     >
                       <span>Thanh toán</span>
