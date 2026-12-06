@@ -272,7 +272,9 @@ export function CartDrawer() {
                           )}
                           {limits[item.product.id]?.overStock && (
                             <p className="mt-1 text-[10px] font-bold text-danger-dark">
-                              {limits[item.product.id]?.maxQty === 0
+                              {limits[item.product.id]?.comboSoldOut
+                                ? "Combo đã hết suất ưu đãi, vui lòng xoá khỏi giỏ."
+                                : limits[item.product.id]?.maxQty === 0
                                 ? "Hết hàng tại chi nhánh này, vui lòng xoá khỏi giỏ."
                                 : `Chi nhánh chỉ còn đủ cho ${limits[item.product.id]?.maxQty} phần.`}
                             </p>

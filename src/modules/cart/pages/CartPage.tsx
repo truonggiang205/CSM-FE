@@ -280,7 +280,9 @@ export function CartPage() {
                               <div className="mt-1 p-2 rounded-xl bg-danger-pastel border border-danger/30 text-danger-dark text-[11px] font-bold flex items-center gap-1.5 animate-in fade-in">
                                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-danger-dark" />
                                 <span>
-                                  {limit.maxQty === 0
+                                  {limit.comboSoldOut
+                                    ? "Combo đã hết suất ưu đãi, vui lòng xoá khỏi giỏ để đặt hàng."
+                                    : limit.maxQty === 0
                                     ? "Hết hàng tại chi nhánh này (hoặc đã dùng hết cho món khác trong giỏ)."
                                     : `Số lượng (${item.quantity}) vượt tồn kho chi nhánh, chỉ còn đủ cho ${limit.maxQty} phần.`}
                                 </span>

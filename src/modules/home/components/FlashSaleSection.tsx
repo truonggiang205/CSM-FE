@@ -132,7 +132,8 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
   if (displayItems.length === 0) return null;
 
   const handleBuyNow = (item: (typeof displayItems)[0]) => {
-    // Vượt giới hạn suất Giờ Vàng vẫn cho mua: phần vượt tính giá gốc (giỏ hàng ghi rõ, server tính giống hệt)
+    // Món đã hết suất bị khoá nút ở trên. Còn suất nhưng khách mua vượt giới hạn/khách thì phần vượt
+    // tính giá gốc (giỏ hàng ghi rõ, server tính giống hệt)
 
     if (item.rawProduct) {
       addItem({ ...item.rawProduct, discountPrice: item.salePrice }, 1);
@@ -237,11 +238,15 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
               // khi đã tải xong tồn kho chi nhánh (stockMap có dữ liệu).
               const availableStock = stockMap.get(item.id) ?? (stockMap.size > 0 ? 0 : item.quantityLimit);
               const isOutOfStock = availableStock <= 0;
+              // Hết suất Giờ Vàng: khoá nút ở giá sale (giống trang Ưu đãi); khách vẫn mua giá gốc ở trang sản phẩm
+              const isSoldOut = item.quantityLimit > 0 && item.soldCount >= item.quantityLimit;
 
               return (
                 <div
                   key={item.id}
-                  className="w-[210px] sm:w-[230px] flex-shrink-0 snap-start rounded-3xl bg-surface border border-border/80 shadow-card hover:shadow-card-hover transition-all duration-200 flex flex-col overflow-hidden p-3.5 group"
+                  className={`relative w-[210px] sm:w-[230px] flex-shrink-0 snap-start rounded-3xl bg-surface border border-border/80 shadow-card hover:shadow-card-hover transition-all duration-200 flex flex-col overflow-hidden p-3.5 group ${
+                    isSoldOut ? "opacity-70" : ""
+                  }`}
                 >
                   <Link
                     to={`/products/${item.id}`}
@@ -287,7 +292,7 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
                           Đã bán {item.soldCount}/{item.quantityLimit} suất · tối đa {item.maxPerUser}/khách
                         </span>
                         <span className="text-accent-dark font-bold">
-                          {isOutOfStock ? "Hết hàng tại chi nhánh" : item.soldCount >= item.quantityLimit ? "Hết suất sale" : "Sắp cháy hàng"}
+                          {isSoldOut ? "Đã hết suất" : isOutOfStock ? "Hết hàng tại chi nhánh" : "Sắp cháy hàng"}
                         </span>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-surface-soft overflow-hidden border border-border/50">
@@ -310,13 +315,13 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
                     ) : (
                       <Button
                         size="sm"
-                        disabled={isOutOfStock}
+                        disabled={isOutOfStock || isSoldOut}
                         onClick={() => handleBuyNow(item)}
                         className="w-full mt-3 rounded-xl h-8 text-xs font-semibold gap-1.5 shadow-xs"
                         aria-label={`Thêm ${item.name} vào giỏ`}
                       >
                         <ShoppingCart className="w-3.5 h-3.5" />
-                        <span>{isOutOfStock ? "Hết hàng tại chi nhánh này" : "Mua ngay"}</span>
+                        <span>{isSoldOut ? "Đã hết suất" : isOutOfStock ? "Hết hàng tại chi nhánh này" : "Mua ngay"}</span>
                       </Button>
                     )}
                   </div>

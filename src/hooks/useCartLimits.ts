@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { flashSaleApi, FlashSaleQuotaItem } from "../api/flashSaleApi";
+import { comboApi } from "../api/comboApi";
 import { inventoryApi } from "../api/inventoryApi";
 import { useBranchStore } from "../store/useBranchStore";
 import { useAuthStore } from "../store/useAuthStore";
@@ -19,6 +20,8 @@ export interface CartLineLimit {
   overStock: boolean;
   /** Sản phẩm hết hàng tại chi nhánh đang chọn. */
   outOfStock: boolean;
+  /** Combo đã bán hết suất ưu đãi (toàn chuỗi): không đặt được, cần xoá khỏi giỏ. */
+  comboSoldOut?: boolean;
   /** Ghi chú hiển thị dưới dòng (ví dụ "2 suất giá Giờ Vàng, 1 món giá gốc"). */
   note?: string;
 }
@@ -46,6 +49,8 @@ export function computeCartLimits(
   items: CartItem[],
   stockMap: Map<string, number> | null,
   quotaMap: Map<string, FlashSaleQuotaItem>,
+  /** Suất combo còn lại theo comboId (null = không giới hạn), lấy mới từ BE */
+  comboQuotaMap: Map<string, { remaining: number | null; soldOut: boolean }> = new Map(),
 ): Record<string, CartLineLimit> {
   const demand = new Map<string, number>();
   for (const item of items) {
@@ -72,6 +77,12 @@ export function computeCartLimits(
     if (item.itemType === "COMBO" && Number.isFinite(item.product.stock) && item.product.stock > 0) {
       maxQty = Math.min(maxQty, item.product.stock);
     }
+    // Số suất combo mới nhất từ BE (có thể đã giảm / hết sau khi khách thêm vào giỏ)
+    const comboQuota = item.itemType === "COMBO" && item.comboId ? comboQuotaMap.get(item.comboId) : undefined;
+    const comboSoldOut = Boolean(comboQuota?.soldOut);
+    if (comboQuota && comboQuota.remaining !== null) {
+      maxQty = Math.min(maxQty, Math.max(0, comboQuota.remaining));
+    }
     if (!Number.isFinite(maxQty)) maxQty = 99;
     maxQty = Math.min(99, maxQty);
 
@@ -93,7 +104,9 @@ export function computeCartLimits(
     const lineTotal = saleQty * (unitSalePrice ?? basePrice) + regularQty * basePrice;
 
     let note: string | undefined;
-    if (item.itemType !== "COMBO" && unitSalePrice && regularQty > 0) {
+    if (comboSoldOut) {
+      note = undefined;
+    } else if (item.itemType !== "COMBO" && unitSalePrice && regularQty > 0) {
       note =
         saleQty > 0
           ? `${saleQty} món giá Giờ Vàng, ${regularQty} món tính giá gốc (đã đạt giới hạn suất sale).`
@@ -107,8 +120,9 @@ export function computeCartLimits(
       unitSalePrice,
       unitBasePrice: basePrice,
       lineTotal,
-      overStock: stockMap ? item.quantity > maxQty : false,
+      overStock: comboSoldOut || (stockMap || comboQuota ? item.quantity > maxQty : false),
       outOfStock,
+      comboSoldOut,
       note,
     };
   }
@@ -137,6 +151,29 @@ export function useCartLimits() {
     refetchInterval: 30_000,
   });
 
+  const hasCombos = items.some((i) => i.itemType === "COMBO");
+  const { data: publicCombos } = useQuery({
+    queryKey: ["combos", "public"],
+    queryFn: comboApi.getPublicCombos,
+    enabled: hasCombos,
+    staleTime: 15_000,
+    refetchInterval: hasCombos ? 30_000 : false,
+  });
+  const comboQuotaMap = useMemo(() => {
+    const map = new Map<string, { remaining: number | null; soldOut: boolean }>();
+    (publicCombos || []).forEach((c) => {
+      const hasLimit = c.max_quantity !== null && c.max_quantity !== undefined;
+      const remaining =
+        c.remaining_quantity !== undefined
+          ? c.remaining_quantity
+          : hasLimit
+            ? Math.max(0, Number(c.max_quantity) - Number(c.sold_count || 0))
+            : null;
+      map.set(c.id, { remaining, soldOut: Boolean(c.is_sold_out) || (remaining !== null && remaining <= 0) });
+    });
+    return map;
+  }, [publicCombos]);
+
   const stockMap = useMemo(() => {
     if (!branchInventory) return null;
     const map = new Map<string, number>();
@@ -152,7 +189,10 @@ export function useCartLimits() {
     return map;
   }, [quota]);
 
-  const limits = useMemo(() => computeCartLimits(items, stockMap, quotaMap), [items, stockMap, quotaMap]);
+  const limits = useMemo(
+    () => computeCartLimits(items, stockMap, quotaMap, comboQuotaMap),
+    [items, stockMap, quotaMap, comboQuotaMap],
+  );
   const totalPrice = useMemo(
     () => items.reduce((sum, i) => sum + (limits[i.product.id]?.lineTotal ?? 0), 0),
     [items, limits],

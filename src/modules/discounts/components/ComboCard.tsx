@@ -56,7 +56,11 @@ export function resolveComboMetrics(
     combo.max_quantity !== null && combo.max_quantity !== undefined
       ? Math.max(0, Number(combo.max_quantity) - Number(combo.sold_count || 0))
       : 99;
-  const maxComboStock = Math.max(0, Math.min(maxComboFromStock, remainingQuota));
+  // Hết suất ưu đãi toàn chuỗi (khác với hết hàng tại chi nhánh)
+  const isSoldOut =
+    Boolean(combo.is_sold_out) ||
+    (combo.max_quantity !== null && combo.max_quantity !== undefined && remainingQuota <= 0);
+  const maxComboStock = isSoldOut ? 0 : Math.max(0, Math.min(maxComboFromStock, remainingQuota));
 
   return {
     resolvedItems,
@@ -66,6 +70,7 @@ export function resolveComboMetrics(
     discountPercent,
     outOfStockItems,
     isOutOfStock,
+    isSoldOut,
     remainingQuota,
     maxComboStock,
   };
@@ -86,6 +91,7 @@ export function ComboCard({
     discountPercent,
     outOfStockItems,
     isOutOfStock,
+    isSoldOut,
     remainingQuota,
     maxComboStock,
   } = resolveComboMetrics(combo, products, stockMap);
@@ -97,15 +103,26 @@ export function ComboCard({
     }).format(amount);
 
   return (
-    <div className="bg-surface rounded-3xl border border-border/80 hover:border-primary/40 shadow-card hover:shadow-card-hover transition-all duration-300 p-6 flex flex-col justify-between relative overflow-hidden h-full">
+    <div
+      className={`bg-surface rounded-3xl border shadow-card transition-all duration-300 p-6 flex flex-col justify-between relative overflow-hidden h-full ${
+        isSoldOut ? "border-border/60" : "border-border/80 hover:border-primary/40 hover:shadow-card-hover"
+      }`}
+      aria-label={isSoldOut ? `${combo.name} (đã hết suất)` : undefined}
+    >
+      {/* Ruy băng "Đã hết suất": combo vẫn hiện tới hết thời gian chương trình nhưng không mua được */}
+      {isSoldOut && (
+        <div className="absolute top-5 -right-12 z-20 rotate-45 bg-danger text-white text-[11px] font-black uppercase tracking-wide py-1 w-44 text-center shadow-md">
+          Đã hết suất
+        </div>
+      )}
+      <div className={isSoldOut ? "opacity-55 grayscale-[60%]" : undefined}>
       {/* Top Badge */}
-      <div>
         <div className="flex items-center justify-between gap-2 mb-4">
           <span className="text-[11px] font-extrabold px-3 py-1 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300">
             TIẾT KIỆM {formatCurrency(savings)}
             {discountPercent > 0 ? ` (-${discountPercent}%)` : ""}
           </span>
-          {combo.max_quantity !== null && combo.max_quantity !== undefined && (
+          {combo.max_quantity !== null && combo.max_quantity !== undefined && !isSoldOut && (
             <span className="text-[11px] font-bold text-muted font-mono">
               Còn {remainingQuota} suất
             </span>
@@ -188,7 +205,14 @@ export function ComboCard({
         </div>
 
         {/* Stock Warning */}
-        {isOutOfStock && (
+        {isSoldOut ? (
+          <div className="mt-4 p-2.5 rounded-2xl bg-surface-soft border border-border text-muted text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>
+              Combo đã bán hết {combo.max_quantity} suất ưu đãi. Bạn vẫn có thể mua lẻ từng món với giá thường.
+            </span>
+          </div>
+        ) : isOutOfStock && (
           <div className="mt-4 p-2.5 rounded-2xl bg-danger-pastel/70 border border-danger/30 text-danger-dark text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-danger" />
             <span>
@@ -216,13 +240,13 @@ export function ComboCard({
         </div>
 
         <Button
-          disabled={isOutOfStock || maxComboStock <= 0}
+          disabled={isSoldOut || isOutOfStock || maxComboStock <= 0}
           onClick={(e) => onBuyCombo(combo, maxComboStock, e)}
           className="rounded-2xl text-xs font-bold gap-1.5 shadow-sm px-4 h-10 cursor-pointer"
           aria-label={`Thêm ${combo.name} vào giỏ`}
         >
           <ShoppingCart className="w-4 h-4" />
-          <span>{isOutOfStock ? "Tạm hết hàng" : "Thêm Combo Vào Giỏ"}</span>
+          <span>{isSoldOut ? "Đã hết suất" : isOutOfStock ? "Tạm hết hàng" : "Thêm Combo Vào Giỏ"}</span>
         </Button>
       </div>
     </div>
