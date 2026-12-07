@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   DollarSign,
   Package,
+  PackageCheck,
   AlertTriangle,
   XCircle,
   CheckCircle2,
@@ -130,6 +131,7 @@ export function DashboardPage() {
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
   const isStaff = user?.role === "STAFF";
+  const canCancelPaid = user?.role === "ADMIN" || user?.role === "BRANCH_MANAGER";
   // Quản lý và nhân viên đều bị khoá vào chi nhánh được phân công
   const isManager = user?.role === "BRANCH_MANAGER" || isStaff;
   // Nhập kho và báo cáo doanh thu theo kỳ dành cho quản lý / admin
@@ -313,7 +315,8 @@ export function DashboardPage() {
   // Đơn hàng cần xử lý ngay (PENDING hoặc CONFIRMED)
   const urgentOrders = useMemo(() => {
     return orders
-      .filter((o) => o.status === "PENDING" || o.status === "CONFIRMED")
+      // Gồm cả đơn đã thu tiền / đang giao: nhân viên còn phải chụp ảnh đóng gói, ảnh giao xong ngay tại đây
+      .filter((o) => o.status === "PENDING" || o.status === "CONFIRMED" || o.status === "PAID" || o.status === "DELIVERING")
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [orders]);
 
@@ -944,7 +947,7 @@ export function DashboardPage() {
               </div>
             </div>
             <Link
-              to="/admin/orders?status=PENDING"
+              to="/admin/orders"
               className="text-xs sm:text-sm font-semibold text-primary-dark underline underline-offset-4 hover:text-primary transition-colors shrink-0"
             >
               Xem tất cả
@@ -990,7 +993,12 @@ export function DashboardPage() {
                           ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
                           : order.status === "CONFIRMED"
                           ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
-                          : { label: "Bắt đầu giao", icon: Truck, target: "DELIVERING" as OrderStatus };
+                          : order.status === "PAID"
+                          ? { label: "Bắt đầu giao", icon: Truck, target: "DELIVERING" as OrderStatus }
+                          : { label: "Đã giao", icon: PackageCheck, target: "SHIPPED" as OrderStatus };
+                      // Nhân viên không được hủy đơn đã có tiền (giống trang Đơn hàng)
+                      const canCancel =
+                        order.status === "PENDING" || order.status === "CONFIRMED" || canCancelPaid;
                       const PrimaryIcon = primary.icon;
                       return (
                         <tr
@@ -1012,7 +1020,7 @@ export function DashboardPage() {
                                   status={order.status}
                                   className="!px-2 !py-0.5 !shadow-none !text-[11px]"
                                 />
-                                {isPaidStatus(order.status) ? (
+                                {order.status === "PAID" ? null : isPaidStatus(order.status) ? (
                                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-tint text-primary-dark border border-primary/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                                     Đã thanh toán
@@ -1082,13 +1090,17 @@ export function DashboardPage() {
                                     icon: Eye,
                                     onClick: () => setSelectedDetailOrder(order),
                                   },
-                                  {
-                                    label: "Hủy đơn…",
-                                    icon: XCircle,
-                                    danger: true,
-                                    disabled: isUpdating,
-                                    onClick: () => openConfirm(order, "CANCELLED"),
-                                  },
+                                  ...(canCancel
+                                    ? [
+                                        {
+                                          label: "Hủy đơn…",
+                                          icon: XCircle,
+                                          danger: true,
+                                          disabled: isUpdating,
+                                          onClick: () => openConfirm(order, "CANCELLED"),
+                                        },
+                                      ]
+                                    : []),
                                 ]}
                               />
                             </div>
