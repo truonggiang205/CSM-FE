@@ -34,6 +34,7 @@ import { BranchSelector } from "../components/branch/BranchSelector";
 import { AnnouncementBar } from "../components/storefront/AnnouncementBar";
 import { UserAvatar } from "../components/ui/UserAvatar";
 import { AccountMenu } from "../components/storefront/AccountMenu";
+import { NotificationBell } from "../components/storefront/NotificationBell";
 import { PromoPopup } from "../components/storefront/PromoPopup";
 import apiClient from "../api/apiClient";
 import { useCartFlashSaleSync } from "../hooks/useCartFlashSaleSync";
@@ -258,6 +259,9 @@ export default function PublicLayout() {
             </Button>
 
             {/* Tài khoản: gom hồ sơ, đơn hàng, khu quản trị, đăng xuất vào một menu xổ */}
+            {/* Chuông thông báo trạng thái đơn hàng (chỉ khi đã đăng nhập) */}
+            {isAuthenticated && <NotificationBell />}
+
             {isAuthenticated ? (
               <AccountMenu user={user} onLogout={logout} />
             ) : (
