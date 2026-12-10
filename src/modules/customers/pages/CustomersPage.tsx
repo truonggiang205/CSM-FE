@@ -15,6 +15,8 @@ import {
   Lock,
   Unlock,
   CheckCircle2,
+  UserPlus,
+  UserCog,
 } from "lucide-react";
 import { authApi, UserProfile } from "../../../api/authApi";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -32,6 +34,7 @@ import { FilterSelect, FilterSelectOption } from "../../../components/ui/FilterS
 import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { formatDateTimeVN } from "../../../lib/datetime";
 import { toast } from "../../../store/useToastStore";
+import { StaffAccountDialog } from "../components/StaffAccountDialog";
 
 type UserSort = "NAME_ASC" | "NAME_DESC";
 type LockFilter = "ALL" | "ACTIVE" | "LOCKED";
@@ -59,6 +62,10 @@ export function CustomersPage() {
   const navigate = useNavigate();
   const { user: currentUser } = useAuthStore();
   const isAdmin = currentUser?.role === "ADMIN";
+  /** Quản lý chi nhánh chỉ thấy và quản lý nhân sự thuộc chi nhánh của mình */
+  const isManager = currentUser?.role === "BRANCH_MANAGER";
+  const myBranchId = currentUser?.branch_id ?? null;
+  const [staffDialog, setStaffDialog] = useState<{ mode: "create" | "role"; target?: UserProfile } | null>(null);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -88,7 +95,8 @@ export function CustomersPage() {
     setLoading(true);
     try {
       const data = await authApi.getUsers();
-      setUsers(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setUsers(isManager ? list.filter((u) => u.branch_id && u.branch_id === myBranchId) : list);
     } catch {
       setUsers([]);
     } finally {
@@ -231,11 +239,15 @@ export function CustomersPage() {
 
   const userActions = (u: UserProfile): RowAction[] => {
     const actions: RowAction[] = [
-      {
-        label: "Xem chi tiết",
-        icon: Eye,
-        onClick: () => navigate(`/admin/customers/${u.id}`),
-      },
+      ...(isAdmin
+        ? [
+            {
+              label: "Xem chi tiết",
+              icon: Eye,
+              onClick: () => navigate(`/admin/customers/${u.id}`),
+            },
+          ]
+        : []),
       {
         label: copiedId === u.id + ":email" ? "Đã sao chép email" : "Sao chép email",
         icon: Mail,
@@ -247,6 +259,18 @@ export function CustomersPage() {
         onClick: () => handleCopy(u.id, u.id),
       },
     ];
+
+    const canChangeRole =
+      u.id !== currentUser?.id &&
+      u.role !== "ADMIN" &&
+      (isAdmin || (isManager && u.role === "STAFF" && u.branch_id === myBranchId));
+    if (canChangeRole) {
+      actions.push({
+        label: "Đổi vai trò / chi nhánh",
+        icon: UserCog,
+        onClick: () => setStaffDialog({ mode: "role", target: u }),
+      });
+    }
 
     if (isAdmin && u.role !== "ADMIN" && u.id !== currentUser?.id) {
       actions.push(
@@ -291,11 +315,29 @@ export function CustomersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Quản lý người dùng"
-        subtitle="Quản lý tài khoản khách hàng, nhân viên và quản trị viên"
+        title={isManager ? "Nhân viên chi nhánh" : "Quản lý người dùng"}
+        subtitle={
+          isManager
+            ? `Tài khoản nhân sự của ${branchLabel(myBranchId) ?? "chi nhánh của bạn"}`
+            : "Quản lý tài khoản khách hàng, nhân viên và quản trị viên"
+        }
+        actions={
+          (isAdmin || isManager) && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setStaffDialog({ mode: "create" })}
+              className="h-10 rounded-xl text-xs font-bold gap-1.5"
+            >
+              <UserPlus className="w-4 h-4" />
+              {isManager ? "Thêm nhân viên" : "Thêm nhân sự"}
+            </Button>
+          )
+        }
       />
 
-      {/* 5 Thẻ thống kê nhanh */}
+      {/* 5 Thẻ thống kê nhanh (quản lý chi nhánh không cần) */}
+      {!isManager && (
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         <Card className="p-4 sm:p-5 border border-border shadow-card bg-surface rounded-3xl space-y-1">
           <div className="flex items-center justify-between text-muted text-xs">
@@ -347,6 +389,7 @@ export function CustomersPage() {
           </div>
         </Card>
       </div>
+      )}
 
       {/* Bộ lọc vai trò bên ngoài khung */}
       <div
@@ -354,7 +397,7 @@ export function CustomersPage() {
         role="tablist"
         aria-label="Lọc người dùng theo vai trò"
       >
-        {ROLE_TABS.map((tab) => {
+        {ROLE_TABS.filter((tab) => !isManager || ["ALL", "STAFF", "BRANCH_MANAGER"].includes(tab.value)).map((tab) => {
           const isActive = selectedRole === tab.value;
           return (
             <button
@@ -406,6 +449,7 @@ export function CustomersPage() {
             )}
           </div>
 
+          {!isManager && (
           <FilterSelect
             value={branchFilter}
             options={branchOptions}
@@ -416,6 +460,7 @@ export function CustomersPage() {
             ariaLabel="Lọc theo chi nhánh"
             icon={<Building2 className="w-3.5 h-3.5 text-muted shrink-0" />}
           />
+          )}
 
           <FilterSelect
             value={lockFilter}
@@ -521,14 +566,20 @@ export function CustomersPage() {
                           {u.email.charAt(0)}
                         </div>
                         <div className="min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/admin/customers/${u.id}`)}
-                            className="font-semibold text-foreground hover:text-primary truncate block w-full text-left cursor-pointer"
-                            title={u.fullName || u.email}
-                          >
-                            {u.fullName || u.email.split("@")[0]}
-                          </button>
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/customers/${u.id}`)}
+                              className="font-semibold text-foreground hover:text-primary truncate block w-full text-left cursor-pointer"
+                              title={u.fullName || u.email}
+                            >
+                              {u.fullName || u.email.split("@")[0]}
+                            </button>
+                          ) : (
+                            <p className="font-semibold text-foreground truncate" title={u.fullName || u.email}>
+                              {u.fullName || u.email.split("@")[0]}
+                            </p>
+                          )}
                           <p className="text-xs text-muted truncate" title={u.email}>
                             {u.email}
                           </p>
@@ -576,6 +627,24 @@ export function CustomersPage() {
           />
         )}
       </Card>
+
+      <StaffAccountDialog
+        open={Boolean(staffDialog)}
+        mode={staffDialog?.mode ?? "create"}
+        target={staffDialog?.target}
+        requesterRole={currentUser?.role}
+        requesterBranchId={myBranchId}
+        branches={branches}
+        onClose={() => setStaffDialog(null)}
+        onSaved={(saved) => {
+          setUsers((prev) => {
+            const exists = prev.some((u) => u.id === saved.id);
+            // Quản lý thu hồi quyền nhân viên -> người đó không còn thuộc danh sách chi nhánh
+            if (isManager && saved.branch_id !== myBranchId) return prev.filter((u) => u.id !== saved.id);
+            return exists ? prev.map((u) => (u.id === saved.id ? { ...u, ...saved } : u)) : [saved, ...prev];
+          });
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(lockTarget)}
