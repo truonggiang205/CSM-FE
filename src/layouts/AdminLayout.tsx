@@ -71,6 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
       { name: "Giao diện trang chủ", href: "/admin/storefront", icon: LayoutTemplate, allowedRoles: ["BRANCH_MANAGER", "ADMIN"] },
       { name: "Chi nhánh", href: "/admin/branches", icon: Building2, allowedRoles: ["ADMIN"] },
       { name: "Người dùng", href: "/admin/customers", icon: Users, allowedRoles: ["ADMIN"] },
+      { name: "Nhân viên", href: "/admin/customers", icon: Users, allowedRoles: ["BRANCH_MANAGER"] },
       { name: "Cài đặt", href: "/admin/settings", icon: Settings, allowedRoles: ["ADMIN"] },
     ],
   },

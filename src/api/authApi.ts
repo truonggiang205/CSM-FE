@@ -68,6 +68,24 @@ export interface ResetPasswordPayload {
   newPassword: string;
 }
 
+export type StaffRole = "STAFF" | "BRANCH_MANAGER";
+export type AssignableRole = "CUSTOMER" | StaffRole;
+
+export interface CreateStaffAccountPayload {
+  email: string;
+  password: string;
+  role: StaffRole;
+  /** Quản lý chi nhánh bỏ trống: server tự gán chi nhánh của họ */
+  branch_id?: string;
+  fullName?: string;
+  phone?: string;
+}
+
+export interface UpdateUserRolePayload {
+  role: AssignableRole;
+  branch_id?: string;
+}
+
 export const authApi = {
   login: async (payload: LoginPayload): Promise<LoginResponse> => {
     const res = await apiClient.post<LoginResponse>("/auth/login", payload);
@@ -149,6 +167,26 @@ export const authApi = {
     const res = await apiClient.patch<{ message: string; user: UserProfile }>(
       `/auth/users/${userId}/lock`,
       { is_locked }
+    );
+    return res.data;
+  },
+
+  /** ADMIN tạo quản lý / nhân viên mọi chi nhánh; quản lý chỉ tạo nhân viên chi nhánh mình */
+  createStaffAccount: async (
+    payload: CreateStaffAccountPayload
+  ): Promise<{ message: string; user: UserProfile }> => {
+    const res = await apiClient.post<{ message: string; user: UserProfile }>("/auth/users", payload);
+    return res.data;
+  },
+
+  /** Đổi vai trò / chi nhánh (về CUSTOMER = thu hồi quyền nhân sự) */
+  updateUserRole: async (
+    userId: string,
+    payload: UpdateUserRolePayload
+  ): Promise<{ message: string; user: UserProfile }> => {
+    const res = await apiClient.patch<{ message: string; user: UserProfile }>(
+      `/auth/users/${userId}/role`,
+      payload
     );
     return res.data;
   },

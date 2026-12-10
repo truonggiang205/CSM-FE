@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import type { Page } from "@playwright/test";
+import { completeRegisterOtp } from "./helpers/register";
 
 const ARTIFACTS_DIR = path.resolve("e2e-artifacts");
 if (!fs.existsSync(ARTIFACTS_DIR)) {
@@ -20,8 +22,21 @@ if (!ADMIN_PASSWORD || !MANAGER_PASSWORD) {
 test.describe("CSM Voucher E2E Suite - Playwright Real Stack", () => {
   const timestamp = Date.now();
   const voucherCode = `E2EVCH${timestamp.toString().slice(-6)}`;
+  const uiVoucherCode = `E2EUI${timestamp.toString().slice(-6)}`;
   const discountAmount = 5000;
   const minOrderValue = 0;
+
+  const apiUrl = process.env.E2E_API_URL || "http://localhost:8000/api/v1";
+
+  /** Chọn ngày `day` của tháng sau, giờ `hour`:00 trong DateTimePicker có id `fieldId` */
+  async function pickNextMonth(page: Page, fieldId: string, day: string, hour: string, nextMonth = true) {
+    await page.click(`#${fieldId}`);
+    if (nextMonth) await page.getByRole("button", { name: "Tháng sau" }).click();
+    await page.getByRole("button", { name: day, exact: true }).first().click();
+    await page.getByRole("button", { name: hour, exact: true }).first().click();
+    await page.getByRole("button", { name: "00", exact: true }).nth(1).click();
+    await page.getByRole("button", { name: "Xong" }).click();
+  }
 
   test("1. ADMIN đăng nhập, truy cập /admin/vouchers và tạo voucher mới thành công", async ({ page }) => {
     // 1.1 Đăng nhập ADMIN
@@ -37,39 +52,69 @@ test.describe("CSM Voucher E2E Suite - Playwright Real Stack", () => {
     // 1.2 Điều hướng tới /admin/vouchers
     await page.goto("/admin/vouchers");
     await page.waitForLoadState("networkidle");
-    await expect(page.locator("h1:has-text('Quản lý Khuyến Mãi & Voucher')")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: "Quản lý voucher" })).toBeVisible({ timeout: 10000 });
 
-    // 1.3 Mở modal tạo voucher mới
-    const createBtn = page.locator("button:has-text('Tạo Voucher Mới')");
-    await expect(createBtn).toBeVisible({ timeout: 5000 });
-    await createBtn.click();
+    // 1.3 Mở trang tạo voucher mới
+    await page.getByRole("button", { name: "Tạo voucher" }).click();
+    await page.waitForURL(/\/admin\/vouchers\/new/);
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("#voucherCode")).toBeEditable();
+    await page.waitForTimeout(1500);
 
-    // 1.4 Điền thông tin voucher
-    const codeInput = page.locator("input[placeholder='VD: CSM50K, SALEHE']");
-    await expect(codeInput).toBeVisible({ timeout: 5000 });
-    await codeInput.fill(voucherCode);
+    // 1.4 Bước 1: điền thông tin voucher (giảm tiền mặt, áp dụng từ tháng sau)
+    // Chọn loại giảm giá trước (mở dropdown làm form vẽ lại), sau đó mới điền các ô chữ
+    await page.getByRole("button", { name: "Chọn loại giảm giá" }).click();
+    await page.getByRole("option").filter({ hasText: /tiền/ }).first().dispatchEvent("mousedown");
+    await expect(page.locator("[data-field=discount_type] button").first()).not.toContainText("Chọn loại");
+    await page.fill("#voucherCode", uiVoucherCode);
+    await page.fill("#voucherDesc", `Mã test tự động E2E giảm ${discountAmount}đ`);
+    await page.fill("#discountValue", String(discountAmount));
+    await page.fill("#minOrderValue", String(minOrderValue));
+    await page.fill("#usageLimit", "100");
+    await page.fill("#maxUsagePerUser", "1");
+    await pickNextMonth(page, "startDate", "15", "08");
+    await pickNextMonth(page, "endDate", "20", "22", false);
+    await page.getByRole("button", { name: "Tiếp tục" }).click();
 
-    const descInput = page.locator("input[placeholder='VD: Giảm 20.000₫ cho đơn từ 50.000₫']");
-    await descInput.fill(`Mã test tự động E2E giảm ${discountAmount}đ`);
+    // 1.5 Bước 2 -> Xác nhận -> hộp thoại xác nhận tạo voucher
+    await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Tạo voucher mới" });
+    await expect(dialog).toContainText(uiVoucherCode);
+    await dialog.getByRole("button", { name: "Xác nhận", exact: true }).click();
 
-    // Sửa discount_value thành 5000 và min_order_value thành 0
-    const numberInputs = page.locator("form input[type='number']");
-    await numberInputs.nth(0).fill(discountAmount.toString());
-    await numberInputs.nth(1).fill(minOrderValue.toString());
-
-    // Submit form
-    await page.click("button:has-text('Xác nhận tạo Voucher')");
-
-    // 1.5 Kiểm tra thông báo thành công và mã voucher hiển thị trong danh sách
-    await expect(page.locator(`text=${voucherCode}`).first()).toBeVisible({ timeout: 10000 });
+    // 1.6 Quay về danh sách, mã voucher mới hiển thị
+    await page.waitForURL(/\/admin\/vouchers$/, { timeout: 10000 });
+    await expect(page.getByText(uiVoucherCode).first()).toBeVisible({ timeout: 10000 });
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario_voucher_1_admin_created.png") });
   });
 
-  test("2. CUSTOMER chọn chi nhánh, thêm giỏ, áp dụng voucher tại checkout và đặt đơn COD", async ({ page }) => {
+  test("2. CUSTOMER chọn chi nhánh, thêm giỏ, áp dụng voucher tại checkout và đặt đơn COD", async ({ page, request }) => {
     const custEmail = `cust_vch_${timestamp}@csm.vn`;
     const custName = `Khách Voucher ${timestamp}`;
 
-    // 2.1 Đăng ký tài khoản khách hàng mới
+    // 2.0 Admin tạo sẵn voucher đang hiệu lực ngay (qua API) để khách dùng
+    const login = await request.post(`${apiUrl}/auth/login`, {
+      data: { email: "admin@csm.vn", password: ADMIN_PASSWORD },
+    });
+    expect(login.ok()).toBeTruthy();
+    const { accessToken } = await login.json();
+    const created = await request.post(`${apiUrl}/vouchers`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: {
+        code: voucherCode,
+        description: `Mã test tự động E2E giảm ${discountAmount}đ`,
+        discount_type: "FIXED_AMOUNT",
+        discount_value: discountAmount,
+        min_order_value: minOrderValue,
+        usage_limit: 100,
+        max_usage_per_user: 1,
+        start_date: new Date(Date.now() + 3_000).toISOString(),
+        end_date: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
+      },
+    });
+    expect(created.ok(), `Tạo voucher thất bại: ${await created.text()}`).toBeTruthy();
+
+    // 2.1 Đăng ký tài khoản khách hàng mới (có bước OTP email)
     await page.goto("/register");
     await page.waitForLoadState("networkidle");
     await page.fill("#register-name", custName);
@@ -77,6 +122,7 @@ test.describe("CSM Voucher E2E Suite - Playwright Real Stack", () => {
     await page.fill("#register-password", "Password@123");
     await page.fill("#register-confirm-password", "Password@123");
     await page.click("form button:has-text('Đăng ký tài khoản')");
+    await completeRegisterOtp(page);
     await page.waitForTimeout(1500);
 
     // 2.2 Chọn chi nhánh br-01
