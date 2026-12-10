@@ -19,6 +19,7 @@ import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { Button } from "../../../components/ui/Button";
 import { branchApi } from "../../../api/branchApi";
+import { toast } from "../../../store/useToastStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 
 export function OrderDetailPage() {
@@ -211,11 +212,11 @@ export function OrderDetailPage() {
       if (res.paymentUrl) {
         window.location.href = res.paymentUrl;
       } else {
-        alert("Không nhận được đường dẫn thanh toán từ cổng thanh toán.");
+        toast.error("Không nhận được đường dẫn thanh toán từ cổng thanh toán. Vui lòng thử lại.");
       }
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Lỗi tạo link thanh toán lại.";
-      alert("⚠️ " + msg);
+      toast.error(Array.isArray(msg) ? msg.join(", ") : msg);
     } finally {
       setIsPaying(false);
     }

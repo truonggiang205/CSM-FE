@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Eye, EyeOff, Save, RotateCcw, RefreshCw, GripVertical, Info, Map as MapIcon } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
+import { useConfirmDialog } from "../../../components/ui/useConfirmDialog";
 import {
   storefrontApi,
   HomeBlockKey,
@@ -18,6 +19,7 @@ interface LayoutManagerProps {
 }
 
 export function LayoutManager({ scope, isGlobalScope, onNotify }: LayoutManagerProps) {
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [blocks, setBlocks] = useState<HomeLayoutBlock[]>(DEFAULT_HOME_LAYOUT);
   const [hasCustom, setHasCustom] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -90,7 +92,13 @@ export function LayoutManager({ scope, isGlobalScope, onNotify }: LayoutManagerP
 
   const handleReset = async () => {
     const target = isGlobalScope ? "bố cục mặc định" : "bố cục toàn chuỗi";
-    if (!window.confirm(`Xóa bố cục riêng và quay về ${target}?`)) return;
+    const ok = await confirm({
+      title: "Khôi phục bố cục?",
+      description: `Bố cục riêng sẽ bị xóa và trang chủ quay về ${target}.`,
+      confirmLabel: "Khôi phục",
+      tone: "warning",
+    });
+    if (!ok) return;
     try {
       if (hasCustom) await storefrontApi.deleteLayout(scope);
       setBlocks(DEFAULT_HOME_LAYOUT);
@@ -110,6 +118,7 @@ export function LayoutManager({ scope, isGlobalScope, onNotify }: LayoutManagerP
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-info-pastel border border-info/20 text-xs text-info-dark">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
         <div className="space-y-0.5">
