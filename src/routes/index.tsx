@@ -278,6 +278,11 @@ const router = createBrowserRouter([
                 path: "storefront",
                 element: withSuspense(AdminStorefrontPage),
               },
+              {
+                // ADMIN: mọi người dùng; quản lý chi nhánh: nhân viên chi nhánh mình
+                path: "customers",
+                element: withSuspense(CustomersPage),
+              },
             ],
           },
           {
@@ -314,10 +319,6 @@ const router = createBrowserRouter([
               {
                 path: "branches/:id/edit",
                 element: withSuspense(BranchFormPage),
-              },
-              {
-                path: "customers",
-                element: withSuspense(CustomersPage),
               },
               {
                 path: "customers/:id",

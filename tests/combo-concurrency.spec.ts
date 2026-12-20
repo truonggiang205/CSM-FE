@@ -48,7 +48,8 @@ test.describe("Issue #25 - Đặt combo đồng thời khi chỉ còn 1 suất",
       const inv = await (await request.get(`${API_URL}/inventory/branch/${br.id}`, { headers: adminHeaders })).json();
       const item = (Array.isArray(inv) ? inv : []).find((i: { available?: number; quantity?: number; reserved_quantity?: number }) => {
         const avail = i.available ?? (Number(i.quantity) || 0) - (Number(i.reserved_quantity) || 0);
-        return avail >= PARALLEL_BUYERS;
+        // Combo cần tổng số lượng >= 2 món (1 sản phẩm x 2)
+        return avail >= Math.max(PARALLEL_BUYERS, 2);
       });
       if (item) {
         branchId = br.id;
@@ -67,7 +68,8 @@ test.describe("Issue #25 - Đặt combo đồng thời khi chỉ còn 1 suất",
         combo_price: 10000,
         max_quantity: 1,
         is_active: true,
-        items: [{ product_id: productId, quantity: 1 }],
+        // Combo phải có tổng số lượng từ 2 sản phẩm trở lên
+        items: [{ product_id: productId, quantity: 2 }],
       },
     });
     expect(createRes.ok(), `Tạo combo thất bại: ${await createRes.text()}`).toBeTruthy();

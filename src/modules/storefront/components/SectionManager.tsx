@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, ArrowDown, X, Search, Plus, Save, RotateCcw, RefreshCw, Package, Zap, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "../../../components/ui/Button";
+import { useConfirmDialog } from "../../../components/ui/useConfirmDialog";
 import { Input } from "../../../components/ui/Input";
 import { ProductImage } from "../../../components/ui/ProductImage";
 import { productApi } from "../../../api/productApi";
@@ -56,6 +57,7 @@ const formatCurrency = (amount: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(amount);
 
 export function SectionManager({ scope, isGlobalScope, onNotify }: SectionManagerProps) {
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [activeType, setActiveType] = useState<HomeSectionType>("FLASH_SALE");
   const [sections, setSections] = useState<Record<HomeSectionType, HomeSection | null> | null>(null);
   const [draft, setDraft] = useState<SectionDraft>(toDraft(null));
@@ -192,7 +194,12 @@ export function SectionManager({ scope, isGlobalScope, onNotify }: SectionManage
   const handleReset = async () => {
     if (!current) return;
     const fallback = isGlobalScope ? "nội dung mặc định" : "cấu hình toàn chuỗi";
-    if (!window.confirm(`Xóa cấu hình khối "${meta.label}"? Trang chủ sẽ quay về ${fallback}.`)) return;
+    const ok = await confirm({
+      title: `Xóa cấu hình khối "${meta.label}"?`,
+      description: `Trang chủ sẽ quay về ${fallback}.`,
+      confirmLabel: "Xóa cấu hình",
+    });
+    if (!ok) return;
     try {
       await storefrontApi.deleteSection(activeType, scope);
       setSections((s) => (s ? { ...s, [activeType]: null } : s));
@@ -204,6 +211,7 @@ export function SectionManager({ scope, isGlobalScope, onNotify }: SectionManage
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-wrap gap-2">
         {HOME_SECTION_TYPES.map((type) => {
           const s = sections?.[type];

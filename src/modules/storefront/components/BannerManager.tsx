@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { BannerPlacementMap } from "./StorefrontPreviews";
 import { Button } from "../../../components/ui/Button";
+import { useConfirmDialog } from "../../../components/ui/useConfirmDialog";
 import { Input } from "../../../components/ui/Input";
 import {
   storefrontApi,
@@ -141,6 +142,7 @@ function BannerPreview({ form }: { form: BannerForm }) {
 }
 
 export function BannerManager({ scope, onNotify }: BannerManagerProps) {
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [placement, setPlacement] = useState<BannerPlacement>("HOME_HERO");
   const [banners, setBanners] = useState<Banner[]>([]);
   const [loading, setLoading] = useState(false);
@@ -273,7 +275,13 @@ export function BannerManager({ scope, onNotify }: BannerManagerProps) {
   };
 
   const handleDelete = async (banner: Banner) => {
-    if (!window.confirm(`Xóa banner "${banner.title}"?`)) return;
+    const ok = await confirm({
+      title: "Xóa banner này?",
+      subject: banner.title,
+      description: "Banner sẽ bị gỡ khỏi trang chủ. Thao tác không hoàn tác được.",
+      confirmLabel: "Xóa banner",
+    });
+    if (!ok) return;
     try {
       await storefrontApi.deleteBanner(banner.id);
       setBanners((list) => list.filter((b) => b.id !== banner.id));
@@ -300,6 +308,7 @@ export function BannerManager({ scope, onNotify }: BannerManagerProps) {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Vị trí banner">
         {BANNER_PLACEMENTS.map((p) => (
           <button

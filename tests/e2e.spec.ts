@@ -21,7 +21,7 @@ if (!CUSTOMER_PASSWORD || !MANAGER_PASSWORD || !ADMIN_PASSWORD) {
 }
 
 test.describe("CSM E2E Test Suite - Stack Thực", () => {
-  test("1. Khách đăng ký, chọn chi nhánh, thêm giỏ, checkout COD, xem /orders, huỷ đơn", async ({ page }) => {
+  test("1. Khách đăng ký, chọn chi nhánh, thêm giỏ, checkout COD, xem /orders, huỷ đơn online chờ thanh toán", async ({ page }) => {
     const timestamp = Date.now();
     const testEmail = `cust_${timestamp}@csm.vn`;
     const testName = `Khách Hàng E2E ${timestamp}`;
@@ -101,21 +101,37 @@ test.describe("CSM E2E Test Suite - Stack Thực", () => {
     await expect(detailBtn).toBeVisible({ timeout: 10000 });
     await detailBtn.click();
 
-    // 1.6 Huỷ đơn hàng từ trang chi tiết
+    // 1.6 Đơn COD được shop nhận ngay (CONFIRMED, đã giữ kho) nên khách không tự huỷ được nữa
     await page.waitForURL(/\/orders\//, { timeout: 10000 });
     await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(1000);
+    await expect(page.getByText("Shop đã nhận đơn và đang chuẩn bị hàng cho bạn.")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("button:has-text('Huỷ đơn hàng này')")).toHaveCount(0);
 
+    // 1.7 Đơn thanh toán online còn "Chờ thanh toán" thì khách huỷ được
+    await page.goto("/products");
+    await page.waitForLoadState("networkidle");
+    await page.locator("button:has-text('Thêm giỏ')").first().click();
+    await page.waitForTimeout(800);
+    await page.goto("/checkout");
+    await page.waitForLoadState("networkidle");
+    await page.fill("#checkout-name", testName);
+    await page.fill("#checkout-phone", "0901234567");
+    await page.fill("#checkout-address", "123 Đường Bến Nghé, Quận 1, TP.HCM");
+    await page.click("button:has-text('Tiếp tục đến phương thức thanh toán')");
+    await page.locator("input[value='MOMO']").check();
+    await page.click("button:has-text('Xác nhận đặt hàng')");
+    await page.waitForURL(/\/payments\/simulate-success\/|\/orders\//, { timeout: 15000 });
+    const pendingOrderId = page.url().match(/(?:simulate-success|orders)\/([0-9a-f-]{36})/)?.[1];
+    expect(pendingOrderId, "Không lấy được mã đơn MOMO").toBeTruthy();
+
+    await page.goto(`/orders/${pendingOrderId}`);
+    await page.waitForLoadState("networkidle");
     const cancelBtn = page.locator("button:has-text('Huỷ đơn hàng này')");
     await expect(cancelBtn).toBeVisible({ timeout: 10000 });
     await cancelBtn.click();
-
-    // Xác nhận huỷ trong modal
     const confirmCancelBtn = page.locator("button:has-text('Đồng ý huỷ đơn')");
     await expect(confirmCancelBtn).toBeVisible();
     await confirmCancelBtn.click();
-
-    // Kiểm tra trạng thái đã chuyển sang "Đơn hàng này đã bị huỷ"
     await expect(page.locator("text=Đơn hàng này đã bị huỷ")).toBeVisible({ timeout: 10000 });
 
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario1_cod_cancel.png"), fullPage: true });
@@ -238,21 +254,19 @@ test.describe("CSM E2E Test Suite - Stack Thực", () => {
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(1500);
 
-    // Kiểm tra huy hiệu khoá chi nhánh br-01
-    const lockIndicator = page.locator("text=/Kh[oó]a chi nhánh/i");
-    await expect(lockIndicator).toBeVisible({ timeout: 10000 });
+    // Trang khoá theo chi nhánh của quản lý: tiêu đề ghi tên chi nhánh, không có bộ lọc chi nhánh
+    const apiUrl = process.env.E2E_API_URL || "http://localhost:8000/api/v1";
+    const branches: Array<{ id: string; name: string }> = await (await page.request.get(`${apiUrl}/branches`)).json();
+    const br01 = branches.find((b) => b.id === "br-01")!;
+    await expect(page.getByText(`Theo dõi và xử lý đơn hàng tại ${br01.name}`)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("button", { name: "Tất cả chi nhánh" })).toHaveCount(0);
 
-    // Kiểm tra chip chi nhánh br-01 xuất hiện
-    const branchChips = page.locator("span:has-text('br-01')");
-    const count = await branchChips.count();
-    expect(count).toBeGreaterThan(0);
-
-    // Đảm bảo không có chip chi nhánh br-02 hoặc br-03 trong danh sách
-    const otherBranch02 = page.locator("span:has-text('br-02')");
-    await expect(otherBranch02).toHaveCount(0);
-
-    const otherBranch03 = page.locator("span:has-text('br-03')");
-    await expect(otherBranch03).toHaveCount(0);
+    // Đơn hiển thị có, và không có tên chi nhánh khác trong bảng
+    await expect(page.locator("table tbody tr").first()).toBeVisible();
+    const tableText = await page.locator("table").first().innerText();
+    for (const b of branches.filter((x) => x.id !== "br-01")) {
+      expect(tableText).not.toContain(b.name);
+    }
 
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario4_manager_br01_isolated.png"), fullPage: true });
   });

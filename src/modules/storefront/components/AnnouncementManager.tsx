@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Pencil, Trash2, Eye, EyeOff, X, Megaphone, Calendar, MonitorSmartphone } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
+import { useConfirmDialog } from "../../../components/ui/useConfirmDialog";
 import { Input } from "../../../components/ui/Input";
 import {
   storefrontApi,
@@ -40,6 +41,7 @@ const EMPTY_FORM: AnnouncementForm = {
 const TONES = Object.keys(ANNOUNCEMENT_TONE_META) as AnnouncementTone[];
 
 export function AnnouncementManager({ scope, onNotify }: AnnouncementManagerProps) {
+  const [confirm, confirmDialog] = useConfirmDialog();
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +139,13 @@ export function AnnouncementManager({ scope, onNotify }: AnnouncementManagerProp
   };
 
   const handleDelete = async (item: Announcement) => {
-    if (!window.confirm(`Xóa thông báo "${item.message}"?`)) return;
+    const ok = await confirm({
+      title: "Xóa thông báo này?",
+      subject: item.message,
+      description: "Thông báo sẽ không còn hiển thị trên trang chủ. Thao tác không hoàn tác được.",
+      confirmLabel: "Xóa thông báo",
+    });
+    if (!ok) return;
     try {
       await storefrontApi.deleteAnnouncement(item.id);
       setItems((list) => list.filter((a) => a.id !== item.id));
@@ -149,6 +157,7 @@ export function AnnouncementManager({ scope, onNotify }: AnnouncementManagerProp
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-muted max-w-xl">
           Thanh chữ nhỏ ở trên cùng mọi trang của khách. Các thông báo chạy lần lượt từ phải sang trái, chạy hết một vòng
