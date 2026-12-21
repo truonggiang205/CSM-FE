@@ -1,15 +1,17 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Zap, Clock, ShoppingCart, Flame, RefreshCw, Layers } from "lucide-react";
 import { flashSaleApi, TodayDealsResponse, TodayDealItem, formatFlashSaleDiscount } from "../../../api/flashSaleApi";
 import { inventoryApi } from "../../../api/inventoryApi";
-import { formatDateTimeVN } from "../../../lib/datetime";
+import { productApi } from "../../../api/productApi";
+import { Product } from "../../../types/product";
 import { useCartStore } from "../../../store/useCartStore";
 import { useCartToastStore } from "../../../store/useCartToastStore";
 import { useBranchStore } from "../../../store/useBranchStore";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
+import { ProductImage } from "../../../components/ui/ProductImage";
 import { ComboCatalog } from "../components/ComboCatalog";
 
 export function DealsPage() {
@@ -141,18 +143,29 @@ export function DealsPage() {
     return map;
   }, [branchInventory]);
 
+  const { data: catalogProducts = [] } = useQuery({
+    queryKey: ["products"],
+    queryFn: () => productApi.getProducts(),
+    staleTime: 60_000,
+  });
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>();
+    catalogProducts.forEach((p) => map.set(String(p.id), p));
+    return map;
+  }, [catalogProducts]);
 
   const handleAddToCart = (deal: TodayDealItem) => {
+    const matched = productById.get(String(deal.product_id));
     // Vượt giới hạn suất / khách vẫn cho thêm: giỏ hàng ghi rõ phần vượt tính giá gốc (server tính giống hệt)
     addItem(
       {
         id: deal.product_id,
         name: deal.product_name,
-        slug: "flash-sale-deal",
+        slug: matched?.slug || "flash-sale-deal",
         price: deal.original_price,
         discountPrice: deal.sale_price,
-        images: [],
-        category: { id: "deal", name: "Giờ Vàng" },
+        images: matched?.images || [],
+        category: matched?.category || { id: "deal", name: "Giờ Vàng" },
         stock: Math.max(1, deal.quantity_limit - deal.sold_count),
         description: `Món trong ca ${deal.campaign_name}`,
       },
@@ -199,7 +212,7 @@ export function DealsPage() {
   return (
     <div className="min-h-screen bg-background pb-16">
       <div className="bg-gradient-to-b from-pastel-peach/40 via-surface to-background border-b border-border/80 pt-8 pb-8">
-        <div className="container mx-auto px-4 md:px-6 max-w-6xl space-y-6">
+        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 space-y-6">
           {/* 2 Tabs Switcher: Flash Sale vs Combo */}
           <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-surface border border-border w-fit shadow-xs">
             <button
@@ -269,9 +282,11 @@ export function DealsPage() {
                       </span>
                     </div>
 
-                    <div className="text-[11px] font-bold text-primary-dark mt-2">
-                      {isUpcoming ? "⚡ Ca tiếp theo hôm nay" : "🔥 Đang mở bán trực tiếp"}
-                    </div>
+                    {!isUpcoming && (
+                      <div className="text-[11px] font-bold text-primary-dark mt-2">
+                        🔥 Đang mở bán trực tiếp
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="p-4 sm:p-5 rounded-2xl bg-surface-soft border border-dashed border-border flex flex-col items-center justify-center shrink-0 min-w-[220px] text-center">
@@ -286,7 +301,7 @@ export function DealsPage() {
                 <div className="flex items-center gap-2">
                   <Zap className="w-5 h-5 text-accent fill-current" />
                   <h2 className="text-lg sm:text-xl font-black text-foreground tracking-tight">
-                    {isUpcoming ? "Sản Phẩm Sắp Mở Bán" : "Sản Phẩm Đang Giảm Giá"} ({activeDeals.length} món)
+                    {isUpcoming ? "Sản Phẩm Sắp Mở Bán" : "Sản Phẩm Đang Giảm Giá"}
                   </h2>
                 </div>
 
@@ -322,8 +337,8 @@ export function DealsPage() {
         </div>
       </div>
 
-      {/* Tab Content Body: tab combo dùng cùng độ rộng khung với khối Combo ở trang chủ để thẻ combo có cùng kích thước */}
-      <div className={`container mx-auto px-4 md:px-6 mt-8 ${activeTab === "combo" ? "" : "max-w-6xl"}`}>
+      {/* Tab Content Body: hiển thị toàn màn hình trên mọi kích thước màn hình */}
+      <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 mt-8">
         {activeTab === "flash-sale" ? (
           loading ? (
             <div className="p-16 text-center text-muted font-medium bg-surface rounded-3xl border border-border">
@@ -345,7 +360,7 @@ export function DealsPage() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
               {activeDeals.map((deal) => {
                 const discountLabel = formatFlashSaleDiscount(deal);
                 const isLive = deal.status === "ACTIVE";
@@ -353,25 +368,31 @@ export function DealsPage() {
                 const isSoldOut = remaining <= 0;
                 const branchQty = branchStock.get(String(deal.product_id));
                 const outOfStockAtBranch = branchStockLoaded && (branchQty === undefined || branchQty <= 0);
+                const matchedProduct = productById.get(String(deal.product_id));
+                const productImage = matchedProduct?.images?.[0];
 
                 return (
                   <Card
                     key={deal.id}
-                    className="p-5 rounded-3xl bg-surface border border-border shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between space-y-4"
+                    className="group p-4 sm:p-5 rounded-3xl bg-surface border border-border shadow-card hover:shadow-card-hover transition-all flex flex-col justify-between space-y-4"
                   >
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-muted flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-accent" />
-                          <span>
-                            {deal.start_date_time && deal.end_date_time
-                              ? `${formatDateTimeVN(deal.start_date_time)} → ${formatDateTimeVN(deal.end_date_time)}`
-                              : `${deal.start_time.slice(0, 5)} - ${deal.end_time.slice(0, 5)}`}
-                          </span>
+                      <Link
+                        to={`/products/${deal.product_id}`}
+                        className="block relative aspect-[4/3] rounded-2xl overflow-hidden bg-surface-soft border border-border/60"
+                      >
+                        <ProductImage
+                          src={productImage}
+                          alt={deal.product_name}
+                          productName={deal.product_name}
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          loading="lazy"
+                        />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-danger text-white text-[10px] font-black shadow-xs">
+                          {discountLabel}
                         </span>
-
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                          className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-xs ${
                             isLive
                               ? "bg-danger-pastel text-danger-dark border-danger/25"
                               : "bg-amber-100 text-amber-800 border-amber-300"
@@ -379,26 +400,28 @@ export function DealsPage() {
                         >
                           {isLive ? "🔥 Đang giảm" : "⚡ Sắp mở"}
                         </span>
-                      </div>
+                      </Link>
 
-                      <div>
-                        <h3 className="text-base font-black text-foreground line-clamp-2">
-                          {deal.product_name}
-                        </h3>
+                      <div className="min-w-0">
+                        <Link
+                          to={`/products/${deal.product_id}`}
+                          className="hover:text-primary transition-colors"
+                        >
+                          <h3 className="text-base font-black text-foreground line-clamp-2">
+                            {deal.product_name}
+                          </h3>
+                        </Link>
                         <div className="text-[11px] text-muted font-medium mt-0.5">
                           {deal.campaign_name}
                         </div>
                       </div>
 
-                      <div className="flex items-baseline gap-2.5 pt-1">
+                      <div className="flex items-baseline gap-2.5 pt-0.5">
                         <span className="text-xl font-black text-danger-dark font-mono">
                           {formatVND(deal.sale_price)}
                         </span>
                         <span className="text-xs text-muted line-through font-mono">
                           {formatVND(deal.original_price)}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full bg-danger-pastel text-danger-dark text-[10px] font-black">
-                          {discountLabel}
                         </span>
                       </div>
 

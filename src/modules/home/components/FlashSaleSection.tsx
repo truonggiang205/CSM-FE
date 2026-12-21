@@ -287,13 +287,22 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
                     </div>
 
                     <div className="mt-3 space-y-1">
-                      <div className="flex items-center justify-between text-[10px] text-muted font-medium">
+                      <div className="flex items-center justify-between gap-1 text-[10px] text-muted font-medium">
                         <span>
-                          Đã bán {item.soldCount}/{item.quantityLimit} suất · tối đa {item.maxPerUser}/khách
+                          Đã bán {item.soldCount}/{item.quantityLimit} suất
                         </span>
-                        <span className="text-accent-dark font-bold">
-                          {isSoldOut ? "Đã hết suất" : isOutOfStock ? "Hết hàng tại chi nhánh" : "Sắp cháy hàng"}
-                        </span>
+                        {(isSoldOut || isOutOfStock || item.quantityLimit - item.soldCount < 10) && (
+                          <span className="text-accent-dark font-bold shrink-0">
+                            {isSoldOut
+                              ? "Đã hết suất"
+                              : isOutOfStock
+                              ? "Hết hàng tại chi nhánh"
+                              : "Sắp cháy hàng"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-muted font-medium">
+                        Tối đa {item.maxPerUser}/khách
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-surface-soft overflow-hidden border border-border/50">
                         <div
