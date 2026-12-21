@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -27,6 +27,25 @@ export function OrderDetailPage() {
   const navigate = useNavigate();
 
   const currentUser = useAuthStore((s) => s.user);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Kết quả từ cổng VNPay: /orders/:id?payment=success|failed|invalid|error -> báo cho khách rồi xoá tham số khỏi URL
+  const paymentResult = searchParams.get("payment");
+  useEffect(() => {
+    if (!paymentResult) return;
+    if (paymentResult === "success") {
+      toast.success("Thanh toán VNPay thành công! Cửa hàng sẽ chuẩn bị đơn cho bạn.");
+    } else if (paymentResult === "failed") {
+      toast.error("Giao dịch VNPay chưa thành công hoặc đã bị huỷ. Bạn có thể bấm \"Thanh toán lại\".");
+    } else if (paymentResult === "invalid") {
+      toast.error("Không xác thực được kết quả từ VNPay (sai chữ ký). Đơn hàng chưa được ghi nhận thanh toán.");
+    } else {
+      toast.error("Có lỗi khi ghi nhận thanh toán VNPay. Vui lòng liên hệ cửa hàng nếu tài khoản đã bị trừ tiền.");
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("payment");
+    setSearchParams(next, { replace: true });
+  }, [paymentResult, searchParams, setSearchParams]);
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
