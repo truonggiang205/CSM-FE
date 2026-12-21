@@ -104,9 +104,21 @@ export function ComboCard({
       currency: "VND",
     }).format(amount);
 
+  const totalQuota =
+    combo.max_quantity !== null && combo.max_quantity !== undefined
+      ? Math.max(0, Number(combo.max_quantity))
+      : 0;
+  const hasQuotaLimit = totalQuota > 0;
+  const soldCount = hasQuotaLimit
+    ? Math.min(totalQuota, Math.max(0, Number(combo.sold_count || 0)))
+    : 0;
+  const soldPercent = hasQuotaLimit
+    ? Math.min(100, Math.round((soldCount / totalQuota) * 100))
+    : 0;
+
   return (
     <div
-      className={`bg-surface rounded-3xl border shadow-card transition-all duration-300 p-6 flex flex-col justify-between relative overflow-hidden h-full ${
+      className={`bg-surface rounded-3xl border shadow-card transition-all duration-300 p-6 flex flex-col relative overflow-hidden h-full ${
         isSoldOut ? "border-border/60" : "border-border/80 hover:border-primary/40 hover:shadow-card-hover"
       }`}
       aria-label={isSoldOut ? `${combo.name} (đã hết suất)` : undefined}
@@ -117,23 +129,21 @@ export function ComboCard({
           Đã hết suất
         </div>
       )}
-      <div className={isSoldOut ? "opacity-55 grayscale-[60%]" : undefined}>
-      {/* Top Badge */}
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <span className="text-[11px] font-extrabold px-3 py-1 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300">
-            TIẾT KIỆM {formatCurrency(savings)}
-            {discountPercent > 0 ? ` (-${discountPercent}%)` : ""}
-          </span>
-          {combo.max_quantity !== null && combo.max_quantity !== undefined && !isSoldOut && (
-            <span className="text-[11px] font-bold text-muted font-mono">
-              Còn {remainingQuota} suất
-            </span>
-          )}
-        </div>
 
-        {/* Combo Title & Description */}
-        <div className="space-y-1 mb-5">
-          <h3 className="text-lg font-black text-foreground">{combo.name}</h3>
+      <div className={`flex-1 flex flex-col ${isSoldOut ? "opacity-55 grayscale-[60%]" : ""}`}>
+        {/* Combo Title + Savings Badge (bên phải ngang hàng tiêu đề) & Description */}
+        <div className="space-y-1 mb-4 min-h-[52px]">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-lg font-black text-foreground line-clamp-1 min-w-0" title={combo.name}>
+              {combo.name}
+            </h3>
+            {savings > 0 && (
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap shrink-0 mt-0.5">
+                TIẾT KIỆM {formatCurrency(savings)}
+                {discountPercent > 0 ? ` (-${discountPercent}%)` : ""}
+              </span>
+            )}
+          </div>
           {combo.description && (
             <p className="text-xs text-muted leading-relaxed line-clamp-2">
               {combo.description}
@@ -141,9 +151,9 @@ export function ComboCard({
           )}
         </div>
 
-        {/* Visual Packaging */}
-        <div className="relative py-5 my-2 bg-gradient-to-b from-surface-soft/60 via-primary-tint/20 to-surface-soft/60 rounded-3xl border border-border/60 p-4">
-          <div className="w-14 h-14 rounded-2xl bg-white shadow-md border-2 border-primary/30 mx-auto flex flex-col items-center justify-center text-primary relative z-10 overflow-hidden">
+        {/* Visual Packaging (co giãn đều nhau trên cùng hàng) */}
+        <div className="flex-1 flex flex-col justify-center relative py-5 my-1 bg-gradient-to-b from-surface-soft/60 via-primary-tint/20 to-surface-soft/60 rounded-3xl border border-border/60 p-4 min-h-[210px]">
+          <div className="w-14 h-14 rounded-2xl bg-white shadow-md border-2 border-primary/30 mx-auto flex flex-col items-center justify-center text-primary relative z-10 overflow-hidden shrink-0">
             {combo.image_url ? (
               <img src={resolveAssetUrl(combo.image_url)} alt={combo.name} className="w-full h-full object-cover" />
             ) : (
@@ -206,25 +216,41 @@ export function ComboCard({
           </div>
         </div>
 
+        {/* Thanh tiến độ số suất (hiển thị với combo có giới hạn số suất) */}
+        {hasQuotaLimit && (
+          <div className="mt-3 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold">
+              <span className="text-muted">
+                Đã bán {soldCount} / {totalQuota} suất
+              </span>
+              <span className={isSoldOut ? "text-danger-dark font-bold" : "text-primary-dark"}>
+                {isSoldOut ? "Đã hết suất" : `Còn ${remainingQuota} suất`}
+              </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-surface-soft border border-border/60 overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isSoldOut ? "bg-danger" : "bg-gradient-to-r from-amber-500 to-primary"
+                }`}
+                style={{ width: `${soldPercent}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Stock Warning */}
         {isSoldOut ? (
-          <div className="mt-4 p-2.5 rounded-2xl bg-surface-soft border border-border text-muted text-xs flex items-center gap-2">
+          <div className="mt-3 p-2.5 rounded-2xl bg-surface-soft border border-border text-muted text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
               Combo đã bán hết {combo.max_quantity} suất ưu đãi. Bạn vẫn có thể mua lẻ từng món với giá thường.
             </span>
           </div>
         ) : isOutOfStock && (
-          <div className="mt-4 p-2.5 rounded-2xl bg-danger-pastel/70 border border-danger/30 text-danger-dark text-xs flex items-center gap-2">
+          <div className="mt-3 p-2.5 rounded-2xl bg-danger-pastel/70 border border-danger/30 text-danger-dark text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-danger" />
             <span>
-              Combo này tạm hết tại {branchName || "chi nhánh này"} vì không đủ món:{" "}
-              <strong>
-                {outOfStockItems
-                  .map((i) => (i.stock > 0 ? `${i.name} (còn ${i.stock}, cần ${i.requiredQty})` : `${i.name} (hết hàng)`))
-                  .join(", ")}
-              </strong>
-              . Các combo khác vẫn mua được bình thường.{" "}
+              Combo này tạm hết tại {branchName || "chi nhánh này"}.{" "}
               <button
                 type="button"
                 onClick={() => openBranchPicker()}
@@ -238,12 +264,12 @@ export function ComboCard({
       </div>
 
       {/* Pricing & CTA */}
-      <div className="pt-5 border-t border-border/60 mt-4 flex items-center justify-between gap-3">
-        <div>
-          <div className="text-[11px] text-muted line-through">
+      <div className="pt-4 border-t border-border/60 mt-4 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-xs text-muted line-through font-mono">
             {formatCurrency(originalTotal)}
           </div>
-          <div className="text-xl font-black text-rose-600 font-mono">
+          <div className="text-xl font-black text-rose-600 font-mono mt-0.5">
             {formatCurrency(comboPrice)}
           </div>
         </div>
@@ -251,7 +277,7 @@ export function ComboCard({
         <Button
           disabled={isSoldOut || isOutOfStock || maxComboStock <= 0}
           onClick={(e) => onBuyCombo(combo, maxComboStock, e)}
-          className="rounded-2xl text-xs font-bold gap-1.5 shadow-sm px-4 h-10 cursor-pointer"
+          className="rounded-2xl text-xs font-bold gap-1.5 shadow-sm px-4 h-10 cursor-pointer shrink-0"
           aria-label={`Thêm ${combo.name} vào giỏ`}
         >
           <ShoppingCart className="w-4 h-4" />
