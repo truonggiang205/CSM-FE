@@ -332,7 +332,7 @@ export function SettingsPage() {
                 {toggle("enableCod", "Tiền mặt khi nhận hàng (COD)", "")}
                 {toggle("enableMomo", "Ví MoMo", "Mô phỏng")}
                 {toggle("enableZalopay", "Ví ZaloPay", "Mô phỏng")}
-                {toggle("enableAtm", "Thẻ ATM / thẻ quốc tế", "Mô phỏng")}
+                {toggle("enableAtm", "Thẻ ATM / VNPay", "VNPay sandbox")}
                 <FieldError message={errors.paymentMethods} />
               </div>
             </div>

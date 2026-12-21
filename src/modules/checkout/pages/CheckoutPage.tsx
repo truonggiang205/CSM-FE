@@ -487,10 +487,10 @@ export function CheckoutPage() {
                 },
                 {
                   id: "ATM" as PaymentMethod,
-                  title: "Thẻ ATM Nội địa / Thẻ Quốc tế",
-                  desc: "Cổng thanh toán liên kết ngân hàng",
+                  title: "Thẻ ATM / VNPay",
+                  desc: "Thanh toán qua cổng VNPay (môi trường thử nghiệm sandbox)",
                   icon: <Landmark className="w-5 h-5 text-indigo-600" />,
-                  badge: "Ngân hàng",
+                  badge: "VNPay",
                   badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
                 },
               ].filter((m) => isPaymentEnabled(m.id)).map((m) => {
