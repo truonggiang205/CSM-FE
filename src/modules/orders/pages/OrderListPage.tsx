@@ -53,7 +53,7 @@ const PAYMENT_OPTIONS: readonly FilterSelectOption<"ALL" | PaymentMethod>[] = [
   { value: "COD", label: "COD (Tiền mặt)" },
   { value: "MOMO", label: "Ví MoMo" },
   { value: "ZALOPAY", label: "ZaloPay" },
-  { value: "ATM", label: "Thẻ ATM" },
+  { value: "ATM", label: "Thẻ ATM / VNPay" },
 ];
 
 const formatTimeOnly = (iso: string) => {
