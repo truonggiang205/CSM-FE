@@ -7,6 +7,7 @@ import {
   AlertCircle,
   MapPin,
   ChevronDown,
+  ChevronRight,
   LayoutGrid,
   List,
   X,
@@ -32,6 +33,16 @@ type SortOption = "default" | "newest" | "price-asc" | "price-desc" | "name-asc"
 type PriceRangeOption = "all" | "under-50k" | "50k-100k" | "100k-200k" | "above-200k";
 
 const ITEMS_PER_PAGE = 50;
+const SIDEBAR_CATEGORY_LIMIT = 6;
+
+function normalizeVietnamese(str: string): string {
+  return str
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
 
 const PRICE_RANGES: { id: PriceRangeOption; label: string }[] = [
   { id: "all", label: "Tất cả mức giá" },
@@ -66,6 +77,10 @@ export function ProductListPage() {
 
   // Mobile Filter Drawer State
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+  // Category Picker Modal State (kiểu bảng chọn danh mục nhiều cột như Điện Máy Xanh)
+  const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
 
   const { selectedBranch, openModal } = useBranchStore();
   const shouldReduceMotion = useReducedMotion();
@@ -191,7 +206,7 @@ export function ProductListPage() {
             quantityLimit: limit,
             isSoldOut,
             discountLabel: formatFlashSaleDiscount(item),
-            endTime: flashSaleData.endTime || flashSaleData.campaign?.end_time,
+            endTime: flashSaleData.endDateTime || flashSaleData.endTime || flashSaleData.campaign?.end_time,
           });
         }
       }
@@ -319,9 +334,52 @@ export function ProductListPage() {
     });
   };
 
+  // Đóng bảng chọn danh mục khi nhấn Escape
+  useEffect(() => {
+    if (!isCategoryPickerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsCategoryPickerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isCategoryPickerOpen]);
+
+  // Đếm số lượng sản phẩm theo từng danh mục 1 lần
+  const categoryCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      const cid = p.category?.id;
+      if (cid) map.set(cid, (map.get(cid) || 0) + 1);
+    }
+    return map;
+  }, [products]);
+
+  // Danh mục rút gọn trên sidebar (tối đa SIDEBAR_CATEGORY_LIMIT, luôn giữ danh mục đang chọn nếu nằm ngoài top)
+  const visibleSidebarCategories = useMemo(() => {
+    const top = categories.slice(0, SIDEBAR_CATEGORY_LIMIT);
+    if (selectedCategory && !top.some((c) => c.id === selectedCategory)) {
+      const activeCat = categories.find((c) => c.id === selectedCategory);
+      if (activeCat) {
+        return [...top.slice(0, SIDEBAR_CATEGORY_LIMIT - 1), activeCat];
+      }
+    }
+    return top;
+  }, [categories, selectedCategory]);
+
+  const hiddenCategoryCount = Math.max(0, categories.length - visibleSidebarCategories.length);
+
+  // Lọc danh mục trong bảng chọn theo từ khóa (hỗ trợ có dấu & không dấu)
+  const filteredPickerCategories = useMemo(() => {
+    const q = normalizeVietnamese(categorySearch.trim());
+    if (!q) return categories;
+    return categories.filter((c) => normalizeVietnamese(c.name).includes(q));
+  }, [categories, categorySearch]);
+
   const handleCategorySelect = (catId: string | null) => {
     setSelectedCategory(catId);
     setVisibleCount(ITEMS_PER_PAGE);
+    setIsCategoryPickerOpen(false);
+    setCategorySearch("");
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       if (catId) {
@@ -446,8 +504,8 @@ export function ProductListPage() {
               Tất cả danh mục ({products.length})
             </button>
           </li>
-          {categories.map((cat) => {
-            const count = products.filter((p) => p.category.id === cat.id).length;
+          {visibleSidebarCategories.map((cat) => {
+            const count = categoryCountMap.get(cat.id) || 0;
             const isSelected = selectedCategory === cat.id;
             return (
               <li key={cat.id}>
@@ -466,6 +524,17 @@ export function ProductListPage() {
             );
           })}
         </ul>
+        {hiddenCategoryCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setIsCategoryPickerOpen(true)}
+            className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-primary-tint/50 hover:bg-primary-tint border border-primary/20 transition-all cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Xem thêm ({hiddenCategoryCount} danh mục)</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Reset button */}
@@ -488,8 +557,8 @@ export function ProductListPage() {
       <div className="flex flex-col lg:flex-row gap-8">
         {/* ================= DESKTOP SIDEBAR FILTERS ================= */}
         <aside className="hidden lg:block w-64 flex-shrink-0">
-          <div className="sticky top-24 bg-surface p-5 rounded-3xl border border-border shadow-card">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-border/80">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] flex flex-col bg-surface p-5 rounded-3xl border border-border shadow-card">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-border/80 shrink-0">
               <span className="text-sm font-bold text-foreground flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-primary" />
                 Bộ lọc tìm kiếm
@@ -500,7 +569,9 @@ export function ProductListPage() {
                 </span>
               )}
             </div>
-            {filterControls}
+            <div className="overflow-y-auto flex-1 pr-1 overscroll-contain">
+              {filterControls}
+            </div>
           </div>
         </aside>
 
@@ -784,6 +855,144 @@ export function ProductListPage() {
                 >
                   Áp dụng ({filteredProducts.length} sản phẩm)
                 </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ================= CATEGORY PICKER MODAL (KIỂU ĐIỆN MÁY XANH) ================= */}
+      <AnimatePresence>
+        {isCategoryPickerOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsCategoryPickerOpen(false)}
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            />
+
+            {/* Multi-column Category Picker Panel */}
+            <motion.div
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="relative z-10 w-full max-w-3xl bg-surface rounded-3xl border border-border shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+            >
+              {/* Header */}
+              <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 bg-surface-soft/50">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-primary-tint flex items-center justify-center text-primary">
+                    <LayoutGrid className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="text-sm sm:text-base font-bold text-foreground">
+                      Tất cả danh mục hàng ({categories.length})
+                    </h2>
+                    <p className="text-[11px] text-muted">
+                      Chọn nhanh danh mục để lọc sản phẩm
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCategoryPickerOpen(false)}
+                  aria-label="Đóng bảng chọn danh mục"
+                  className="w-8 h-8 rounded-full bg-surface border border-border flex items-center justify-center text-muted hover:text-foreground hover:bg-surface-soft transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <div className="px-5 pt-4 pb-3 border-b border-border/60">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={categorySearch}
+                    onChange={(e) => setCategorySearch(e.target.value)}
+                    placeholder="Tìm nhanh danh mục (ví dụ: đồ uống, snack, sữa...)"
+                    autoFocus
+                    className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-2xl bg-surface-soft border border-border focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 text-foreground placeholder:text-muted"
+                  />
+                  {categorySearch && (
+                    <button
+                      type="button"
+                      onClick={() => setCategorySearch("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-foreground"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Multi-column Category Grid */}
+              <div className="p-5 overflow-y-auto flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                  {!categorySearch.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCategorySelect(null);
+                        setIsMobileFilterOpen(false);
+                      }}
+                      className={`text-left px-3.5 py-3 rounded-2xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                        selectedCategory === null
+                          ? "bg-primary-tint text-primary-dark font-bold border-primary/40 shadow-xs"
+                          : "bg-surface hover:bg-surface-soft text-foreground border-border/80 hover:border-primary/30"
+                      }`}
+                    >
+                      <span className="text-xs sm:text-[13px] leading-snug">Tất cả danh mục</span>
+                      <span className="flex items-center gap-1 shrink-0">
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface border border-border/60 text-muted">
+                          {products.length}
+                        </span>
+                        {selectedCategory === null && <Check className="w-3.5 h-3.5 text-primary" />}
+                      </span>
+                    </button>
+                  )}
+
+                  {filteredPickerCategories.map((cat) => {
+                    const count = categoryCountMap.get(cat.id) || 0;
+                    const isSelected = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          handleCategorySelect(cat.id);
+                          setIsMobileFilterOpen(false);
+                        }}
+                        className={`text-left px-3.5 py-3 rounded-2xl border transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                          isSelected
+                            ? "bg-primary-tint text-primary-dark font-bold border-primary/40 shadow-xs"
+                            : "bg-surface hover:bg-surface-soft text-foreground border-border/80 hover:border-primary/30"
+                        }`}
+                      >
+                        <span className="text-xs sm:text-[13px] leading-snug line-clamp-2">
+                          {cat.name}
+                        </span>
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-soft text-muted">
+                            {count}
+                          </span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {filteredPickerCategories.length === 0 && (
+                  <div className="py-10 text-center text-xs text-muted">
+                    Không tìm thấy danh mục phù hợp với &ldquo;{categorySearch}&rdquo;.
+                  </div>
+                )}
               </div>
             </motion.div>
           </div>
