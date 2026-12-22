@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getOrderAmounts } from "../../../lib/orderAmounts";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -184,11 +185,7 @@ export function AdminOrderDetailPage() {
   }
 
   const items = order.items || [];
-  const subtotal =
-    Number(order.subtotal_amount) ||
-    items.reduce((sum, item) => sum + (Number(item.price_snapshot) || 0) * (Number(item.quantity) || 1), 0);
-  const discountAmount = Number(order.discount_amount) || 0;
-  const totalAmount = Number(order.total_amount) || 0;
+  const { subtotal, discount: discountAmount, total: totalAmount, shippingFee } = getOrderAmounts(order);
 
   return (
     <div className="space-y-5">
@@ -287,6 +284,12 @@ export function AdminOrderDetailPage() {
               <div className="flex justify-between text-muted">
                 <span>Tạm tính tiền hàng</span>
                 <span className="font-semibold text-foreground tabular-nums">{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>Phí giao hàng</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
+                </span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-success-dark font-medium">
