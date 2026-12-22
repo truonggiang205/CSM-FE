@@ -811,6 +811,7 @@ export function ProductListPage() {
                 </span>
                 <button
                   onClick={() => setIsMobileFilterOpen(false)}
+                  aria-label="Đóng bộ lọc"
                   className="w-8 h-8 rounded-full bg-surface-soft flex items-center justify-center text-muted hover:text-foreground"
                 >
                   <X className="w-4 h-4" />
