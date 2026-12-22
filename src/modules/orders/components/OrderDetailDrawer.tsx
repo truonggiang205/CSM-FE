@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { getOrderAmounts } from "../../../lib/orderAmounts";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -25,6 +26,7 @@ import {
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { authApi } from "../../../api/authApi";
 import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
+import { DeliveryInfo } from "./DeliveryInfo";
 import { DeliveryProofGallery } from "./DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { isAwaitingOnlinePayment } from "../utils/orderActions";
@@ -98,12 +100,7 @@ export function OrderDetailDrawer({
   };
 
   const items = order.items || [];
-  const subtotal = Number(order.subtotal_amount) || items.reduce(
-    (sum, item) => sum + (Number(item.price_snapshot) || 0) * (Number(item.quantity) || 1),
-    0
-  );
-  const discountAmount = Number(order.discount_amount) || 0;
-  const totalAmount = Number(order.total_amount) || 0;
+  const { subtotal, discount: discountAmount, total: totalAmount, shippingFee } = getOrderAmounts(order);
 
   const drawerContent = (
     <div className="fixed inset-0 !mt-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in">
@@ -213,6 +210,14 @@ export function OrderDetailDrawer({
             </div>
           </div>
 
+          {/* Thông tin giao hàng */}
+          <div className="p-4 rounded-2xl border border-border/70 space-y-2.5">
+            <h3 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-primary" /> Giao đến
+            </h3>
+            <DeliveryInfo order={order} />
+          </div>
+
           {/* Danh sách mặt hàng mua */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -249,6 +254,10 @@ export function OrderDetailDrawer({
             <div className="flex justify-between text-muted">
               <span>Tạm tính tiền hàng:</span>
               <span className="font-semibold text-foreground">{formatCurrency(subtotal)}</span>
+            </div>
+            <div className="flex justify-between text-muted">
+              <span>Phí giao hàng:</span>
+              <span className="font-semibold text-foreground">{shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}</span>
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between text-emerald-600 font-semibold">

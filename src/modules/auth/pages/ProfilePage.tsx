@@ -36,8 +36,8 @@ import {
   Camera,
   Trash2,
 } from "lucide-react";
+import { PHONE_HINT, isValidPhone } from "../../../lib/phone";
 
-const PHONE_REGEX = /^(\+84|0)\d{9,10}$/;
 
 /** Lấy thông báo lỗi tiếng Việt từ phản hồi của BE (message có thể là chuỗi hoặc mảng) */
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -326,8 +326,8 @@ function PersonalInfoCard({ profile }: { profile: UserProfile }) {
     const name = fullName.replace(/\s+/g, " ").trim();
     const cleanPhone = normalizePhone(phone);
     if (name.length < 2) return setFormError("Họ tên phải có ít nhất 2 ký tự.");
-    if (cleanPhone && !PHONE_REGEX.test(cleanPhone)) {
-      return setFormError("Số điện thoại không hợp lệ (bắt đầu bằng 0 hoặc +84, 10–11 chữ số).");
+    if (cleanPhone && !isValidPhone(cleanPhone)) {
+      return setFormError(`Số điện thoại không hợp lệ (${PHONE_HINT}).`);
     }
     setFormError("");
     mutation.mutate({ fullName: name, phone: cleanPhone });

@@ -8,14 +8,14 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#4E9F76', // Fresh Sage / Mint Pastel
-          dark: '#387B5B',
-          light: '#6FB994',
+          DEFAULT: '#34795A', // Xanh lá, chữ trắng trên nền này đạt tương phản 4,5:1 (WCAG AA)
+          dark: '#285F46',
+          light: '#4E9F76',
           tint: '#EAF5EF',
         },
         accent: {
           DEFAULT: '#F59E6C', // Pastel Peach / Warm Apricot
-          dark: '#D97B48',
+          dark: '#A94F1D',
           light: '#F9BFA0',
           tint: '#FFF2EB',
         },
@@ -48,7 +48,7 @@ export default {
           pastel: '#FEF9E7',
         },
         danger: {
-          DEFAULT: '#F56565',
+          DEFAULT: '#CF3535',
           dark: '#9B2C2C',
           pastel: '#FEF2F2',
         },

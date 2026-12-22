@@ -110,10 +110,10 @@ export function ProductCard({
 
           {isFlashSaleActive && product.flashSaleMeta && (
             <div className="absolute inset-x-2 bottom-2 z-10 p-1.5 rounded-xl bg-white/95 backdrop-blur-xs border border-red-200/90 shadow-xs pointer-events-none space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-bold text-red-500">
+              <div className="flex items-center justify-between text-[10px] font-bold text-danger">
                 <span>🔥 {product.flashSaleMeta.soldCount}/{product.flashSaleMeta.quantityLimit}</span>
                 {timeLeft && (
-                  <span className="font-mono text-[9px] flex items-center gap-0.5 text-red-500">
+                  <span className="font-mono text-[9px] flex items-center gap-0.5 text-danger">
                     <Clock className="w-2.5 h-2.5" />
                     {timeLeft}
                   </span>
@@ -272,12 +272,12 @@ export function ProductCard({
 
         {isFlashSaleActive && product.flashSaleMeta && (
           <div className="absolute inset-x-2.5 bottom-2.5 z-10 p-2 sm:px-2.5 sm:py-2 rounded-2xl bg-white/95 backdrop-blur-xs border border-red-200/90 shadow-sm pointer-events-none transition-opacity duration-200 md:group-hover:opacity-0 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-red-500">
+            <div className="flex items-center justify-between text-[11px] font-bold text-danger">
               <span className="flex items-center gap-1">
                 🔥 Đã bán {product.flashSaleMeta.soldCount}/{product.flashSaleMeta.quantityLimit}
               </span>
               {timeLeft && (
-                <span className="font-mono text-[10px] flex items-center gap-0.5 text-red-500">
+                <span className="font-mono text-[10px] flex items-center gap-0.5 text-danger">
                   <Clock className="w-2.5 h-2.5" />
                   {timeLeft}
                 </span>

@@ -214,7 +214,7 @@ function NavLinks({
       {groups.map((group, gi) => (
         <div key={group.groupName || gi} className="space-y-0.5">
           {group.groupName && (
-            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted/80">
+            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
               {group.groupName}
             </p>
           )}

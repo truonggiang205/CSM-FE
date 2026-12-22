@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   DollarSign,
   Package,
@@ -36,7 +36,7 @@ import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
 import { EmptyState } from "../../../components/admin/EmptyState";
 import { OrderStatusBadge } from "../../orders/components/OrderStatusBadge";
 import { OrderDetailDrawer } from "../../orders/components/OrderDetailDrawer";
-import { orderApi, Order, OrderStatus } from "../../../api/orderApi";
+import { orderApi, DailyOrderStat, Order, OrderStats, OrderStatus } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { productApi } from "../../../api/productApi";
@@ -47,7 +47,6 @@ import {
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
   isPaidStatus,
-  isUnpaidOrder,
   orderStatusDoneText,
   timeAgo,
 } from "../../orders/utils/orderActions";
@@ -153,7 +152,10 @@ export function DashboardPage() {
   });
   const [customToDate, setCustomToDate] = useState<string>(() => getTodayDateStr());
 
-  const [allOrders, setAllOrders] = useState<Order[]>([]);
+  // Đơn cần xử lý (chờ trả tiền, đã nhận, đã thu tiền, đang giao) và số liệu do server tổng hợp
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [orderStats, setOrderStats] = useState<OrderStats | null>(null);
+  const [dailyStats, setDailyStats] = useState<DailyOrderStat[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [allLowStockItems, setAllLowStockItems] = useState<LowStockItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,20 +198,43 @@ export function DashboardPage() {
     else toast.success(text);
   };
 
-  // Tải dữ liệu toàn hệ thống
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const orderBranchId = selectedBranchId === "ALL" ? undefined : selectedBranchId;
+  // Ngày sớm nhất biểu đồ cần: đầu năm nay, 30 ngày trước, hoặc ngày khách tự chọn
+  const statsFromDate = useMemo(() => {
+    const now = new Date();
+    const candidates = [new Date(now.getFullYear(), 0, 1), new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)];
+    [customFromDate, customToDate].forEach((v) => {
+      const d = v ? parseLocalDate(v) : null;
+      if (d) candidates.push(d);
+    });
+    return new Date(Math.min(...candidates.map((d) => d.getTime()))).toISOString();
+  }, [customFromDate, customToDate]);
+
+  /** Số liệu và danh sách đơn theo chi nhánh đang xem, server tính trên toàn bộ đơn */
+  const loadOrders = useCallback(async () => {
     try {
-      const [ordersRes, branchesRes, productsRes] = await Promise.all([
-        orderApi.getAllOrders({ limit: 1000 }).catch((e) => {
-          console.error("Lỗi tải danh sách đơn hàng:", e);
-          return { items: [], total: 0, page: 1, limit: 1000, totalPages: 1 };
-        }),
+      const [ordersRes, statsRes, dailyRes] = await Promise.all([
+        orderApi.getAllOrders({ limit: 200, statuses: "PENDING,CONFIRMED,PAID,DELIVERING", branchId: orderBranchId }),
+        orderApi.getOrderStats({ branchId: orderBranchId }),
+        orderApi.getDailyStats({ fromDate: statsFromDate, branchId: orderBranchId }),
+      ]);
+      setOrders(ordersRes.items);
+      setOrderStats(statsRes);
+      setDailyStats(dailyRes);
+    } catch (e) {
+      console.error("Lỗi tải số liệu đơn hàng:", e);
+      toast.error("Không tải được số liệu đơn hàng, vui lòng bấm Làm mới.");
+    }
+  }, [orderBranchId, statsFromDate]);
+
+  // Tải chi nhánh và tồn kho toàn hệ thống
+  const loadInventory = useCallback(async () => {
+    try {
+      const [branchesRes, productsRes] = await Promise.all([
         branchApi.getBranches().catch(() => []),
         productApi.getProducts().catch(() => []),
       ]);
 
-      setAllOrders(ordersRes.items || []);
       setBranches(branchesRes || []);
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -263,14 +288,32 @@ export function DashboardPage() {
       setAllLowStockItems(warnings);
     } catch (err) {
       console.error("Dashboard data load error:", err);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    await Promise.all([loadOrders(), loadInventory()]);
+    setLoading(false);
+  }, [loadOrders, loadInventory]);
+
+  // Lần đầu tải tất cả; đổi chi nhánh hoặc khoảng ngày thì chỉ tải lại số liệu đơn
+  const inventoryLoaded = useRef(false);
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    const tasks = [loadOrders()];
+    if (!inventoryLoaded.current) {
+      inventoryLoaded.current = true;
+      setLoading(true);
+      tasks.push(loadInventory());
+    }
+    Promise.all(tasks).then(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadOrders, loadInventory]);
 
   // Lọc dữ liệu theo Chi nhánh đã chọn hoặc theo vai trò Manager
   const activeBranchName = useMemo(() => {
@@ -284,16 +327,6 @@ export function DashboardPage() {
     }
     return "Toàn chuỗi hệ thống";
   }, [isManager, userBranchId, selectedBranchId, branches]);
-
-  const orders = useMemo(() => {
-    if (isManager && userBranchId) {
-      return allOrders.filter((o) => o.branch_id === userBranchId);
-    }
-    if (selectedBranchId !== "ALL") {
-      return allOrders.filter((o) => o.branch_id === selectedBranchId);
-    }
-    return allOrders;
-  }, [allOrders, isManager, userBranchId, selectedBranchId]);
 
   const lowStockItems = useMemo(() => {
     if (isManager && userBranchId) {
@@ -342,27 +375,17 @@ export function DashboardPage() {
   // Tính toán số liệu thống kê & biểu đồ theo kỳ đã chọn (100% dữ liệu thật, không số giả)
   const { statsList, chartPoints, periodSummary, chartTitle } = useMemo(() => {
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const startOfYesterday = startOfToday - 86400000;
+    const statByDate = new Map(dailyStats.map((d) => [d.date, d]));
+    const statOf = (d: Date): DailyOrderStat => {
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return statByDate.get(date) ?? { date, orders: 0, paidOrders: 0, revenue: 0 };
+    };
 
-    // 1. Thống kê hôm nay & hôm qua
-    const todayOrders = orders.filter((o) => new Date(o.created_at).getTime() >= startOfToday);
-    // DOANH THU THẬT: Chỉ tính từ các đơn đã có tiền (PAID, DELIVERING, SHIPPED)
-    const todayPaidOrders = todayOrders.filter((o) => isPaidStatus(o.status));
-    const todayPaidRevenue = todayPaidOrders.reduce(
-      (sum, o) => sum + (Number(o.total_amount) || 0),
-      0
-    );
-
-    const yesterdayOrders = orders.filter((o) => {
-      const t = new Date(o.created_at).getTime();
-      return t >= startOfYesterday && t < startOfToday;
-    });
-    const yesterdayPaidOrders = yesterdayOrders.filter((o) => isPaidStatus(o.status));
-    const yesterdayPaidRevenue = yesterdayPaidOrders.reduce(
-      (sum, o) => sum + (Number(o.total_amount) || 0),
-      0
-    );
+    // 1. Thống kê hôm nay & hôm qua. Doanh thu chỉ tính đơn đã có tiền (PAID, DELIVERING, SHIPPED)
+    const today = statOf(now);
+    const yesterday = statOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const todayPaidRevenue = today.revenue;
+    const yesterdayPaidRevenue = yesterday.revenue;
 
     // Tính trend thật (chỉ tính khi có số liệu hôm qua > 0)
     let revIsPositive: boolean | undefined = undefined;
@@ -372,16 +395,16 @@ export function DashboardPage() {
     }
 
     let orderIsPositive: boolean | undefined = undefined;
-    if (yesterdayOrders.length > 0) {
-      const diff = ((todayOrders.length - yesterdayOrders.length) / yesterdayOrders.length) * 100;
+    if (yesterday.orders > 0) {
+      const diff = ((today.orders - yesterday.orders) / yesterday.orders) * 100;
       orderIsPositive = diff >= 0;
     }
 
     // Đơn chờ xử lý (PENDING hoặc CONFIRMED)
-    const pendingCount = orders.filter((o) => o.status === "PENDING").length;
+    const pendingCount = orderStats?.PENDING ?? 0;
     // Chưa thanh toán = online chờ trả + COD đã xác nhận nhưng chưa thu tiền (FE #92)
-    const unpaidCount = orders.filter(isUnpaidOrder).length;
-    const confirmedCount = orders.filter((o) => o.status === "CONFIRMED").length;
+    const unpaidCount = orderStats?.UNPAID ?? 0;
+    const confirmedCount = orderStats?.CONFIRMED ?? 0;
     const totalProcessing = pendingCount + confirmedCount;
 
     // Tồn kho cảnh báo
@@ -391,8 +414,8 @@ export function DashboardPage() {
 
     const pct = (diff: number) => `${diff >= 0 ? "↑" : "↓"} ${Math.abs(diff).toFixed(0)}%`;
     const orderTrend =
-      yesterdayOrders.length > 0
-        ? pct(((todayOrders.length - yesterdayOrders.length) / yesterdayOrders.length) * 100)
+      yesterday.orders > 0
+        ? pct(((today.orders - yesterday.orders) / yesterday.orders) * 100)
         : "";
     const revTrend =
       yesterdayPaidRevenue > 0
@@ -411,10 +434,10 @@ export function DashboardPage() {
     }> = [
       {
         name: "Đơn hôm nay",
-        value: `${todayOrders.length}`,
+        value: `${today.orders}`,
         trend: orderTrend,
         isPositive: orderIsPositive,
-        sub: orderTrend ? "so với hôm qua" : `Hôm qua ${yesterdayOrders.length} đơn`,
+        sub: orderTrend ? "so với hôm qua" : `Hôm qua ${yesterday.orders} đơn`,
         href: "/admin/orders",
         tone: "default",
         icon: ShoppingBag,
@@ -437,7 +460,7 @@ export function DashboardPage() {
               value: formatCurrency(todayPaidRevenue),
               trend: revTrend,
               isPositive: revIsPositive,
-              sub: revTrend ? "so với hôm qua" : `${todayPaidOrders.length} đơn đã thu tiền`,
+              sub: revTrend ? "so với hôm qua" : `${today.paidOrders} đơn đã thu tiền`,
               tone: "info" as const,
               icon: DollarSign,
             },
@@ -469,16 +492,7 @@ export function DashboardPage() {
       titleStr = metricView === "revenue" ? "Doanh thu 7 ngày qua" : "Số đơn 7 ngày qua";
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const startDay = d.getTime();
-        const endDay = startDay + 86400000;
-
-        const dayOrders = orders.filter((o) => {
-          const t = new Date(o.created_at).getTime();
-          return t >= startDay && t < endDay;
-        });
-
-        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
-        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const day = statOf(d);
 
         const dayName = i === 0 ? "Hôm nay" : dayNames[d.getDay()];
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -487,25 +501,16 @@ export function DashboardPage() {
           label: `${dayName} (${dateStr})`,
           shortLabel: dayName,
           date: dateStr,
-          revenue: dayRev,
-          orders: dayOrders.length,
-          paidOrders: paidDayOrders.length,
+          revenue: day.revenue,
+          orders: day.orders,
+          paidOrders: day.paidOrders,
         });
       }
     } else if (period === "30_DAYS") {
       titleStr = metricView === "revenue" ? "Doanh thu 30 ngày qua" : "Số đơn 30 ngày qua";
       for (let i = 29; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-        const startDay = d.getTime();
-        const endDay = startDay + 86400000;
-
-        const dayOrders = orders.filter((o) => {
-          const t = new Date(o.created_at).getTime();
-          return t >= startDay && t < endDay;
-        });
-
-        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
-        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const day = statOf(d);
 
         const dateStr = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 
@@ -513,9 +518,9 @@ export function DashboardPage() {
           label: `Ngày ${dateStr}`,
           shortLabel: dateStr,
           date: dateStr,
-          revenue: dayRev,
-          orders: dayOrders.length,
-          paidOrders: paidDayOrders.length,
+          revenue: day.revenue,
+          orders: day.orders,
+          paidOrders: day.paidOrders,
         });
       }
     } else if (period === "MONTH") {
@@ -526,21 +531,17 @@ export function DashboardPage() {
           : `Số đơn 12 tháng năm ${curYear}`;
 
       for (let m = 0; m < 12; m++) {
-        const monthOrders = orders.filter((o) => {
-          const d = new Date(o.created_at);
-          return d.getFullYear() === curYear && d.getMonth() === m;
-        });
-
-        const paidMonthOrders = monthOrders.filter((o) => isPaidStatus(o.status));
-        const monthRev = paidMonthOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const prefix = `${curYear}-${String(m + 1).padStart(2, "0")}-`;
+        const month = dailyStats.filter((d) => d.date.startsWith(prefix));
+        const sumOf = (key: "revenue" | "orders" | "paidOrders") => month.reduce((sum, d) => sum + d[key], 0);
 
         points.push({
           label: `Tháng ${m + 1}/${curYear}`,
           shortLabel: `T${m + 1}`,
           date: `T${m + 1}`,
-          revenue: monthRev,
-          orders: monthOrders.length,
-          paidOrders: paidMonthOrders.length,
+          revenue: sumOf("revenue"),
+          orders: sumOf("orders"),
+          paidOrders: sumOf("paidOrders"),
         });
       }
     } else if (period === "CUSTOM") {
@@ -565,25 +566,16 @@ export function DashboardPage() {
 
       for (let i = 0; i < diffDays; i++) {
         const cur = new Date(fromObj.getFullYear(), fromObj.getMonth(), fromObj.getDate() + i);
-        const startDay = cur.getTime();
-        const endDay = startDay + 86400000;
-
-        const dayOrders = orders.filter((o) => {
-          const t = new Date(o.created_at).getTime();
-          return t >= startDay && t < endDay;
-        });
-
-        const paidDayOrders = dayOrders.filter((o) => isPaidStatus(o.status));
-        const dayRev = paidDayOrders.reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0);
+        const day = statOf(cur);
         const dateStr = `${String(cur.getDate()).padStart(2, "0")}/${String(cur.getMonth() + 1).padStart(2, "0")}`;
 
         points.push({
           label: `Ngày ${formatDateDMY(cur)}`,
           shortLabel: dateStr,
           date: dateStr,
-          revenue: dayRev,
-          orders: dayOrders.length,
-          paidOrders: paidDayOrders.length,
+          revenue: day.revenue,
+          orders: day.orders,
+          paidOrders: day.paidOrders,
         });
       }
     }
@@ -605,7 +597,7 @@ export function DashboardPage() {
       },
       chartTitle: titleStr,
     };
-  }, [orders, lowStockItems, period, customFromDate, customToDate, metricView, canViewReports]);
+  }, [dailyStats, orderStats, lowStockItems, period, customFromDate, customToDate, metricView, canViewReports]);
 
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
 
@@ -1227,7 +1219,7 @@ export function DashboardPage() {
                               const params = new URLSearchParams();
                               if (branch?.id) params.set("branchId", branch.id);
                               if (item.productId) params.set("productId", item.productId);
-                              navigate(`/admin/inventory/restock?${params.toString()}`);
+                              navigate(`/admin/inventory/restock?${params.toString()}`, { state: { from: "/admin" } });
                             }}
                             className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-foreground bg-surface-soft border border-border hover:bg-primary hover:text-white hover:border-primary transition-colors"
                           >
@@ -1264,7 +1256,7 @@ export function DashboardPage() {
         branchName={selectedDetailOrder ? branchNameOf(selectedDetailOrder.branch_id) : undefined}
         isUpdatingStatus={Boolean(isUpdatingStatusId)}
         onUpdateStatus={async (orderId, targetStatus) => {
-          const target = allOrders.find((o) => o.id === orderId) || selectedDetailOrder;
+          const target = orders.find((o) => o.id === orderId) || selectedDetailOrder;
           if (!target) return;
           setIsUpdatingStatusId(orderId);
           try {

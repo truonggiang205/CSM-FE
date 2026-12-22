@@ -106,11 +106,11 @@ export interface SpinPrize {
   label: string;
   subLabel: string;
   icon: string;
-  weight: number;
   color: string;
   textColor: string;
   accentBg: string;
   isWinning: boolean;
+  /** Mã thưởng riêng do server cấp khi trúng */
   code?: string;
 }
 
@@ -120,55 +120,46 @@ export const SPIN_PRIZES: SpinPrize[] = [
     label: "Voucher 10K",
     subLabel: "Đơn từ 50.000₫",
     icon: "🎟️",
-    weight: 25,
     color: "#E8F5E9",
     textColor: "#2E7D32",
     accentBg: "bg-emerald-500",
     isWinning: true,
-    code: "CSM10K",
   },
   {
     id: "prize-topping",
     label: "Free Topping",
-    subLabel: "Thêm trân châu/thạch",
+    subLabel: "Giảm 10.000₫ cho đơn từ 50.000₫",
     icon: "🧋",
-    weight: 25,
     color: "#FFF3E0",
     textColor: "#E65100",
     accentBg: "bg-amber-500",
     isWinning: true,
-    code: "TOPPINGFREE",
   },
   {
     id: "prize-drink15",
     label: "Giảm 15% Nước",
-    subLabel: "Áp dụng cho đồ uống",
+    subLabel: "Cho đơn từ 50.000₫",
     icon: "🥤",
-    weight: 20,
     color: "#E3F2FD",
     textColor: "#1565C0",
     accentBg: "bg-sky-500",
     isWinning: true,
-    code: "DRINK15",
   },
   {
     id: "prize-freeship",
     label: "Freeship Đơn",
-    subLabel: "Đơn từ 99.000₫",
+    subLabel: "Đơn từ 50.000₫",
     icon: "🚚",
-    weight: 15,
     color: "#F3E5F5",
     textColor: "#6A1B9A",
     accentBg: "bg-purple-500",
     isWinning: true,
-    code: "FREESHIP99",
   },
   {
     id: "prize-luck",
     label: "Chúc May Mắn",
     subLabel: "Hẹn gặp lại ngày mai",
     icon: "🍀",
-    weight: 10,
     color: "#FFFDE7",
     textColor: "#F57F17",
     accentBg: "bg-yellow-500",
@@ -179,11 +170,9 @@ export const SPIN_PRIZES: SpinPrize[] = [
     label: "Voucher 20K",
     subLabel: "Giải đặc biệt hôm nay",
     icon: "🎁",
-    weight: 5,
     color: "#FFEBEE",
     textColor: "#C62828",
     accentBg: "bg-rose-500",
     isWinning: true,
-    code: "CSM20KSPECIAL",
   },
 ];

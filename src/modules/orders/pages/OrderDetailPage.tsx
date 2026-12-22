@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { getOrderAmounts } from "../../../lib/orderAmounts";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
+import { DeliveryInfo } from "../components/DeliveryInfo";
 import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { Button } from "../../../components/ui/Button";
@@ -37,6 +39,8 @@ export function OrderDetailPage() {
       toast.success("Thanh toán VNPay thành công! Cửa hàng sẽ chuẩn bị đơn cho bạn.");
     } else if (paymentResult === "failed") {
       toast.error("Giao dịch VNPay chưa thành công hoặc đã bị huỷ. Bạn có thể bấm \"Thanh toán lại\".");
+    } else if (paymentResult === "refund") {
+      toast.error("Đã nhận tiền nhưng đơn hàng đã huỷ trước đó. Cửa hàng sẽ hoàn lại tiền cho bạn.");
     } else if (paymentResult === "invalid") {
       toast.error("Không xác thực được kết quả từ VNPay (sai chữ ký). Đơn hàng chưa được ghi nhận thanh toán.");
     } else {
@@ -270,6 +274,7 @@ export function OrderDetailPage() {
     );
   }
 
+  const { subtotal, discount, shippingFee } = getOrderAmounts(order);
   const isCancelled = order.status === "CANCELLED";
   const canCancel = order.status === "PENDING";
   const canRetryPayment = order.payment_method !== "COD" && order.status === "PENDING";
@@ -377,13 +382,9 @@ export function OrderDetailPage() {
               <span>Chi nhánh xử lý: <b>{branch?.name || order.branch_id}</b></span>
             </div>
             {branch?.address && <p className="text-muted text-xs pl-6">{branch.address}</p>}
-            <p className="text-muted text-xs pl-6">
-              Người đặt:{" "}
-              <span className="font-semibold text-foreground">
-                {currentUser?.fullName || currentUser?.name || currentUser?.email || "Bạn"}
-              </span>
-              {currentUser?.phone ? <> · {currentUser.phone}</> : null}
-            </p>
+            <div className="pt-1.5">
+              <DeliveryInfo order={order} />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -395,7 +396,9 @@ export function OrderDetailPage() {
             <p className="text-muted text-xs pl-6">
               {order.payment_method === "COD"
                 ? "Thanh toán bằng tiền mặt khi nhận hàng tại cửa hàng/shipper."
-                : "Thanh toán qua cổng trực tuyến mô phỏng CSM Payment Gateway."}
+                : order.payment_method === "ATM"
+                  ? "Thanh toán qua cổng VNPay (môi trường thử nghiệm)."
+                  : "Thanh toán qua cổng mô phỏng của CSM."}
             </p>
           </div>
         </div>
@@ -407,16 +410,16 @@ export function OrderDetailPage() {
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-surface-soft text-[11px] font-semibold text-muted uppercase border-b border-border">
                 <tr>
-                  <th className="px-5 py-3.5">Sản phẩm</th>
-                  <th className="px-5 py-3.5 text-center">Đơn giá</th>
-                  <th className="px-5 py-3.5 text-center">Số lượng</th>
-                  <th className="px-5 py-3.5 text-right">Thành tiền</th>
+                  <th className="px-3 sm:px-5 py-3.5">Sản phẩm</th>
+                  <th className="hidden sm:table-cell px-5 py-3.5 text-center">Đơn giá</th>
+                  <th className="px-3 sm:px-5 py-3.5 text-center">Số lượng</th>
+                  <th className="px-3 sm:px-5 py-3.5 text-right">Thành tiền</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {order.items.map((item) => (
                   <tr key={item.id} className="hover:bg-surface-soft/40 transition-colors">
-                    <td className="px-5 py-4 font-semibold text-foreground">
+                    <td className="px-3 sm:px-5 py-4 font-semibold text-foreground">
                       <div className="flex items-start gap-2.5">
                         <span className="w-7 h-7 rounded-lg bg-primary-tint/60 text-primary flex items-center justify-center text-xs shrink-0">
                           {item.item_type === "COMBO" ? "🎁" : "☕"}
@@ -430,6 +433,7 @@ export function OrderDetailPage() {
                             )}
                             <span>{item.product_name_snapshot}</span>
                           </div>
+                          <p className="sm:hidden text-[11px] font-normal text-muted mt-0.5">{formatCurrency(item.price_snapshot)}</p>
                           {item.item_type === "COMBO" && item.combo_items_snapshot && item.combo_items_snapshot.length > 0 && (
                             <p className="text-[11px] font-normal text-muted mt-0.5">
                               Gồm: {item.combo_items_snapshot.map((ci) => `${ci.quantity}x ${ci.productName}`).join(" + ")}
@@ -438,61 +442,44 @@ export function OrderDetailPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-center text-muted font-medium">
+                    <td className="hidden sm:table-cell px-5 py-4 text-center text-muted font-medium">
                       {formatCurrency(item.price_snapshot)}
                     </td>
-                    <td className="px-5 py-4 text-center font-bold text-foreground">
+                    <td className="px-3 sm:px-5 py-4 text-center font-bold text-foreground">
                       x{item.quantity}
                     </td>
-                    <td className="px-5 py-4 text-right font-extrabold text-primary-dark">
+                    <td className="px-3 sm:px-5 py-4 text-right font-extrabold text-primary-dark">
                       {formatCurrency(item.price_snapshot * item.quantity)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-surface-soft/50 font-bold border-t border-border">
-                {Number(order.discount_amount) > 0 ? (
-                  <>
-                    <tr className="border-b border-border/40">
-                      <td colSpan={3} className="px-5 py-3 text-right text-muted text-xs font-normal">
-                        Tạm tính hàng hóa:
-                      </td>
-                      <td className="px-5 py-3 text-right text-xs font-semibold text-foreground">
-                        {formatCurrency(Number(order.subtotal_amount) || order.items.reduce((s, i) => s + i.price_snapshot * i.quantity, 0))}
-                      </td>
-                    </tr>
-                    <tr className="border-b border-border/40 text-emerald-600 bg-emerald-500/5">
-                      <td colSpan={3} className="px-5 py-3 text-right text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-semibold">
-                          <Tag className="w-3.5 h-3.5" />
-                          Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}:
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-right text-xs font-bold font-mono">
-                        -{formatCurrency(Number(order.discount_amount))}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td colSpan={3} className="px-5 py-4 text-right text-foreground text-xs">
-                        Tổng thanh toán:
-                      </td>
-                      <td className="px-5 py-4 text-right text-base font-extrabold text-primary-dark">
-                        {formatCurrency(order.total_amount)}
-                      </td>
-                    </tr>
-                  </>
-                ) : (
-                  <tr>
-                    <td colSpan={3} className="px-5 py-4 text-right text-muted text-xs">
-                      Tổng cộng:
-                    </td>
-                    <td className="px-5 py-4 text-right text-base font-extrabold text-primary-dark">
-                      {formatCurrency(order.total_amount)}
-                    </td>
-                  </tr>
-                )}
-              </tfoot>
             </table>
+            <dl className="bg-surface-soft/50 border-t border-border px-3 sm:px-5 py-3.5 space-y-2.5 text-xs">
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Tạm tính hàng hóa</dt>
+                <dd className="font-semibold text-foreground tabular-nums">{formatCurrency(subtotal)}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-muted">Phí giao hàng</dt>
+                <dd className="font-semibold text-foreground tabular-nums">
+                  {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
+                </dd>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between gap-3 font-semibold text-success-dark">
+                  <dt className="inline-flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5" />
+                    Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}
+                  </dt>
+                  <dd className="tabular-nums">-{formatCurrency(discount)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between items-center gap-3 pt-2.5 border-t border-border/60 font-bold">
+                <dt className="text-foreground">Tổng thanh toán</dt>
+                <dd className="text-base font-extrabold text-primary-dark tabular-nums">{formatCurrency(order.total_amount)}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 

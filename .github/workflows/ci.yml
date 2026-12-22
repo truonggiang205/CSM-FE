@@ -18,6 +18,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Kiểm tra thư viện chạy thật có lỗ hổng mức cao
+        run: npm audit --omit=dev --audit-level=high
       - name: ESLint
         run: npx eslint . --format stylish | tee eslint-report.txt
       - name: Typecheck + production build

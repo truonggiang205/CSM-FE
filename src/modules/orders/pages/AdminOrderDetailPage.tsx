@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getOrderAmounts } from "../../../lib/orderAmounts";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -34,6 +35,8 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { DeliveryInfo } from "../components/DeliveryInfo";
+import { PaymentTransactions } from "../components/PaymentTransactions";
 import { DeliveryProofDialog, DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 
@@ -182,11 +185,7 @@ export function AdminOrderDetailPage() {
   }
 
   const items = order.items || [];
-  const subtotal =
-    Number(order.subtotal_amount) ||
-    items.reduce((sum, item) => sum + (Number(item.price_snapshot) || 0) * (Number(item.quantity) || 1), 0);
-  const discountAmount = Number(order.discount_amount) || 0;
-  const totalAmount = Number(order.total_amount) || 0;
+  const { subtotal, discount: discountAmount, total: totalAmount, shippingFee } = getOrderAmounts(order);
 
   return (
     <div className="space-y-5">
@@ -285,6 +284,12 @@ export function AdminOrderDetailPage() {
               <div className="flex justify-between text-muted">
                 <span>Tạm tính tiền hàng</span>
                 <span className="font-semibold text-foreground tabular-nums">{formatCurrency(subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>Phí giao hàng</span>
+                <span className="font-semibold text-foreground tabular-nums">
+                  {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
+                </span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-success-dark font-medium">
@@ -444,6 +449,18 @@ export function AdminOrderDetailPage() {
               </div>
             </div>
           </Card>
+
+          <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Giao đến</h2>
+            <DeliveryInfo order={order} />
+          </Card>
+
+          {order.payment_method !== "COD" && (
+            <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3">
+              <h2 className="text-sm font-semibold text-foreground">Giao dịch online</h2>
+              <PaymentTransactions orderId={order.id} orderStatus={order.status} canRefund={canCancelPaid} />
+            </Card>
+          )}
 
           <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3 text-xs">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">

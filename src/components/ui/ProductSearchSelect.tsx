@@ -2,6 +2,7 @@ import * as React from "react";
 import { Search, ChevronDown, Check, X } from "lucide-react";
 
 import { cn } from "../../lib/utils";
+import { normalizeVietnamese } from "../../lib/text";
 
 export interface ProductOption {
   id: string;
@@ -37,13 +38,6 @@ export interface ProductSearchSelectProps {
   /** Cho phép bấm X để bỏ chọn (mặc định có). */
   clearable?: boolean;
 }
-
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/g, "d");
 
 /**
  * Ô chọn sản phẩm có tìm kiếm: gõ tên hoặc mã SKU để lọc (không phân biệt dấu),
@@ -82,13 +76,13 @@ export function ProductSearchSelect({
   }, [open]);
 
   const filtered = React.useMemo(() => {
-    const q = normalize(query.trim());
+    const q = normalizeVietnamese(query.trim());
     const list = q
       ? options.filter(
           (o) =>
-            normalize(o.name).includes(q) ||
-            normalize(o.sku || "").includes(q) ||
-            normalize(o.subtitle || "").includes(q)
+            normalizeVietnamese(o.name).includes(q) ||
+            normalizeVietnamese(o.sku || "").includes(q) ||
+            normalizeVietnamese(o.subtitle || "").includes(q)
         )
       : options;
     return list.slice(0, limit);

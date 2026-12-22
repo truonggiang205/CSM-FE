@@ -349,7 +349,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
           <div className="text-xl sm:text-2xl font-black text-warning-dark">
             {loading ? <Skeleton className="h-7 w-14" /> : statusCounts.UNPAID.toLocaleString("vi-VN")}
           </div>
-          <p className="text-[11px] text-warning-dark/80 leading-tight">Online chờ trả + COD chưa thu</p>
+          <p className="text-[11px] text-warning-dark leading-tight">Online chờ trả + COD chưa thu</p>
         </Card>
 
         <Card className="p-4 sm:p-5 border border-info/30 shadow-card bg-info-pastel/30 rounded-3xl space-y-1">

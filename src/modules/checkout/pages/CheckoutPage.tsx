@@ -31,13 +31,19 @@ import { ProductImage } from "../../../components/ui/ProductImage";
 import { useCartLimits } from "../../../hooks/useCartLimits";
 import { useStoreSettings } from "../../../hooks/useStoreSettings";
 import { computeShippingFee } from "../../../api/settingsApi";
+import { isValidPhone, normalizePhone } from "../../../lib/phone";
 
+
+
+/** crypto.randomUUID chỉ có trên HTTPS/localhost nên dùng getRandomValues để chạy được cả khi mở bằng địa chỉ IP */
+const newIdempotencyKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
 export function CheckoutPage() {
   const { items, clearCart } = useCartStore();
   // Tổng tiền tính giống server: phần vượt suất Giờ Vàng tính giá gốc
   const { totalPrice: cartTotal, hasStockProblem } = useCartLimits();
-  const { selectedBranch } = useBranchStore();
+  const { selectedBranch, openModal: openBranchModal } = useBranchStore();
   const { settings: storeSettings } = useStoreSettings();
   const { isAuthenticated, user } = useAuthStore();
   const navigate = useNavigate();
@@ -61,6 +67,8 @@ export function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [createdOrderId, setCreatedOrderId] = useState("");
+  // Mã chống đặt trùng: giữ nguyên khi khách bấm lại với cùng nội dung đơn, đổi nội dung thì sinh mã mới
+  const checkoutAttempt = React.useRef<{ fingerprint: string; key: string } | null>(null);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("vi-VN", {
@@ -184,19 +192,31 @@ export function CheckoutPage() {
       return;
     }
 
+    if (!recipientName.trim() || !shippingAddress.trim()) {
+      setErrorMessage("Vui lòng nhập đầy đủ họ tên và địa chỉ giao hàng.");
+      return;
+    }
+    if (!isValidPhone(recipientPhone)) {
+      setErrorMessage("Số điện thoại nhận hàng chưa đúng, ví dụ 0912345678.");
+      return;
+    }
+    if (!selectedBranch) {
+      setErrorMessage("Vui lòng chọn chi nhánh phục vụ đơn hàng.");
+      openBranchModal();
+      return;
+    }
+
     setStep(2);
   };
 
   // Hoàn tất đặt hàng qua Backend API (TUYỆT ĐỐI KHÔNG GỬI GIÁ)
   const handleCompleteOrder = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || !selectedBranch) return;
 
     setErrorMessage("");
     setIsSubmitting(true);
 
     try {
-      const branchId = selectedBranch?.id || "br-01";
-      const fullAddress = shippingAddress.trim() + (orderNotes.trim() ? ` (Ghi chú: ${orderNotes.trim()})` : "");
 
       const regularItems = items
         .filter((i) => i.itemType !== "COMBO")
@@ -213,15 +233,22 @@ export function CheckoutPage() {
         }));
 
       const orderPayload: CreateOrderPayload = {
-        branchId,
+        branchId: selectedBranch.id,
         items: regularItems,
         combos: comboItems.length > 0 ? comboItems : undefined,
-        shippingAddress: fullAddress || "Tại quầy / Địa chỉ khách cung cấp",
+        shippingAddress: shippingAddress.trim(),
+        recipientName: recipientName.trim(),
+        recipientPhone: normalizePhone(recipientPhone),
+        note: orderNotes.trim() || undefined,
         paymentMethod,
         voucherCode: appliedDiscount > 0 ? voucherCode.trim().toUpperCase() : undefined,
       };
 
-      const res = await orderApi.createOrder(orderPayload);
+      const fingerprint = JSON.stringify(orderPayload);
+      if (checkoutAttempt.current?.fingerprint !== fingerprint) {
+        checkoutAttempt.current = { fingerprint, key: newIdempotencyKey() };
+      }
+      const res = await orderApi.createOrder(orderPayload, checkoutAttempt.current.key);
 
       // Xoá giỏ hàng CHỈ SAU KHI tạo đơn thành công
       clearCart();
@@ -244,6 +271,11 @@ export function CheckoutPage() {
       let rawMsg = err.response?.data?.message || err.message || "Lỗi tạo đơn hàng";
       if (Array.isArray(rawMsg)) {
         rawMsg = rawMsg.join(", ");
+      }
+      if (!err.response) {
+        // Mất mạng hoặc hết giờ chờ: đơn có thể đã tạo, bấm lại sẽ dùng cùng mã nên không bị đặt hai lần
+        setErrorMessage("Chưa nhận được phản hồi từ máy chủ. Bạn bấm \"Xác nhận đặt hàng\" lại nhé, đơn sẽ không bị tạo hai lần.");
+        return;
       }
 
       if (
@@ -355,6 +387,8 @@ export function CheckoutPage() {
                 <Input
                   id="checkout-name"
                   required
+                  maxLength={100}
+                  autoComplete="name"
                   placeholder="Ví dụ: Nguyễn Văn A"
                   className="rounded-2xl bg-surface-soft text-xs"
                   value={recipientName}
@@ -370,6 +404,8 @@ export function CheckoutPage() {
                   id="checkout-phone"
                   type="tel"
                   required
+                  maxLength={16}
+                  autoComplete="tel"
                   placeholder="Ví dụ: 0912345678"
                   className="rounded-2xl bg-surface-soft text-xs"
                   value={recipientPhone}
@@ -384,6 +420,8 @@ export function CheckoutPage() {
                 <Input
                   id="checkout-address"
                   required
+                  maxLength={255}
+                  autoComplete="street-address"
                   placeholder="Số nhà, tên đường, toà nhà, phường/xã..."
                   className="rounded-2xl bg-surface-soft text-xs"
                   value={shippingAddress}
@@ -397,6 +435,7 @@ export function CheckoutPage() {
                 </Label>
                 <Input
                   id="checkout-notes"
+                  maxLength={255}
                   placeholder="Ví dụ: Giao lên lầu 3, gọi trước khi đến..."
                   className="rounded-2xl bg-surface-soft text-xs"
                   value={orderNotes}
@@ -408,7 +447,11 @@ export function CheckoutPage() {
               <div className="p-3.5 rounded-2xl bg-primary-tint/50 border border-primary/20 text-xs text-primary-dark flex items-center justify-between">
                 <span>Chi nhánh phục vụ đơn:</span>
                 <span className="font-bold text-foreground">
-                  {selectedBranch?.name || "Chi nhánh Quận 1 (br-01)"}
+                  {selectedBranch?.name || (
+                    <button type="button" onClick={openBranchModal} className="text-primary-dark underline">
+                      Chọn chi nhánh
+                    </button>
+                  )}
                 </span>
               </div>
 
