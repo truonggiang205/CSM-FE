@@ -10,9 +10,10 @@ import { useCartToastStore } from "../../../store/useCartToastStore";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { ComboCard, resolveComboMetrics } from "./ComboCard";
-import { Pagination, paginate } from "../../../components/ui/Pagination";
+import { LoadMoreBar } from "../../../components/ui/LoadMoreBar";
 
-const PAGE_SIZE = 6;
+const INITIAL_COUNT = 8;
+const LOAD_MORE_STEP = 8;
 
 interface ComboCatalogProps {
   showSearchBar?: boolean;
@@ -24,7 +25,7 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
   const { showToast } = useCartToastStore();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [page, setPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_COUNT);
 
   const { data: combos = [], isLoading: isLoadingCombos } = useQuery({
     queryKey: ["public-combos"],
@@ -100,7 +101,7 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
-                setPage(1);
+                setVisibleCount(INITIAL_COUNT);
               }}
               className="pl-10 rounded-2xl bg-surface text-xs"
             />
@@ -109,8 +110,8 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
       )}
 
       {isLoadingCombos ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {[1, 2, 3].map((idx) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6">
+          {[1, 2, 3, 4].map((idx) => (
             <div key={idx} className="h-96 bg-surface-soft rounded-3xl border border-border/60 animate-pulse" />
           ))}
         </div>
@@ -134,8 +135,8 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
         </div>
       ) : (
         <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {paginate(filteredCombos, page, PAGE_SIZE).map((combo) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6 items-stretch">
+          {filteredCombos.slice(0, visibleCount).map((combo) => (
             <ComboCard
               key={combo.id}
               combo={combo}
@@ -146,15 +147,15 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
             />
           ))}
         </div>
-        <Pagination
-          page={page}
-          pageSize={PAGE_SIZE}
+        <LoadMoreBar
+          shown={Math.min(visibleCount, filteredCombos.length)}
           total={filteredCombos.length}
-          onPageChange={(p) => {
-            setPage(p);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          unit="combo"
+          onLoadMore={() => setVisibleCount((prev) => prev + LOAD_MORE_STEP)}
+          onCollapse={
+            visibleCount > INITIAL_COUNT && filteredCombos.length > INITIAL_COUNT
+              ? () => setVisibleCount(INITIAL_COUNT)
+              : undefined
+          }
         />
         </div>
       )}

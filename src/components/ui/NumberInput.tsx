@@ -24,6 +24,19 @@ const formatDisplay = (value: number | null | undefined, thousandSeparator: bool
   return thousandSeparator ? new Intl.NumberFormat("vi-VN").format(value) : String(value);
 };
 
+/** Tìm vị trí con trỏ tương ứng sau khi đi qua đúng `digitCount` chữ số trong chuỗi đã format. */
+function findCaretIndexForDigits(formatted: string, digitCount: number): number {
+  if (digitCount <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/\d/.test(formatted[i])) {
+      seen++;
+      if (seen === digitCount) return i + 1;
+    }
+  }
+  return formatted.length;
+}
+
 /**
  * Ô nhập số nguyên không âm.
  *
@@ -31,7 +44,7 @@ const formatDisplay = (value: number | null | undefined, thousandSeparator: bool
  * - Cho phép xoá trống mà không tự điền lại "0" (lỗi hiện "00" khi xoá rồi gõ lại).
  * - Tự bỏ các số 0 thừa ở đầu ("0050" → "50").
  * - Bỏ qua mọi ký tự không phải chữ số, nên gõ/spam chữ không làm ô bị "đơ".
- * - Giới hạn số chữ số để không nhập được số quá dài.
+ * - Giữ nguyên vị trí con trỏ khi định dạng dấu chấm hàng nghìn và cho phép Backspace/Delete mượt qua dấu chấm.
  */
 export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
   (
@@ -46,39 +59,115 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       wrapperClassName,
       onBlur,
       onFocus,
+      onKeyDown,
       ...props
     },
     ref
   ) => {
+    const innerRef = React.useRef<HTMLInputElement | null>(null);
+    const pendingCaretRef = React.useRef<number | null>(null);
+
     const [draft, setDraft] = React.useState(() => formatDisplay(value, thousandSeparator));
     const [focused, setFocused] = React.useState(false);
+    // Ép render lại cả khi `draft` không đổi (gõ chữ, vượt maxDigits) để con trỏ không nhảy về cuối ô.
+    const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
+
+    const setMergedRef = React.useCallback(
+      (node: HTMLInputElement | null) => {
+        innerRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref]
+    );
 
     // Đồng bộ khi giá trị bị đổi từ bên ngoài (mở form sửa, reset form...) lúc ô không được focus.
     React.useEffect(() => {
       if (!focused) setDraft(formatDisplay(value, thousandSeparator));
     }, [value, thousandSeparator, focused]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const rawDigits = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-      const digits = typeof maxDigits === "number" ? rawDigits.slice(0, maxDigits) : rawDigits;
+    // Khôi phục vị trí con trỏ ngay sau lần render do người dùng gõ (chỉ chạy khi có vị trí đang chờ).
+    React.useLayoutEffect(() => {
+      if (pendingCaretRef.current !== null && innerRef.current) {
+        const pos = pendingCaretRef.current;
+        pendingCaretRef.current = null;
+        try {
+          innerRef.current.setSelectionRange(pos, pos);
+        } catch {
+          // ignore if input is not selectable
+        }
+      }
+    });
+
+    const applyDigits = (raw: string, digitsBeforeCaret: number) => {
+      forceRender();
+      const stripped = raw.replace(/\D/g, "");
+      const leadingZeros = stripped.match(/^0+(?=\d)/)?.[0].length ?? 0;
+      const normalized = stripped.slice(leadingZeros);
+      const digits = typeof maxDigits === "number" ? normalized.slice(0, maxDigits) : normalized;
+
       if (digits === "") {
+        pendingCaretRef.current = 0;
         setDraft("");
         onValueChange(null);
         return;
       }
+
       const num = Number(digits);
-      setDraft(formatDisplay(num, thousandSeparator));
+      const formatted = formatDisplay(num, thousandSeparator);
+      const adjustedDigitsBefore = Math.max(0, Math.min(digits.length, digitsBeforeCaret - leadingZeros));
+      pendingCaretRef.current = findCaretIndexForDigits(formatted, adjustedDigitsBefore);
+      setDraft(formatted);
       onValueChange(num);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      onKeyDown?.(e);
+      // Ô chỉ đọc vẫn nhận sự kiện phím, nên phải chặn để Backspace/Delete không sửa số đang hiển thị
+      if (e.defaultPrevented || !thousandSeparator || e.currentTarget.readOnly) return;
+
+      const el = e.currentTarget;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      if (start !== end) return;
+
+      // Khi bấm Backspace ngay sau dấu chấm phân tách (vd: "332.|000"), xoá chữ số đứng trước dấu chấm
+      if (e.key === "Backspace" && start >= 2 && draft[start - 1] === ".") {
+        e.preventDefault();
+        const nextRaw = draft.slice(0, start - 2) + draft.slice(start);
+        const digitsBefore = draft.slice(0, start - 2).replace(/\D/g, "").length;
+        applyDigits(nextRaw, digitsBefore);
+        return;
+      }
+
+      // Khi bấm Delete ngay trước dấu chấm phân tách (vd: "332|.000"), xoá chữ số đứng sau dấu chấm
+      if (e.key === "Delete" && start + 1 < draft.length && draft[start] === ".") {
+        e.preventDefault();
+        const nextRaw = draft.slice(0, start) + draft.slice(start + 2);
+        const digitsBefore = draft.slice(0, start).replace(/\D/g, "").length;
+        applyDigits(nextRaw, digitsBefore);
+      }
+    };
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const nextVal = e.target.value;
+      const caret = e.target.selectionStart ?? nextVal.length;
+      const digitsBeforeCaret = nextVal.slice(0, caret).replace(/\D/g, "").length;
+      applyDigits(nextVal, digitsBeforeCaret);
     };
 
     return (
       <div className={cn("relative", wrapperClassName)}>
         <input
-          ref={ref}
+          ref={setMergedRef}
           type="text"
           inputMode="numeric"
           autoComplete="off"
           value={draft}
+          onKeyDown={handleKeyDown}
           onChange={handleChange}
           onFocus={(e) => {
             setFocused(true);
