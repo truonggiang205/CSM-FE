@@ -62,7 +62,7 @@ export function HomePage() {
 
   // 4. Nội dung trang chủ do Admin/Manager tùy chỉnh (banner + khối sản phẩm nổi bật).
   //    Trả về null nếu Backend chưa sẵn sàng => các khối tự dùng nội dung mặc định.
-  const { data: storefront } = useStorefront();
+  const { data: storefront, isLoading: isLoadingStorefront } = useStorefront();
   const orderedBlocks = (storefront?.layout || DEFAULT_HOME_LAYOUT).filter((b) => b.visible);
 
   // Map product_id & sku -> available stock
@@ -396,7 +396,11 @@ export function HomePage() {
       {/* Real-time Hero Greeting with Parallax */}
       <section className="pt-5 pb-2 sm:pt-6 sm:pb-3 bg-gradient-to-b from-primary-tint/30 to-background">
         <div className="container mx-auto px-4 md:px-6">
-          <HeroGreeting />
+          <HeroGreeting
+            products={displayProducts}
+            greeting={storefront?.greeting}
+            isLoading={isLoadingStorefront}
+          />
         </div>
       </section>
 

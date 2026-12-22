@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import { MapPin, ChevronDown, Search, LocateFixed, Check, X, Store } from "lucid
 import { branchApi } from "../../api/branchApi";
 import { useBranchStore } from "../../store/useBranchStore";
 import { Branch } from "../../types/branch";
+import { distanceKm, formatDistance, getCurrentPosition, getLocationErrorMessage } from "../../lib/geo";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 
@@ -15,6 +16,8 @@ export function BranchSelector() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isLocating, setIsLocating] = useState(false);
   const [locationNote, setLocationNote] = useState<string | null>(null);
+
+  const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
 
   const { data: branches = [], isLoading } = useQuery({
     queryKey: ["branches"],
@@ -34,59 +37,68 @@ export function BranchSelector() {
     }
   }, [isAuthPage, selectedBranch, branches, openModal, setBranch]);
 
-  // Lọc chi nhánh theo từ khóa tìm kiếm
-  const filteredBranches = branches.filter((b) => {
-    const q = searchQuery.toLowerCase();
-    return b.name.toLowerCase().includes(q) || b.address.toLowerCase().includes(q);
-  });
+  // Chi nhánh đã lưu ở lần trước nay ngừng hoạt động: chuyển sang chi nhánh khác và mời khách chọn lại
+  useEffect(() => {
+    if (selectedBranch && branches.length > 0 && !branches.some((b) => b.id === selectedBranch.id)) {
+      setBranch(branches[0]);
+      if (!isAuthPage) openModal();
+    }
+  }, [isAuthPage, selectedBranch, branches, openModal, setBranch]);
 
-  // Xử lý nút "Chọn chi nhánh gần nhất" bằng Geolocation & Backend Haversine
-  const handleSelectNearest = () => {
+  // Khoảng cách tới từng chi nhánh (chỉ có sau khi khách cho phép lấy vị trí)
+  const distances = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!position) return map;
+    for (const b of branches) {
+      if (b.latitude == null || b.longitude == null) continue;
+      map.set(b.id, distanceKm(position.lat, position.lng, Number(b.latitude), Number(b.longitude)));
+    }
+    return map;
+  }, [branches, position]);
+
+  // Lọc chi nhánh theo từ khóa tìm kiếm; có vị trí thì xếp gần trước
+  const filteredBranches = branches
+    .filter((b) => {
+      const q = searchQuery.toLowerCase();
+      return b.name.toLowerCase().includes(q) || b.address.toLowerCase().includes(q);
+    })
+    .sort((a, b) => (distances.get(a.id) ?? Infinity) - (distances.get(b.id) ?? Infinity) || 0);
+
+  // Nút "Chọn chi nhánh gần nhất": GPS của trình duyệt + Haversine ở Backend.
+  // Khi lỗi thì giữ nguyên chi nhánh khách đang chọn, không tự đổi sang chi nhánh khác.
+  const handleSelectNearest = async () => {
     if (!navigator.geolocation) {
-      setLocationNote("Trình duyệt không hỗ trợ Geolocation. Đã chọn chi nhánh mặc định.");
-      if (branches.length > 0) setBranch(branches[0]);
+      setLocationNote("Trình duyệt không hỗ trợ định vị. Vui lòng tự chọn chi nhánh bên dưới.");
       return;
     }
 
     setIsLocating(true);
     setLocationNote(null);
-
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        try {
-          const lat = position.coords.latitude;
-          const lng = position.coords.longitude;
-          const nearestBranch = await branchApi.getNearestBranch(lat, lng);
-
-          if (nearestBranch) {
-            setBranch(nearestBranch);
-            const distText = nearestBranch.distance_km !== undefined && nearestBranch.distance_km !== null
-              ? ` (khoảng cách: ~${nearestBranch.distance_km} km)`
+    try {
+      const { coords } = await getCurrentPosition();
+      setPosition({ lat: coords.latitude, lng: coords.longitude });
+      try {
+        const nearest = await branchApi.getNearestBranch(coords.latitude, coords.longitude);
+        setBranch(nearest);
+        openModal(); // setBranch đóng cửa sổ; mở lại để khách thấy kết quả và khoảng cách
+        if (nearest.distance_km == null) {
+          setLocationNote(`Các chi nhánh chưa có tọa độ nên tạm chọn ${nearest.name}.`);
+        } else {
+          const rough =
+            coords.accuracy > 1000
+              ? ` Vị trí thiết bị báo chỉ chính xác khoảng ${formatDistance(coords.accuracy / 1000)}, bạn kiểm tra lại giúp nhé.`
               : "";
-            setLocationNote(`Đã chọn chi nhánh gần nhất: ${nearestBranch.name}${distText}`);
-            setTimeout(() => {
-              closeModal();
-            }, 1500);
-          } else if (branches.length > 0) {
-            setBranch(branches[0]);
-          }
-        } catch (err: any) {
-          console.error("Lỗi khi tìm chi nhánh gần nhất:", err);
-          setLocationNote("Không thể lấy toạ độ từ máy chủ. Đã chọn chi nhánh mặc định.");
-          if (branches.length > 0) setBranch(branches[0]);
-        } finally {
-          setIsLocating(false);
+          setLocationNote(`Đã chọn ${nearest.name}, cách bạn khoảng ${formatDistance(nearest.distance_km)}.${rough}`);
         }
-      },
-      (error) => {
-        setIsLocating(false);
-        setLocationNote(`Không thể lấy vị trí GPS (${error.message}). Chọn chi nhánh mặc định.`);
-        if (branches.length > 0 && !selectedBranch) {
-          setBranch(branches[0]);
-        }
-      },
-      { timeout: 8000 }
-    );
+      } catch (err) {
+        console.error("Lỗi khi tìm chi nhánh gần nhất:", err);
+        setLocationNote("Chưa kết nối được máy chủ để tìm chi nhánh gần nhất. Vui lòng thử lại hoặc tự chọn bên dưới.");
+      }
+    } catch (err) {
+      setLocationNote(getLocationErrorMessage(err));
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const modalContent = (
@@ -155,7 +167,7 @@ export function BranchSelector() {
                   placeholder="Tìm theo tên quận hoặc địa chỉ..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9.5 rounded-2xl bg-surface-soft"
+                  className="pl-10 rounded-2xl bg-surface-soft"
                 />
               </div>
             </div>
@@ -196,6 +208,11 @@ export function BranchSelector() {
                           )}
                         </div>
                         <p className="text-xs text-muted line-clamp-1">{branch.address}</p>
+                        {distances.has(branch.id) && (
+                          <p className="text-[11px] font-semibold text-primary-dark" data-testid="branch-distance">
+                            Cách bạn khoảng {formatDistance(distances.get(branch.id)!)}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex-shrink-0">

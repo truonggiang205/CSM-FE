@@ -9,20 +9,23 @@ import {
   Megaphone,
   Rows3,
   Lock,
+  Clock,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { PageHeader } from "../../../components/admin/PageHeader";
 import { branchApi } from "../../../api/branchApi";
 import { GLOBAL_SCOPE, HOME_SECTION_TYPES, storefrontApi } from "../../../api/storefrontApi";
+import { GreetingManager } from "../components/GreetingManager";
 import { BannerManager } from "../components/BannerManager";
 import { SectionManager } from "../components/SectionManager";
 import { AnnouncementManager } from "../components/AnnouncementManager";
 import { LayoutManager } from "../components/LayoutManager";
 
-type Tab = "banners" | "sections" | "announcements" | "layout";
+type Tab = "greeting" | "banners" | "sections" | "announcements" | "layout";
 
 const TABS: { key: Tab; label: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { key: "greeting", label: "Banner chào", hint: "Lời chào và 4 sản phẩm đầu trang, theo khung giờ", icon: Clock },
   { key: "banners", label: "Banner", hint: "Slider, trang sản phẩm, giỏ hàng, popup", icon: ImageIcon },
   { key: "sections", label: "Khối sản phẩm", hint: "Giờ vàng, CSM Picks, Mới lên kệ", icon: LayoutGrid },
   { key: "announcements", label: "Thanh thông báo", hint: "Dòng chữ chạy trên cùng", icon: Megaphone },
@@ -34,7 +37,7 @@ export function AdminStorefrontPage() {
   const isAdmin = user?.role === "ADMIN";
   const managerBranchId = user?.branch_id || "";
 
-  const [tab, setTab] = useState<Tab>("banners");
+  const [tab, setTab] = useState<Tab>("greeting");
   const [scope, setScope] = useState<string>(isAdmin ? GLOBAL_SCOPE : managerBranchId);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -88,6 +91,7 @@ export function AdminStorefrontPage() {
   }
 
   const tabCount: Record<Tab, string | null> = {
+    greeting: null,
     banners: stats ? `${stats.banners}` : null,
     sections: stats ? `${stats.sections}/3` : null,
     announcements: stats ? `${stats.announcements}` : null,
@@ -186,6 +190,9 @@ export function AdminStorefrontPage() {
       </div>
 
       <div role="tabpanel">
+        {tab === "greeting" && (
+          <GreetingManager key={`g-${scope}`} scope={scope} isGlobalScope={scope === GLOBAL_SCOPE} onNotify={setToast} />
+        )}
         {tab === "banners" && <BannerManager key={`b-${scope}`} scope={scope} onNotify={setToast} />}
         {tab === "sections" && (
           <SectionManager key={`s-${scope}`} scope={scope} isGlobalScope={scope === GLOBAL_SCOPE} onNotify={setToast} />

@@ -101,6 +101,26 @@ export interface Announcement {
 
 export type AnnouncementInput = Partial<Omit<Announcement, "id">>;
 
+export type GreetingSlotKey = "MORNING" | "NOON" | "AFTERNOON" | "NIGHT";
+
+/** Banner chào của một khung giờ; trường trống = dùng nội dung mặc định. */
+export interface GreetingSlot {
+  key: GreetingSlotKey;
+  badge: string | null;
+  title: string | null;
+  subtitle: string | null;
+  cta_text: string | null;
+  cta_link: string | null;
+  items: { product_id: string; tag: string | null }[];
+}
+
+export interface GreetingConfig {
+  /** Cấu hình riêng của phạm vi (null nếu chưa có). */
+  slots: GreetingSlot[] | null;
+  /** Cấu hình toàn chuỗi mà chi nhánh đang dùng khi chưa có bản riêng. */
+  inherited_slots: GreetingSlot[] | null;
+}
+
 export type HomeBlockKey =
   | "QUICK_MEAL"
   | "FLASH_SALE"
@@ -146,6 +166,8 @@ export interface StorefrontHome {
   sections: Record<HomeSectionType, HomeSection | null>;
   /** null = dùng bố cục mặc định */
   layout: HomeLayoutBlock[] | null;
+  /** Banner chào theo khung giờ (null = nội dung mặc định). */
+  greeting: GreetingSlot[] | null;
 }
 
 export interface UpsertSectionInput {
@@ -202,6 +224,7 @@ export const storefrontApi = {
         announcements: list(data.announcements),
         sections: mapSections(data.sections),
         layout: Array.isArray(data.layout) && data.layout.length > 0 ? data.layout : null,
+        greeting: Array.isArray(data.greeting) ? data.greeting : null,
       };
     } catch (err) {
       console.warn("Backend /storefront/home chưa sẵn sàng, dùng nội dung trang chủ mặc định:", err);
@@ -271,6 +294,20 @@ export const storefrontApi = {
 
   deleteLayout: async (scope: string): Promise<void> => {
     await apiClient.delete("/storefront/layout", { params: { branchId: scope } });
+  },
+
+  getGreeting: async (scope: string): Promise<GreetingConfig> => {
+    const response = await apiClient.get<GreetingConfig>("/storefront/greeting", { params: { branchId: scope } });
+    return { slots: response.data?.slots ?? null, inherited_slots: response.data?.inherited_slots ?? null };
+  },
+
+  saveGreeting: async (scope: string, slots: GreetingSlot[]): Promise<GreetingConfig> => {
+    const response = await apiClient.put<GreetingConfig>("/storefront/greeting", { branch_id: scope, slots });
+    return { slots: response.data?.slots ?? slots, inherited_slots: null };
+  },
+
+  deleteGreeting: async (scope: string): Promise<void> => {
+    await apiClient.delete("/storefront/greeting", { params: { branchId: scope } });
   },
 
   uploadImage: async (file: File): Promise<string> => {
