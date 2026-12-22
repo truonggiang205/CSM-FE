@@ -513,7 +513,7 @@ export function AdminFlashSaleListPage() {
                     <React.Fragment key={camp.id}>
                       <tr
                         className={`hover:bg-surface-soft/50 transition-colors ${
-                          status === "SOLD_OUT" || status === "ENDED" ? "opacity-70" : ""
+                          status === "SOLD_OUT" || status === "ENDED" ? "bg-surface-soft/70" : ""
                         }`}
                       >
                         <td className="px-4 py-3">
