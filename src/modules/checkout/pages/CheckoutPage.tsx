@@ -31,12 +31,9 @@ import { ProductImage } from "../../../components/ui/ProductImage";
 import { useCartLimits } from "../../../hooks/useCartLimits";
 import { useStoreSettings } from "../../../hooks/useStoreSettings";
 import { computeShippingFee } from "../../../api/settingsApi";
+import { isValidPhone, normalizePhone } from "../../../lib/phone";
 
 
-/** Bỏ khoảng trắng, dấu chấm, gạch ngang khách hay gõ trong số điện thoại */
-const normalizePhone = (raw: string) => raw.replace(/[\s.-]/g, "");
-/** Cùng quy tắc với server: 0 hoặc +84, theo sau là 9 chữ số */
-const isValidPhone = (raw: string) => /^(0|\+84)\d{9}$/.test(normalizePhone(raw));
 
 /** crypto.randomUUID chỉ có trên HTTPS/localhost nên dùng getRandomValues để chạy được cả khi mở bằng địa chỉ IP */
 const newIdempotencyKey = () =>

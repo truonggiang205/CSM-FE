@@ -67,7 +67,9 @@ export function AdminProductListPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Bộ lọc từ URL
-  const searchQuery = searchParams.get("search") || "";
+  const urlSearch = searchParams.get("search") || "";
+  // Ô tìm kiếm giữ state riêng: URL được router cập nhật trễ một nhịp, nếu gắn thẳng vào input thì gõ nhanh sẽ rơi chữ.
+  const [searchQuery, setSearchQuery] = useState(urlSearch);
   const selectedCategory = searchParams.get("category") || "ALL";
   const rawStatus = searchParams.get("status");
   const statusFilter: StatusFilter = rawStatus === "ACTIVE" || rawStatus === "INACTIVE" ? rawStatus : "ALL";
@@ -112,6 +114,25 @@ export function AdminProductListPage() {
       next.delete("page");
     }
     setSearchParams(next, { replace: true });
+  };
+
+  // Ghi từ khoá lên URL sau khi ngừng gõ (giống trang Đơn hàng)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchQuery !== urlSearch) updateSearchParam("search", searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, searchParams]);
+
+  // URL đổi từ bên ngoài (bấm lại menu, quay lại trang) thì cập nhật ô tìm kiếm
+  useEffect(() => {
+    setSearchQuery(urlSearch);
+  }, [urlSearch]);
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   const formatPrice = (price: number) => {
@@ -396,14 +417,14 @@ export function AdminProductListPage() {
               type="text"
               placeholder="Tìm tên hoặc mã sản phẩm..."
               value={searchQuery}
-              onChange={(e) => updateSearchParam("search", e.target.value)}
+              onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 pr-9 rounded-xl text-xs h-10 bg-surface-soft"
               aria-label="Tìm kiếm sản phẩm"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => updateSearchParam("search", "")}
+                onClick={() => setSearchQuery("")}
                 className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted hover:text-foreground hover:bg-surface transition-colors cursor-pointer"
                 title="Xóa tìm kiếm"
                 aria-label="Xóa tìm kiếm"
@@ -437,7 +458,7 @@ export function AdminProductListPage() {
             variant="outline"
             size="sm"
             disabled={!searchQuery.trim() && selectedCategory === "ALL" && statusFilter === "ALL" && sortBy === "NAME_ASC"}
-            onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+            onClick={resetFilters}
             className="h-10 w-10 p-0 rounded-xl flex items-center justify-center shrink-0"
             aria-label="Đặt lại bộ lọc"
             title="Đặt lại bộ lọc"
@@ -518,7 +539,7 @@ export function AdminProductListPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+                          onClick={resetFilters}
                           className="mt-3 rounded-xl text-xs"
                         >
                           Xóa bộ lọc
