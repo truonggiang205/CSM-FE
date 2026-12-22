@@ -14,6 +14,7 @@ import {
   Info,
   ArrowLeft,
 } from "lucide-react";
+import { PHONE_HINT, isValidPhone, normalizePhone } from "../../../lib/phone";
 
 function errorText(err: any, fallback: string): string {
   const msg = err?.response?.data?.message || err?.message;
@@ -46,7 +47,7 @@ export function RegisterPage() {
   const { setAuth, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
 
-  const cleanPhone = phone.replace(/[\s.\-()]/g, "");
+  const cleanPhone = normalizePhone(phone);
   const normalizedEmail = email.trim().toLowerCase();
 
   /** Tạo tài khoản (kèm mã OTP nếu server yêu cầu) */
@@ -83,15 +84,34 @@ export function RegisterPage() {
     setErrorMsg("");
     setSuccessMsg("");
 
+    if (fullName && !fullName.trim()) {
+      setErrorMsg("Họ và tên không được chỉ gồm khoảng trắng");
+      return;
+    }
+
+    if (fullName.trim().length > 100) {
+      setErrorMsg("Họ và tên không vượt quá 100 ký tự");
+      return;
+    }
+
     if (password.length < 6) {
       setErrorMsg("Mật khẩu phải chứa ít nhất 6 ký tự");
       return;
     }
 
-    if (cleanPhone && !/^(\+84|0)\d{9,10}$/.test(cleanPhone)) {
-      setErrorMsg(
-        "Số điện thoại không hợp lệ (bắt đầu bằng 0 hoặc +84, 10–11 chữ số)",
-      );
+    // Server băm mật khẩu bằng bcrypt, chỉ nhận tối đa 72 byte; báo ngay ở bước này thay vì cắt bớt trong ô nhập
+    if (new TextEncoder().encode(password).length > 72) {
+      setErrorMsg("Mật khẩu quá dài (tối đa 72 ký tự không dấu)");
+      return;
+    }
+
+    if (!password.trim()) {
+      setErrorMsg("Mật khẩu không được chỉ gồm khoảng trắng");
+      return;
+    }
+
+    if (cleanPhone && !isValidPhone(cleanPhone)) {
+      setErrorMsg(`Số điện thoại không hợp lệ (${PHONE_HINT})`);
       return;
     }
 
@@ -300,6 +320,7 @@ export function RegisterPage() {
                 Mật khẩu (ít nhất 6 ký tự)
               </Label>
               <PasswordInput
+                maxLength={128}
                 id="register-password"
                 autoComplete="new-password"
                 required
@@ -315,6 +336,7 @@ export function RegisterPage() {
                 Xác nhận mật khẩu
               </Label>
               <PasswordInput
+                maxLength={128}
                 id="register-confirm-password"
                 autoComplete="new-password"
                 required

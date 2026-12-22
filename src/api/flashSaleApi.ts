@@ -139,7 +139,7 @@ export const flashSaleApi = {
 
   getTodayDeals: async (): Promise<TodayDealsResponse> => {
     try {
-      const res = await apiClient.get<TodayDealsResponse>("/discounts/today-deals");
+      const res = await apiClient.get<TodayDealsResponse>("/today-deals");
       return res.data;
     } catch {
       return {

@@ -1219,7 +1219,7 @@ export function DashboardPage() {
                               const params = new URLSearchParams();
                               if (branch?.id) params.set("branchId", branch.id);
                               if (item.productId) params.set("productId", item.productId);
-                              navigate(`/admin/inventory/restock?${params.toString()}`);
+                              navigate(`/admin/inventory/restock?${params.toString()}`, { state: { from: "/admin" } });
                             }}
                             className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold text-foreground bg-surface-soft border border-border hover:bg-primary hover:text-white hover:border-primary transition-colors"
                           >

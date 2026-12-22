@@ -13,7 +13,7 @@ function todayKey(bannerId: string) {
   return `${bannerId}:${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
-/** Popup khuyến mãi: hiện tối đa 1 lần/ngày cho mỗi banner, không hiện ở trang thanh toán/đăng nhập. */
+/** Popup khuyến mãi: hiện tối đa 1 lần/ngày cho mỗi banner, không hiện ở trang thanh toán, đăng nhập, đăng ký, quên mật khẩu. */
 export function PromoPopup() {
   const { data } = useStorefront();
   const location = useLocation();
@@ -21,7 +21,7 @@ export function PromoPopup() {
   const banner = data?.placements?.POPUP?.[0];
   const [open, setOpen] = useState(false);
 
-  const blocked = /^\/(checkout|login|register)/.test(location.pathname);
+  const blocked = /^\/(checkout|login|register|forgot-password)/.test(location.pathname);
 
   useEffect(() => {
     if (!banner || blocked) return;
@@ -57,7 +57,7 @@ export function PromoPopup() {
 
   return (
     <AnimatePresence>
-      {open && banner && (
+      {open && banner && !blocked && (
         <motion.div
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
           initial={{ opacity: 0 }}

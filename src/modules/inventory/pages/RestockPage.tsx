@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -27,6 +27,9 @@ import { toast } from "../../../store/useToastStore";
 
 type RestockStep = 1 | 2;
 
+/** Khớp giới hạn mỗi lần nhập kho của BE (MAX_STOCK_QUANTITY). */
+const MAX_RESTOCK_QUANTITY = 1_000_000;
+
 const RESTOCK_STEPS: readonly { step: RestockStep; title: string }[] = [
   { step: 1, title: "Nhập liệu" },
   { step: 2, title: "Xem lại" },
@@ -34,6 +37,10 @@ const RESTOCK_STEPS: readonly { step: RestockStep; title: string }[] = [
 
 export function RestockPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Mở từ Tổng quan thì nút quay lại trả về Tổng quan, còn lại về trang Tồn kho
+  const openedFromDashboard = (location.state as { from?: string } | null)?.from === "/admin";
+  const backLabel = openedFromDashboard ? "Quay lại Tổng quan" : "Quay lại Quản lý tồn kho";
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -59,6 +66,9 @@ export function RestockPage() {
     const numQty = Number(trimmed);
     if (!Number.isFinite(numQty) || numQty <= 0) return "Số lượng thêm phải lớn hơn 0";
     if (!Number.isInteger(numQty)) return "Số lượng thêm phải là số nguyên";
+    if (numQty > MAX_RESTOCK_QUANTITY) {
+      return `Số lượng thêm không vượt quá ${MAX_RESTOCK_QUANTITY.toLocaleString("vi-VN")}`;
+    }
     return undefined;
   };
 
@@ -234,6 +244,10 @@ export function RestockPage() {
   };
 
   const handleBackToInventory = () => {
+    if (openedFromDashboard) {
+      navigate("/admin");
+      return;
+    }
     const query = activeBranchId ? `?branchId=${encodeURIComponent(activeBranchId)}` : "";
     navigate(`/admin/inventory${query}`);
   };
@@ -329,8 +343,8 @@ export function RestockPage() {
             <button
               type="button"
               onClick={handleBackToInventory}
-              aria-label="Quay lại Quản lý tồn kho"
-              title="Quay lại Quản lý tồn kho"
+              aria-label={backLabel}
+              title={backLabel}
               className="w-10 h-10 rounded-2xl bg-surface hover:bg-surface-soft border border-border flex items-center justify-center text-foreground transition-colors cursor-pointer shrink-0 shadow-2xs"
             >
               <ArrowLeft className="w-5 h-5" />

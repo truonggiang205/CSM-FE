@@ -9,6 +9,7 @@ import { authApi, AssignableRole, StaffRole, UserProfile } from "../../../api/au
 import type { Branch } from "../../../types/branch";
 import type { Role } from "../../../store/useAuthStore";
 import { toast } from "../../../store/useToastStore";
+import { PHONE_HINT, isValidPhone } from "../../../lib/phone";
 
 const ROLE_LABELS: Record<AssignableRole, string> = {
   STAFF: "Nhân viên",
@@ -17,7 +18,6 @@ const ROLE_LABELS: Record<AssignableRole, string> = {
 };
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^(\+84|0)\d{9,10}$/;
 
 const selectClass =
   "w-full h-10 px-3 rounded-xl text-sm bg-surface border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-70 disabled:cursor-not-allowed";
@@ -103,7 +103,7 @@ function StaffAccountForm({
       else if (!EMAIL_REGEX.test(email.trim())) next.email = "Email không hợp lệ";
       if (password.length < 6) next.password = "Mật khẩu tối thiểu 6 ký tự";
       const p = phone.replace(/[\s.\-()]/g, "");
-      if (p && !PHONE_REGEX.test(p)) next.phone = "SĐT bắt đầu bằng 0 hoặc +84, 10–11 chữ số";
+      if (p && !isValidPhone(p)) next.phone = `SĐT ${PHONE_HINT}`;
     }
     if (needsBranch && isAdmin && !branchId) next.branch = "Vui lòng chọn chi nhánh";
     setErrors(next);
