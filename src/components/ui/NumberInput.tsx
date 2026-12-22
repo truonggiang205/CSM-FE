@@ -69,6 +69,8 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
 
     const [draft, setDraft] = React.useState(() => formatDisplay(value, thousandSeparator));
     const [focused, setFocused] = React.useState(false);
+    // Ép render lại cả khi `draft` không đổi (gõ chữ, vượt maxDigits) để con trỏ không nhảy về cuối ô.
+    const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
 
     const setMergedRef = React.useCallback(
       (node: HTMLInputElement | null) => {
@@ -87,7 +89,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
       if (!focused) setDraft(formatDisplay(value, thousandSeparator));
     }, [value, thousandSeparator, focused]);
 
-    // Khôi phục vị trí con trỏ chính xác ngay sau khi React cập nhật `draft`.
+    // Khôi phục vị trí con trỏ ngay sau lần render do người dùng gõ (chỉ chạy khi có vị trí đang chờ).
     React.useLayoutEffect(() => {
       if (pendingCaretRef.current !== null && innerRef.current) {
         const pos = pendingCaretRef.current;
@@ -98,9 +100,10 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
           // ignore if input is not selectable
         }
       }
-    }, [draft]);
+    });
 
     const applyDigits = (raw: string, digitsBeforeCaret: number) => {
+      forceRender();
       const stripped = raw.replace(/\D/g, "");
       const leadingZeros = stripped.match(/^0+(?=\d)/)?.[0].length ?? 0;
       const normalized = stripped.slice(leadingZeros);
@@ -123,7 +126,8 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(e);
-      if (e.defaultPrevented || !thousandSeparator) return;
+      // Ô chỉ đọc vẫn nhận sự kiện phím, nên phải chặn để Backspace/Delete không sửa số đang hiển thị
+      if (e.defaultPrevented || !thousandSeparator || e.currentTarget.readOnly) return;
 
       const el = e.currentTarget;
       const start = el.selectionStart ?? 0;

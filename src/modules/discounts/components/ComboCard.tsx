@@ -131,19 +131,20 @@ export function ComboCard({
       )}
 
       <div className={`flex-1 flex flex-col ${isSoldOut ? "opacity-55 grayscale-[60%]" : ""}`}>
-        {/* Combo Title + Savings Badge (bên phải ngang hàng tiêu đề) & Description */}
-        <div className="space-y-1 mb-4 min-h-[52px]">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-lg font-black text-foreground line-clamp-1 min-w-0" title={combo.name}>
-              {combo.name}
-            </h3>
-            {savings > 0 && (
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap shrink-0 mt-0.5">
-                TIẾT KIỆM {formatCurrency(savings)}
-                {discountPercent > 0 ? ` (-${discountPercent}%)` : ""}
-              </span>
-            )}
-          </div>
+        {/* Tên combo chiếm trọn hàng để không bị cắt, nhãn tiết kiệm nằm ngay bên dưới */}
+        <div className="space-y-1.5 mb-4 min-h-[52px]">
+          <h3
+            className={`text-lg font-black text-foreground line-clamp-2 ${isSoldOut ? "pr-14" : ""}`}
+            title={combo.name}
+          >
+            {combo.name}
+          </h3>
+          {savings > 0 && (
+            <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap">
+              TIẾT KIỆM {formatCurrency(savings)}
+              {discountPercent > 0 ? ` (-${discountPercent}%)` : ""}
+            </span>
+          )}
           {combo.description && (
             <p className="text-xs text-muted leading-relaxed line-clamp-2">
               {combo.description}
