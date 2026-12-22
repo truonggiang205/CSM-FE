@@ -216,7 +216,7 @@ export default function PublicLayout() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm nước ngọt, mì ly, bánh snack, cà phê..."
-                className="w-full h-10 pl-10 pr-9 rounded-2xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                className="w-full h-10 pl-10 pr-9 rounded-2xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 aria-label="Tìm kiếm sản phẩm"
               />
               {searchQuery && (
@@ -251,7 +251,7 @@ export default function PublicLayout() {
                   initial={shouldReduceMotion ? false : { scale: 0.6 }}
                   animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.35, 1] }}
                   transition={{ duration: 0.3, ease: "easeOut" }}
-                  className="absolute -top-1 -right-1 flex h-5 min-w-[20px] px-1.5 items-center justify-center rounded-full bg-accent text-[11px] font-extrabold text-white shadow-sm ring-2 ring-surface"
+                  className="absolute -top-1 -right-1 flex h-5 min-w-[20px] px-1.5 items-center justify-center rounded-full bg-accent-dark text-[11px] font-extrabold text-white shadow-sm ring-2 ring-surface"
                 >
                   {totalItems}
                 </motion.span>
@@ -267,6 +267,7 @@ export default function PublicLayout() {
             ) : (
               <Link
                 to="/login"
+                aria-label="Đăng nhập"
                 className="text-xs font-bold px-2.5 sm:px-3.5 py-2 rounded-xl text-primary-dark bg-primary-tint/70 hover:bg-primary-tint border border-primary/20 transition-all focus-visible:ring-2 focus-visible:ring-primary flex items-center gap-1 shadow-xs shrink-0"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -285,7 +286,7 @@ export default function PublicLayout() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm nước ngọt, mì ly, bánh snack..."
-              className="w-full h-9 pl-9 pr-9 rounded-xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              className="w-full h-9 pl-9 pr-9 rounded-xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               aria-label="Tìm kiếm sản phẩm trên di động"
             />
             {searchQuery && (
@@ -684,7 +685,7 @@ export default function PublicLayout() {
                     value={newsletterEmail}
                     onChange={(e) => setNewsletterEmail(e.target.value)}
                     placeholder="Nhập email của bạn..."
-                    className="flex-1 h-9 px-3 rounded-xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="flex-1 h-9 px-3 rounded-xl bg-surface-soft border border-border text-xs text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                     aria-label="Email nhận bản tin"
                   />
                   <Button type="submit" size="sm" className="rounded-xl px-3 font-semibold text-xs shrink-0 shadow-xs">

@@ -221,7 +221,7 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
               <span className="text-foreground font-black">:</span>
               <span
                 className={`px-2.5 py-1.5 rounded-xl shadow-xs ${
-                  isUpcoming ? "bg-amber-500 text-white" : "bg-accent text-white"
+                  isUpcoming ? "bg-amber-500 text-white" : "bg-accent-dark text-white"
                 }`}
               >
                 {timeLeft.seconds}
@@ -268,7 +268,7 @@ export function FlashSaleSection({ products, stockMap, branchName: _branchName }
 
                   <div className="flex-1 flex flex-col justify-between">
                     <div>
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-primary-dark/80 block truncate">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-primary-dark block truncate">
                         {item.categoryName}
                       </span>
                       <Link to={`/products/${item.id}`} className="hover:text-primary transition-colors">

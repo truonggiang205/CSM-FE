@@ -189,7 +189,7 @@ export function NotificationBell() {
                               {!n.is_read && <span className="h-2 w-2 rounded-full bg-primary shrink-0" aria-label="chưa đọc" />}
                             </span>
                             <span className="block text-[11px] leading-snug text-muted mt-0.5">{n.message}</span>
-                            <span className="block text-[10px] text-muted/80 mt-1">{timeAgoVN(n.created_at)}</span>
+                            <span className="block text-[10px] text-muted mt-1">{timeAgoVN(n.created_at)}</span>
                           </span>
                         </button>
                       </li>

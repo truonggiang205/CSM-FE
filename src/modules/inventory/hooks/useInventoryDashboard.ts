@@ -17,7 +17,7 @@ export function useInventoryDashboard() {
   const isBranchScoped = isBranchManager || isStaff;
   // Nhân viên chỉ xem tồn kho, việc nhập kho do quản lý chi nhánh / admin thực hiện
   const canRestock = user?.role === "ADMIN" || isBranchManager;
-  const defaultBranchId = isBranchScoped && user?.branch_id ? user.branch_id : "br-01";
+  const defaultBranchId = isBranchScoped && user?.branch_id ? user.branch_id : "";
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(defaultBranchId);
   const [searchTerm, setSearchTerm] = useState("");
@@ -54,7 +54,7 @@ export function useInventoryDashboard() {
     if (isBranchScoped && userBranchId) {
       return userBranchId;
     }
-    return selectedBranchId || (branches[0]?.id ?? "br-01");
+    return selectedBranchId || (branches[0]?.id ?? "");
   }, [isBranchScoped, userBranchId, selectedBranchId, branches]);
 
   // 3. Lấy tồn kho của chi nhánh

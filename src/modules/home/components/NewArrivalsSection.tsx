@@ -60,7 +60,7 @@ export function NewArrivalsSection({
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight flex items-center gap-2">
               <span>{section?.title || "Mới Lên Kệ Tuần Này"}</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent text-white font-black tracking-wide align-middle">
+              <span className="text-xs px-2.5 py-0.5 rounded-full bg-accent-dark text-white font-black tracking-wide align-middle">
                 Mới
               </span>
             </h2>

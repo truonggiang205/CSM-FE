@@ -233,10 +233,10 @@ export function HeroOrbitBanner() {
       {/* Footer */}
       <div className="flex items-center justify-between z-20 pt-3 border-t border-border/60 text-xs text-muted">
         <div className="flex items-center gap-1">
-          <button onClick={handlePrev} className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center hover:bg-surface-soft shadow-sm">
+          <button type="button" onClick={handlePrev} aria-label="Combo trước" className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center hover:bg-surface-soft shadow-sm">
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <button onClick={handleNext} className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center hover:bg-surface-soft shadow-sm">
+          <button type="button" onClick={handleNext} aria-label="Combo tiếp theo" className="w-7 h-7 rounded-full bg-surface border border-border flex items-center justify-center hover:bg-surface-soft shadow-sm">
             <ChevronRight className="w-4 h-4" />
           </button>
           <span className="font-medium ml-1.5">{activeIndex + 1} / {totalItems}</span>
@@ -245,6 +245,9 @@ export function HeroOrbitBanner() {
           {combos.map((combo, index) => (
             <button
               key={combo.id}
+              type="button"
+              aria-label={`Xem ${combo.name}`}
+              aria-current={index === activeIndex}
               onClick={() => handleSelect(index)}
               className={`h-2 rounded-full transition-all duration-300 ${index === activeIndex ? "w-6 bg-primary" : "w-2 bg-border hover:bg-muted"}`}
             />

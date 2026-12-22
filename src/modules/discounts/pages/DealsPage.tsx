@@ -277,7 +277,7 @@ export function DealsPage() {
                         {timeLeft.minutes}
                       </span>
                       <span className="text-foreground font-black">:</span>
-                      <span className="px-3 py-1.5 rounded-xl bg-accent text-white shadow-xs">
+                      <span className="px-3 py-1.5 rounded-xl bg-accent-dark text-white shadow-xs">
                         {timeLeft.seconds}
                       </span>
                     </div>

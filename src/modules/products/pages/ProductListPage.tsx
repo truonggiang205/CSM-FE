@@ -21,6 +21,7 @@ import { productApi } from "../../../api/productApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { flashSaleApi, formatFlashSaleDiscount } from "../../../api/flashSaleApi";
 import { useBranchStore } from "../../../store/useBranchStore";
+import { useActiveBranchId } from "../../../hooks/useActiveBranchId";
 import { Input } from "../../../components/ui/Input";
 import { Button } from "../../../components/ui/Button";
 import { Skeleton } from "../../../components/ui/Skeleton";
@@ -148,7 +149,7 @@ export function ProductListPage() {
     refetchInterval: 30000,
   });
 
-  const activeBranchId = selectedBranch?.id || "br-01";
+  const activeBranchId = useActiveBranchId();
   const { data: branchInventory = [] } = useQuery({
     queryKey: ["inventory", "branch", activeBranchId],
     queryFn: () => inventoryApi.getInventoryByBranch(activeBranchId),
@@ -459,7 +460,7 @@ export function ProductListPage() {
                   }`}
                 >
                   <span className="truncate">{cat.name}</span>
-                  <span className="text-[10px] opacity-70 ml-2">({count})</span>
+                  <span className="text-[10px] ml-2">({count})</span>
                 </button>
               </li>
             );
@@ -569,6 +570,7 @@ export function ProductListPage() {
               {/* Sort Dropdown */}
               <div className="relative">
                 <select
+                  aria-label="Sắp xếp sản phẩm"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
                   className="appearance-none pl-3.5 pr-8 py-2 rounded-2xl border border-border bg-surface text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer shadow-xs"

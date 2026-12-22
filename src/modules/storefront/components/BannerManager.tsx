@@ -484,8 +484,9 @@ export function BannerManager({ scope, onNotify }: BannerManagerProps) {
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
             <div className="lg:col-span-3 space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">Vị trí hiển thị</label>
+              <label htmlFor="banner-placement" className="text-xs font-semibold text-foreground">Vị trí hiển thị</label>
               <select
+                id="banner-placement"
                 value={form.placement}
                 onChange={(e) => setForm({ ...form, placement: e.target.value as BannerPlacement })}
                 className="w-full h-10 px-3 rounded-xl text-sm bg-surface border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
