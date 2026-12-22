@@ -101,11 +101,15 @@ test.describe("CSM E2E Test Suite - Stack Thực", () => {
     await expect(detailBtn).toBeVisible({ timeout: 10000 });
     await detailBtn.click();
 
-    // 1.6 Đơn COD được shop nhận ngay (CONFIRMED, đã giữ kho) nên khách không tự huỷ được nữa
+    // 1.6 Đơn COD được shop nhận ngay (CONFIRMED, đã giữ kho) nên khách không tự huỷ được nữa; đơn lưu đủ thông tin giao hàng
     await page.waitForURL(/\/orders\//, { timeout: 10000 });
     await page.waitForLoadState("networkidle");
     await expect(page.getByText("Shop đã nhận đơn và đang chuẩn bị hàng cho bạn.")).toBeVisible({ timeout: 10000 });
     await expect(page.locator("button:has-text('Huỷ đơn hàng này')")).toHaveCount(0);
+    const deliveryInfo = page.getByTestId("delivery-info");
+    await expect(deliveryInfo).toContainText(testName);
+    await expect(deliveryInfo).toContainText("0901234567");
+    await expect(deliveryInfo).toContainText("123 Đường Bến Nghé, Quận 1, TP.HCM");
 
     // 1.7 Đơn thanh toán online còn "Chờ thanh toán" thì khách huỷ được
     await page.goto("/products");
