@@ -1,15 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence, useReducedMotion, useMotionValue, animate } from "framer-motion";
 import { Sparkles, Trophy, X, Gift, RotateCcw, AlertCircle } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { SPIN_PRIZES, SpinPrize } from "../homeData";
 import { discountApi } from "../../../api/discountApi";
 import { useAuthStore } from "../../../store/useAuthStore";
-
-const TODAY_STORAGE_KEY = "csm_spin_wheel_date";
-const TODAY_PRIZE_KEY = "csm_spin_wheel_prize";
-
-const getTodayString = () => new Date().toISOString().slice(0, 10);
+import { toast } from "../../../store/useToastStore";
 
 /**
  * Tự vẽ Confetti bằng HTML5 Canvas siêu nhẹ (không thêm thư viện bên ngoài)
@@ -105,6 +102,7 @@ export function SpinWheel() {
   const rotationValue = useMotionValue(0);
   const currentRotationRef = useRef(0);
   const { user, isAuthenticated } = useAuthStore();
+  const navigate = useNavigate();
 
   // Kiểm tra lượt quay trong ngày từ server (nếu đã đăng nhập) hoặc localStorage
   useEffect(() => {
@@ -113,19 +111,9 @@ export function SpinWheel() {
         if (res.hasSpunToday && res.todayRecord) {
           setHasSpunToday(true);
           const prevWon = SPIN_PRIZES.find((p) => p.id === res.todayRecord.prize_id);
-          if (prevWon) setWonPrize(prevWon);
+          if (prevWon) setWonPrize({ ...prevWon, code: res.todayRecord.voucher_code ?? undefined });
         }
       });
-      return;
-    }
-
-    const today = getTodayString();
-    const savedDate = localStorage.getItem(TODAY_STORAGE_KEY);
-    if (savedDate === today) {
-      setHasSpunToday(true);
-      const savedPrizeId = localStorage.getItem(TODAY_PRIZE_KEY);
-      const prevWon = SPIN_PRIZES.find((p) => p.id === savedPrizeId);
-      if (prevWon) setWonPrize(prevWon);
     }
   }, [isAuthenticated, user?.id]);
 
@@ -141,44 +129,34 @@ export function SpinWheel() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isModalOpen]);
 
-  // Chọn trước kết quả bằng random có trọng số
-  const pickWeightedPrize = (): { prize: SpinPrize; index: number } => {
-    const totalWeight = SPIN_PRIZES.reduce((sum, p) => sum + p.weight, 0);
-    let rand = Math.random() * totalWeight;
-    for (let i = 0; i < SPIN_PRIZES.length; i++) {
-      if (rand < SPIN_PRIZES[i].weight) {
-        return { prize: SPIN_PRIZES[i], index: i };
-      }
-      rand -= SPIN_PRIZES[i].weight;
-    }
-    return { prize: SPIN_PRIZES[0], index: 0 };
-  };
-
   const handleSpin = async () => {
     if (isSpinning || hasSpunToday) return;
 
+    // Lượt quay và mã thưởng do server cấp theo tài khoản
+    if (!isAuthenticated || !user?.id) {
+      navigate("/login", { state: { from: { pathname: "/" } } });
+      return;
+    }
+
     let prize: SpinPrize;
     let index: number;
-
-    if (isAuthenticated && user?.id) {
-      try {
-        const res = await discountApi.spinWheel(user.id);
-        index = typeof res.prizeIndex === "number" ? res.prizeIndex : 0;
-        prize = SPIN_PRIZES[index] || SPIN_PRIZES.find((p) => p.id === res.prizeId) || SPIN_PRIZES[0];
-      } catch (err: any) {
-        if (err?.response?.status === 409) {
-          setHasSpunToday(true);
-        }
-        return;
+    setIsSpinning(true);
+    try {
+      const res = await discountApi.spinWheel(user.id);
+      index = typeof res.prizeIndex === "number" ? res.prizeIndex : 0;
+      const base = SPIN_PRIZES[index] || SPIN_PRIZES.find((p) => p.id === res.prizeId) || SPIN_PRIZES[0];
+      prize = { ...base, code: res.voucherCode ?? undefined };
+    } catch (err: any) {
+      setIsSpinning(false);
+      if (err?.response?.status === 409) {
+        setHasSpunToday(true);
+      } else {
+        toast.error("Chưa quay được, bạn thử lại sau nhé.");
       }
-    } else {
-      const picked = pickWeightedPrize();
-      prize = picked.prize;
-      index = picked.index;
+      return;
     }
 
     setWonPrize(prize);
-    setIsSpinning(true);
 
     // Tính góc dừng:
     // 6 ô, mỗi ô 60°. Tâm của ô index i nằm ở: i * 60° + 30°
@@ -194,10 +172,6 @@ export function SpinWheel() {
 
     currentRotationRef.current = finalRotation;
 
-    // Giới hạn quay mỗi ngày: ghi nhận vào localStorage
-    const today = getTodayString();
-    localStorage.setItem(TODAY_STORAGE_KEY, today);
-    localStorage.setItem(TODAY_PRIZE_KEY, prize.id);
     setHasSpunToday(true);
 
     if (shouldReduceMotion) {
@@ -359,7 +333,9 @@ export function SpinWheel() {
               <span>
                 {hasSpunToday
                   ? "Bạn đã dùng hết lượt quay hôm nay. Hãy quay lại vào ngày mai nhé!"
-                  : "Bạn có 1 lần quay mỗi ngày."}
+                  : isAuthenticated
+                    ? "Bạn có 1 lần quay mỗi ngày."
+                    : "Đăng nhập để nhận 1 lần quay mỗi ngày."}
               </span>
             </div>
 
@@ -381,7 +357,7 @@ export function SpinWheel() {
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>Quay thưởng ngay (Miễn phí)</span>
+                    <span>{isAuthenticated ? "Quay thưởng ngay (Miễn phí)" : "Đăng nhập để quay thưởng"}</span>
                   </>
                 )}
               </Button>
@@ -457,13 +433,11 @@ export function SpinWheel() {
                   </div>
                 )}
 
-                {/* Dòng chữ bắt buộc: Phần thưởng minh hoạ */}
-                <div className="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/80 text-amber-900 text-[11px] leading-relaxed text-left flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Phần thưởng minh hoạ:</strong> Đây là minigame trải nghiệm giao diện khách hàng. Phần thưởng mang tính chất mô phỏng, KHÔNG tự động gắn vào giá tiền hay payload đơn hàng.
-                  </span>
-                </div>
+                {wonPrize.code && (
+                  <p className="p-3 rounded-2xl bg-surface-soft border border-border text-foreground text-xs leading-relaxed">
+                    Nhập mã khi thanh toán cho đơn từ 50.000đ. Mã chỉ dùng được một lần bằng tài khoản của bạn, trong 30 ngày.
+                  </p>
+                )}
 
                 <Button
                   onClick={() => setIsModalOpen(false)}

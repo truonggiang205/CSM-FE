@@ -34,6 +34,8 @@ import {
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { DeliveryInfo } from "../components/DeliveryInfo";
+import { PaymentTransactions } from "../components/PaymentTransactions";
 import { DeliveryProofDialog, DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 
@@ -444,6 +446,18 @@ export function AdminOrderDetailPage() {
               </div>
             </div>
           </Card>
+
+          <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Giao đến</h2>
+            <DeliveryInfo order={order} />
+          </Card>
+
+          {order.payment_method !== "COD" && (
+            <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3">
+              <h2 className="text-sm font-semibold text-foreground">Giao dịch online</h2>
+              <PaymentTransactions orderId={order.id} orderStatus={order.status} canRefund={canCancelPaid} />
+            </Card>
+          )}
 
           <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3 text-xs">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">

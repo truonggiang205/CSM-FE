@@ -25,6 +25,7 @@ import {
 import { Order, OrderStatus } from "../../../api/orderApi";
 import { authApi } from "../../../api/authApi";
 import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
+import { DeliveryInfo } from "./DeliveryInfo";
 import { DeliveryProofGallery } from "./DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { isAwaitingOnlinePayment } from "../utils/orderActions";
@@ -211,6 +212,14 @@ export function OrderDetailDrawer({
                 <p className="font-medium text-muted">Không có thông tin khách hàng</p>
               )}
             </div>
+          </div>
+
+          {/* Thông tin giao hàng */}
+          <div className="p-4 rounded-2xl border border-border/70 space-y-2.5">
+            <h3 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-primary" /> Giao đến
+            </h3>
+            <DeliveryInfo order={order} />
           </div>
 
           {/* Danh sách mặt hàng mua */}

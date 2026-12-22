@@ -21,6 +21,7 @@ import { productApi } from "../../../api/productApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { flashSaleApi, formatFlashSaleDiscount } from "../../../api/flashSaleApi";
 import { useBranchStore } from "../../../store/useBranchStore";
+import { useActiveBranchId } from "../../../hooks/useActiveBranchId";
 import { Input } from "../../../components/ui/Input";
 import { Button } from "../../../components/ui/Button";
 import { Skeleton } from "../../../components/ui/Skeleton";
@@ -148,7 +149,7 @@ export function ProductListPage() {
     refetchInterval: 30000,
   });
 
-  const activeBranchId = selectedBranch?.id || "br-01";
+  const activeBranchId = useActiveBranchId();
   const { data: branchInventory = [] } = useQuery({
     queryKey: ["inventory", "branch", activeBranchId],
     queryFn: () => inventoryApi.getInventoryByBranch(activeBranchId),

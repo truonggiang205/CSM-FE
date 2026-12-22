@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
+import { DeliveryInfo } from "../components/DeliveryInfo";
 import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { Button } from "../../../components/ui/Button";
@@ -37,6 +38,8 @@ export function OrderDetailPage() {
       toast.success("Thanh toán VNPay thành công! Cửa hàng sẽ chuẩn bị đơn cho bạn.");
     } else if (paymentResult === "failed") {
       toast.error("Giao dịch VNPay chưa thành công hoặc đã bị huỷ. Bạn có thể bấm \"Thanh toán lại\".");
+    } else if (paymentResult === "refund") {
+      toast.error("Đã nhận tiền nhưng đơn hàng đã huỷ trước đó. Cửa hàng sẽ hoàn lại tiền cho bạn.");
     } else if (paymentResult === "invalid") {
       toast.error("Không xác thực được kết quả từ VNPay (sai chữ ký). Đơn hàng chưa được ghi nhận thanh toán.");
     } else {
@@ -199,7 +202,7 @@ export function OrderDetailPage() {
     }
   };
 
-  // Xử lý Huỷ đơn hàng khi đang PENDING
+  // Xử lý Huỷ đơn hàng khi shop chưa thu tiền
   const handleConfirmCancel = async () => {
     if (!order) return;
     stopPolling();
@@ -271,7 +274,8 @@ export function OrderDetailPage() {
   }
 
   const isCancelled = order.status === "CANCELLED";
-  const canCancel = order.status === "PENDING";
+  // Khách huỷ được khi shop chưa thu tiền: đơn online chờ trả, hoặc đơn COD đã nhận nhưng chưa giao
+  const canCancel = order.status === "PENDING" || order.status === "CONFIRMED";
   const canRetryPayment = order.payment_method !== "COD" && order.status === "PENDING";
 
   return (
@@ -377,13 +381,9 @@ export function OrderDetailPage() {
               <span>Chi nhánh xử lý: <b>{branch?.name || order.branch_id}</b></span>
             </div>
             {branch?.address && <p className="text-muted text-xs pl-6">{branch.address}</p>}
-            <p className="text-muted text-xs pl-6">
-              Người đặt:{" "}
-              <span className="font-semibold text-foreground">
-                {currentUser?.fullName || currentUser?.name || currentUser?.email || "Bạn"}
-              </span>
-              {currentUser?.phone ? <> · {currentUser.phone}</> : null}
-            </p>
+            <div className="pt-1.5">
+              <DeliveryInfo order={order} />
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -395,7 +395,9 @@ export function OrderDetailPage() {
             <p className="text-muted text-xs pl-6">
               {order.payment_method === "COD"
                 ? "Thanh toán bằng tiền mặt khi nhận hàng tại cửa hàng/shipper."
-                : "Thanh toán qua cổng trực tuyến mô phỏng CSM Payment Gateway."}
+                : order.payment_method === "ATM"
+                  ? "Thanh toán qua cổng VNPay (môi trường thử nghiệm)."
+                  : "Thanh toán qua cổng mô phỏng của CSM."}
             </p>
           </div>
         </div>
@@ -622,7 +624,7 @@ export function OrderDetailPage() {
             <div>
               <h3 className="text-lg font-bold text-foreground">Xác nhận huỷ đơn hàng?</h3>
               <p className="text-muted text-xs sm:text-sm mt-1.5 leading-relaxed">
-                Đơn hàng <b>#{order.id}</b> đang ở trạng thái Chờ thanh toán. Sau khi huỷ, số lượng giữ hàng trong kho sẽ được hoàn trả lại ngay lập tức.
+                Đơn hàng <b>#{order.id}</b> chưa thanh toán nên bạn có thể huỷ ngay, hàng sẽ được trả lại kho của chi nhánh.
               </p>
               {order.voucher_code && (
                 <p className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">

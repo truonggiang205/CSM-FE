@@ -29,6 +29,11 @@ export interface Order {
   voucher_code?: string;
   total_amount: number;
   payment_method: PaymentMethod;
+  /** Thông tin giao hàng (đơn tạo trước 22/12/2026 không có) */
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
+  shipping_address?: string | null;
+  note?: string | null;
   status: OrderStatus;
   created_at: string;
   updated_at: string;
@@ -68,7 +73,10 @@ export interface CreateOrderPayload {
   branchId: string;
   items: CreateOrderItemPayload[];
   combos?: CreateOrderComboPayload[];
-  shippingAddress?: string;
+  shippingAddress: string;
+  recipientName: string;
+  recipientPhone: string;
+  note?: string;
   paymentMethod: PaymentMethod;
   voucherCode?: string;
 }
@@ -94,6 +102,8 @@ export interface QueryAllOrdersParams {
   page?: number;
   limit?: number;
   status?: OrderStatus | "ALL";
+  /** Nhiều trạng thái cách nhau dấu phẩy, vd. "CONFIRMED,PAID" */
+  statuses?: string;
   branchId?: string;
   search?: string;
   fromDate?: string;
@@ -105,6 +115,14 @@ export interface QueryAllOrdersParams {
 
 /** Số đơn theo trạng thái (GET /orders/stats), cùng phạm vi/bộ lọc với danh sách quản trị */
 export type OrderStats = Record<OrderStatus | "ALL" | "UNPAID", number>;
+
+/** Số liệu một ngày (GET /orders/stats/daily), date dạng YYYY-MM-DD theo giờ Việt Nam */
+export interface DailyOrderStat {
+  date: string;
+  orders: number;
+  paidOrders: number;
+  revenue: number;
+}
 
 export interface CreatePaymentPayload {
   orderId: string;
@@ -152,6 +170,10 @@ export function mapBackendOrderToFrontend(raw: any): Order {
     voucher_code: raw.voucher_code || raw.voucherCode || undefined,
     total_amount: Number(raw.total_amount || raw.totalAmount) || 0,
     payment_method: (raw.payment_method || raw.paymentMethod || "COD") as PaymentMethod,
+    recipient_name: raw.recipient_name ?? null,
+    recipient_phone: raw.recipient_phone ?? null,
+    shipping_address: raw.shipping_address ?? null,
+    note: raw.note ?? null,
     status: raw.status as OrderStatus,
     created_at: raw.created_at || raw.createdAt || new Date().toISOString(),
     updated_at: raw.updated_at || raw.updatedAt || new Date().toISOString(),
@@ -178,8 +200,13 @@ export function mapBackendOrdersPageToFrontend(raw: any): Paginated<Order> {
 }
 
 export const orderApi = {
-  createOrder: async (payload: CreateOrderPayload): Promise<CreateOrderResponse> => {
-    const res = await apiClient.post<CreateOrderResponse>("/orders", payload);
+  /** `idempotencyKey` giữ nguyên khi thử lại cùng một lần đặt: BE trả về đơn đã tạo thay vì tạo đơn thứ hai */
+  createOrder: async (payload: CreateOrderPayload, idempotencyKey: string): Promise<CreateOrderResponse> => {
+    const res = await apiClient.post<CreateOrderResponse>("/orders", payload, {
+      headers: { "Idempotency-Key": idempotencyKey },
+      // Saga đặt hàng gọi nhiều service, chờ lâu hơn mặc định 10 giây
+      timeout: 30000,
+    });
     return res.data;
   },
 
@@ -231,6 +258,11 @@ export const orderApi = {
       SHIPPED: Number(d.SHIPPED) || 0,
       CANCELLED: Number(d.CANCELLED) || 0,
     };
+  },
+
+  getDailyStats: async (params: { fromDate: string; branchId?: string }): Promise<DailyOrderStat[]> => {
+    const res = await apiClient.get<DailyOrderStat[]>("/orders/stats/daily", { params });
+    return Array.isArray(res.data) ? res.data : [];
   },
 
   updateOrderStatus: async (id: string, status: OrderStatus): Promise<Order> => {
