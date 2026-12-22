@@ -7,6 +7,7 @@ import {
   AlertCircle,
   MapPin,
   ChevronDown,
+  ChevronRight,
   LayoutGrid,
   List,
   X,
@@ -17,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { ProductCard } from "../components/ProductCard";
 import { QuickViewModal } from "../components/QuickViewModal";
+import { CategoryPickerModal } from "../components/CategoryPickerModal";
 import { productApi } from "../../../api/productApi";
 import { inventoryApi } from "../../../api/inventoryApi";
 import { flashSaleApi, formatFlashSaleDiscount } from "../../../api/flashSaleApi";
@@ -32,6 +34,7 @@ type SortOption = "default" | "newest" | "price-asc" | "price-desc" | "name-asc"
 type PriceRangeOption = "all" | "under-50k" | "50k-100k" | "100k-200k" | "above-200k";
 
 const ITEMS_PER_PAGE = 50;
+const SIDEBAR_CATEGORY_LIMIT = 6;
 
 const PRICE_RANGES: { id: PriceRangeOption; label: string }[] = [
   { id: "all", label: "Tất cả mức giá" },
@@ -66,6 +69,9 @@ export function ProductListPage() {
 
   // Mobile Filter Drawer State
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+  // Bảng chọn danh mục nhiều cột
+  const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
 
   const { selectedBranch, openModal } = useBranchStore();
   const shouldReduceMotion = useReducedMotion();
@@ -191,7 +197,7 @@ export function ProductListPage() {
             quantityLimit: limit,
             isSoldOut,
             discountLabel: formatFlashSaleDiscount(item),
-            endTime: flashSaleData.endTime || flashSaleData.campaign?.end_time,
+            endTime: flashSaleData.endDateTime || flashSaleData.endTime || flashSaleData.campaign?.end_time,
           });
         }
       }
@@ -318,6 +324,30 @@ export function ProductListPage() {
       return next;
     });
   };
+
+  // Đếm số lượng sản phẩm theo từng danh mục 1 lần
+  const categoryCountMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of products) {
+      const cid = p.category?.id;
+      if (cid) map.set(cid, (map.get(cid) || 0) + 1);
+    }
+    return map;
+  }, [products]);
+
+  // Danh mục rút gọn trên sidebar (tối đa SIDEBAR_CATEGORY_LIMIT, luôn giữ danh mục đang chọn nếu nằm ngoài top)
+  const visibleSidebarCategories = useMemo(() => {
+    const top = categories.slice(0, SIDEBAR_CATEGORY_LIMIT);
+    if (selectedCategory && !top.some((c) => c.id === selectedCategory)) {
+      const activeCat = categories.find((c) => c.id === selectedCategory);
+      if (activeCat) {
+        return [...top.slice(0, SIDEBAR_CATEGORY_LIMIT - 1), activeCat];
+      }
+    }
+    return top;
+  }, [categories, selectedCategory]);
+
+  const hiddenCategoryCount = Math.max(0, categories.length - visibleSidebarCategories.length);
 
   const handleCategorySelect = (catId: string | null) => {
     setSelectedCategory(catId);
@@ -446,8 +476,8 @@ export function ProductListPage() {
               Tất cả danh mục ({products.length})
             </button>
           </li>
-          {categories.map((cat) => {
-            const count = products.filter((p) => p.category.id === cat.id).length;
+          {visibleSidebarCategories.map((cat) => {
+            const count = categoryCountMap.get(cat.id) || 0;
             const isSelected = selectedCategory === cat.id;
             return (
               <li key={cat.id}>
@@ -466,6 +496,18 @@ export function ProductListPage() {
             );
           })}
         </ul>
+        {hiddenCategoryCount > 0 && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setIsCategoryPickerOpen(true)}
+            className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-primary bg-primary-tint/50 hover:bg-primary-tint border border-primary/20 transition-all cursor-pointer"
+          >
+            <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Xem thêm ({hiddenCategoryCount} danh mục)</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       {/* Reset button */}
@@ -488,8 +530,8 @@ export function ProductListPage() {
       <div className="flex flex-col lg:flex-row gap-8">
         {/* ================= DESKTOP SIDEBAR FILTERS ================= */}
         <aside className="hidden lg:block w-64 flex-shrink-0">
-          <div className="sticky top-24 bg-surface p-5 rounded-3xl border border-border shadow-card">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-border/80">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] flex flex-col bg-surface p-5 rounded-3xl border border-border shadow-card">
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-border/80 shrink-0">
               <span className="text-sm font-bold text-foreground flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-primary" />
                 Bộ lọc tìm kiếm
@@ -500,7 +542,9 @@ export function ProductListPage() {
                 </span>
               )}
             </div>
-            {filterControls}
+            <div className="overflow-y-auto flex-1 pr-1 overscroll-contain">
+              {filterControls}
+            </div>
           </div>
         </aside>
 
@@ -767,6 +811,7 @@ export function ProductListPage() {
                 </span>
                 <button
                   onClick={() => setIsMobileFilterOpen(false)}
+                  aria-label="Đóng bộ lọc"
                   className="w-8 h-8 rounded-full bg-surface-soft flex items-center justify-center text-muted hover:text-foreground"
                 >
                   <X className="w-4 h-4" />
@@ -789,6 +834,21 @@ export function ProductListPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* ================= CATEGORY PICKER MODAL ================= */}
+      <CategoryPickerModal
+        isOpen={isCategoryPickerOpen}
+        categories={categories}
+        countByCategory={categoryCountMap}
+        totalCount={products.length}
+        selectedCategory={selectedCategory}
+        onSelect={(catId) => {
+          handleCategorySelect(catId);
+          setIsCategoryPickerOpen(false);
+          setIsMobileFilterOpen(false);
+        }}
+        onClose={() => setIsCategoryPickerOpen(false)}
+      />
 
       {/* ================= QUICK VIEW MODAL ================= */}
       <QuickViewModal
