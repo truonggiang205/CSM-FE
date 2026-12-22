@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, useMotionValue, useTransform, useSpring, useReducedMotion } from "framer-motion";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { Sparkles, ArrowRight, Clock, MapPin } from "lucide-react";
 import { Button } from "../../../components/ui/Button";
 import { useBranchStore } from "../../../store/useBranchStore";
-import { productApi } from "../../../api/productApi";
+import { ProductImage } from "../../../components/ui/ProductImage";
+import { GreetingSlot } from "../../../api/storefrontApi";
+import { Product } from "../../../types/product";
+import { GreetingContent, getGreetingSlotKey, resolveGreeting } from "../heroGreeting";
 import {
   MOTION_DURATION,
   MOTION_EASE,
@@ -13,99 +15,6 @@ import {
   staggerContainerVariants,
   getReducedMotionVariants,
 } from "../../../lib/motion";
-
-interface FloatingItem {
-  emoji: string;
-  label: string;
-  price: string;
-  tag: string;
-  layer: 1 | 2 | 3;
-}
-
-interface TimeSlotContent {
-  greeting: string;
-  badge: string;
-  subTitle: string;
-  ctaText: string;
-  ctaLink: string;
-  gradient: string;
-  accentColor: string;
-  items: FloatingItem[];
-}
-
-// TODO: Sau này có thể tích hợp API Banner / Campaign theo thời gian thực từ Backend
-export function getTimeSlotContent(hour: number): TimeSlotContent {
-  if (hour >= 6 && hour < 10) {
-    return {
-      greeting: "Chào Buổi Sáng Sảng Khoái",
-      badge: "☀️ Năng Lượng Đầu Ngày",
-      subTitle: "Bắt đầu ngày mới cùng Cà phê pha phin thơm lừng & Bánh mì kẹp nóng giòn chuẩn vị.",
-      ctaText: "Khám phá bữa sáng",
-      ctaLink: "/products?q=cà phê",
-      gradient: "from-amber-500/10 via-surface to-pastel-peach/30",
-      accentColor: "text-amber-700 bg-amber-100/70 border-amber-300/40",
-      items: [
-        { emoji: "☕", label: "Cà phê sữa đá", price: "25.000₫", tag: "Đậm vị", layer: 3 },
-        { emoji: "🥖", label: "Bánh mì nóng", price: "20.000₫", tag: "Giòn rụm", layer: 2 },
-        { emoji: "🥪", label: "Sandwich tươi", price: "22.000₫", tag: "Tiện lợi", layer: 1 },
-        { emoji: "🥐", label: "Bánh sừng bò", price: "18.000₫", tag: "Thơm bơ", layer: 2 },
-      ],
-    };
-  }
-
-  if (hour >= 10 && hour < 14) {
-    return {
-      greeting: "Bữa Trưa Nóng Hổi, Nhanh Gọn",
-      badge: "🍱 Tiếp Sức Bữa Trưa",
-      subTitle: "Cơm nóng, mì trộn cay giòn & thức uống mát lạnh sẵn sàng nạp năng lượng tiếp sức ngày dài.",
-      ctaText: "Khám phá combo trưa",
-      ctaLink: "/products?q=mì",
-      gradient: "from-orange-500/10 via-surface to-pastel-butter/40",
-      accentColor: "text-orange-700 bg-orange-100/70 border-orange-300/40",
-      items: [
-        { emoji: "🍜", label: "Mì trộn cay giòn", price: "30.000₫", tag: "Bán chạy", layer: 3 },
-        { emoji: "🥟", label: "Bánh bao xá xíu", price: "22.000₫", tag: "Nóng sốt", layer: 2 },
-        { emoji: "🍱", label: "Cơm nắm Onigiri", price: "16.000₫", tag: "Gọn gàng", layer: 1 },
-        { emoji: "🥤", label: "Trà chanh lạnh", price: "15.000₫", tag: "Thanh mát", layer: 2 },
-      ],
-    };
-  }
-
-  if (hour >= 14 && hour < 18) {
-    return {
-      greeting: "Giờ Xế Chiều Ngọt Ngào",
-      badge: "🧋 Nạp Năng Lượng Xế",
-      subTitle: "Đổi gió giờ giải lao cùng Trà sữa trân châu hoàng kim & Snack khoai tây giòn rụm.",
-      ctaText: "Chọn món xế chiều",
-      ctaLink: "/products?q=trà sữa",
-      gradient: "from-emerald-500/10 via-surface to-pastel-sky/30",
-      accentColor: "text-primary-dark bg-primary-tint/70 border-primary/30",
-      items: [
-        { emoji: "🧋", label: "Trà sữa trân châu", price: "35.000₫", tag: "Mát lạnh", layer: 3 },
-        { emoji: "🥔", label: "Snack tảo biển", price: "18.000₫", tag: "Giòn tan", layer: 2 },
-        { emoji: "🍪", label: "Bánh quy bơ", price: "15.000₫", tag: "Ngọt dịu", layer: 1 },
-        { emoji: "🧃", label: "Nước ép đào", price: "20.000₫", tag: "Tươi ngon", layer: 2 },
-      ],
-    };
-  }
-
-  // Khung tối & đêm muộn (18h - 6h sáng)
-  return {
-    greeting: "Đêm Muộn Vẫn Luôn Phục Vụ",
-    badge: "🌙 Mở Cửa 24/7",
-    subTitle: "Cú đêm không lo đói! Mì ly nóng hổi, snack ăn vặt & nước giải khát ướp lạnh phục vụ xuyên đêm.",
-    ctaText: "Ăn khuya tiện lợi",
-    ctaLink: "/products?filter=late-night",
-    gradient: "from-indigo-500/10 via-surface to-pastel-lavender/40",
-    accentColor: "text-indigo-700 bg-indigo-100/70 border-indigo-300/40",
-    items: [
-      { emoji: "🍜", label: "Mì ly cay nồng", price: "18.000₫", tag: "Nóng hổi", layer: 3 },
-      { emoji: "🌭", label: "Xúc xích tiệt trùng", price: "12.000₫", tag: "Tiện lợi", layer: 2 },
-      { emoji: "🥤", label: "Nước ngọt ướp lạnh", price: "15.000₫", tag: "Sảng khoái", layer: 1 },
-      { emoji: "🍟", label: "Khoai tây chiên", price: "20.000₫", tag: "Ăn vặt", layer: 2 },
-    ],
-  };
-}
 
 // 4 Góc chuẩn quanh tâm không bao giờ chồng chéo nhau
 const CORNER_POSITIONS = [
@@ -115,28 +24,45 @@ const CORNER_POSITIONS = [
   "bottom-1 sm:bottom-2 right-0 sm:right-1",  // 3: Dưới - Phải
 ];
 
-export function HeroGreeting() {
-  const shouldReduceMotion = useReducedMotion();
+// Độ lệch parallax của từng góc (3 = xa nhất) để các thẻ không trôi đều nhau
+const CORNER_LAYERS = [3, 2, 1, 2];
+
+interface HeroGreetingProps {
+  products: Product[];
+  /** Nội dung Admin/Quản lý đã cấu hình; null = mặc định. */
+  greeting?: GreetingSlot[] | null;
+  /** Đang tải cấu hình: giữ chỗ, chưa hiện chữ để không nháy từ mặc định sang nội dung đã chỉnh. */
+  isLoading?: boolean;
+}
+
+export function HeroGreeting({ products, greeting, isLoading = false }: HeroGreetingProps) {
   const { selectedBranch } = useBranchStore();
 
-  const { data: products = [] } = useQuery({
-    queryKey: ["products"],
-    queryFn: () => productApi.getProducts(),
-  });
-
-  // 1. Cập nhật giờ mỗi phút
+  // Cập nhật giờ mỗi phút
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
-
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentHour(new Date().getHours());
-    }, 60000);
+    const timer = setInterval(() => setCurrentHour(new Date().getHours()), 60000);
     return () => clearInterval(timer);
   }, []);
 
-  const content = useMemo(() => getTimeSlotContent(currentHour), [currentHour]);
+  const slotKey = getGreetingSlotKey(currentHour);
+  const content = useMemo(
+    () => resolveGreeting(slotKey, greeting?.find((s) => s.key === slotKey), products),
+    [slotKey, greeting, products]
+  );
 
-  // 2. Kiểm tra thiết bị cảm ứng để tắt Parallax (hover: none)
+  return (
+    <div className={isLoading ? "invisible" : undefined} data-testid="hero-greeting">
+      <HeroGreetingView content={content} branchName={selectedBranch?.name} />
+    </div>
+  );
+}
+
+/** Phần hiển thị thuần của banner chào, dùng chung cho trang chủ và khung xem trước trong trang quản trị. */
+export function HeroGreetingView({ content, branchName }: { content: GreetingContent; branchName?: string }) {
+  const shouldReduceMotion = useReducedMotion();
+
+  // Kiểm tra thiết bị cảm ứng để tắt Parallax (hover: none)
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -148,7 +74,7 @@ export function HeroGreeting() {
     }
   }, []);
 
-  // 3. Chuột Parallax với useMotionValue và useTransform
+  // Chuột Parallax với useMotionValue và useTransform
   const mouseNormX = useMotionValue(0);
   const mouseNormY = useMotionValue(0);
 
@@ -211,10 +137,10 @@ export function HeroGreeting() {
                 <span>{content.badge}</span>
               </span>
 
-              {selectedBranch && (
+              {branchName && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-surface/90 text-muted border border-border shadow-2xs">
                   <MapPin className="w-3.5 h-3.5 text-primary" />
-                  <span>{selectedBranch.name}</span>
+                  <span>{branchName}</span>
                 </span>
               )}
             </motion.div>
@@ -222,10 +148,10 @@ export function HeroGreeting() {
             {/* Tiêu đề & Câu phụ */}
             <motion.div variants={itemVariants} className="space-y-1.5 sm:space-y-2">
               <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[2.5rem] font-black text-foreground tracking-tight leading-tight">
-                {content.greeting}
+                {content.title}
               </h1>
               <p className="text-xs sm:text-sm text-muted leading-relaxed max-w-lg">
-                {content.subTitle}
+                {content.subtitle}
               </p>
             </motion.div>
 
@@ -287,108 +213,56 @@ export function HeroGreeting() {
                 </motion.div>
               </div>
 
-              {/* Tối đa 4 Thẻ sản phẩm nổi tại 4 góc riêng biệt (z-10, không chạm nhau) */}
-              {(() => {
-                const foodPool = products.filter((p) => {
-                  const catName = (p.category?.name || "").toLowerCase();
-                  return (
-                    !catName.includes("đồ dùng") &&
-                    !catName.includes("tiện ích") &&
-                    !catName.includes("cá nhân")
-                  );
-                });
-                const candidatePool = foodPool.length > 0 ? foodPool : products;
-                const usedIds = new Set<string>();
+              {/* Tối đa 4 thẻ sản phẩm thật tại 4 góc riêng biệt (z-10, không chạm nhau) */}
+              {content.cards.map(({ product, tag }, idx) => {
+                const layer = CORNER_LAYERS[idx];
+                const layerTransformX = layer === 3 ? moveX3 : layer === 2 ? moveX2 : moveX1;
+                const layerTransformY = layer === 3 ? moveY3 : layer === 2 ? moveY2 : moveY1;
+                const isStatic = shouldReduceMotion || isTouchDevice;
 
-                return content.items.slice(0, 4).map((item, idx) => {
-                  const layerTransformX =
-                    item.layer === 3 ? moveX3 : item.layer === 2 ? moveX2 : moveX1;
-                  const layerTransformY =
-                    item.layer === 3 ? moveY3 : item.layer === 2 ? moveY2 : moveY1;
-
-                  const labelLower = item.label.toLowerCase();
-                  const firstWord = labelLower.split(" ").slice(0, 2).join(" ");
-                  const keywords = labelLower.split(" ").filter((w) => w.length >= 2);
-                  const availablePool = candidatePool.filter((p) => !usedIds.has(p.id));
-                  const searchPool = availablePool.length > 0 ? availablePool : candidatePool;
-
-                  const matchedProduct =
-                    searchPool.find((p) => p.name.toLowerCase().includes(labelLower)) ||
-                    searchPool.find((p) => p.name.toLowerCase().includes(firstWord)) ||
-                    searchPool.find((p) =>
-                      keywords.some(
-                        (kw) =>
-                          p.name.toLowerCase().includes(kw) ||
-                          (p.category?.name || "").toLowerCase().includes(kw)
-                      )
-                    ) ||
-                    searchPool[0];
-
-                  if (matchedProduct) {
-                    usedIds.add(matchedProduct.id);
-                  }
-
-                  const targetTo = matchedProduct
-                    ? `/products/${matchedProduct.id}`
-                    : `/products?q=${encodeURIComponent(item.label)}`;
-                  const displayPrice = matchedProduct
-                    ? `${Number(matchedProduct.discountPrice || matchedProduct.price).toLocaleString("vi-VN")}₫`
-                    : item.price;
-
-                  return (
-                  <div
-                    key={`${item.label}-${idx}`}
-                    className={`absolute z-10 ${CORNER_POSITIONS[idx]}`}
-                  >
-                    <Link to={targetTo} className="block">
+                return (
+                  <div key={product.id} className={`absolute z-10 ${CORNER_POSITIONS[idx]}`}>
+                    <Link to={`/products/${product.id}`} className="block" data-testid="hero-greeting-card">
                       <motion.div
-                        style={
-                          shouldReduceMotion || isTouchDevice
-                            ? undefined
-                            : { x: layerTransformX, y: layerTransformY }
-                        }
-                        animate={
-                          shouldReduceMotion || isTouchDevice
-                            ? {}
-                            : {
-                                y: idx % 2 === 0 ? [-2, 2, -2] : [2, -2, 2],
-                              }
-                        }
-                        transition={{
-                          repeat: Infinity,
-                          duration: 3.2 + idx * 0.4,
-                          ease: "easeInOut",
-                        }}
+                        style={isStatic ? undefined : { x: layerTransformX, y: layerTransformY }}
+                        animate={isStatic ? {} : { y: idx % 2 === 0 ? [-2, 2, -2] : [2, -2, 2] }}
+                        transition={{ repeat: Infinity, duration: 3.2 + idx * 0.4, ease: "easeInOut" }}
                         className="w-[155px] sm:w-[190px] lg:w-[205px] p-2 sm:p-2.5 rounded-2xl bg-surface/95 backdrop-blur-md border border-border/80 shadow-card hover:shadow-card-hover hover:border-primary/40 transition-all duration-200 flex items-center gap-2 sm:gap-2.5 cursor-pointer group"
                       >
-                        {/* Emoji Icon */}
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-primary-tint/70 border border-primary/25 flex items-center justify-center text-lg sm:text-xl group-hover:scale-110 transition-transform">
-                          {item.emoji}
+                        <div className="w-8 h-8 sm:w-11 sm:h-11 shrink-0 rounded-xl overflow-hidden bg-primary-tint/70 border border-primary/25 group-hover:scale-105 transition-transform">
+                          <ProductImage
+                            src={product.images[0]}
+                            alt={product.name}
+                            productName={product.name}
+                            loading="eager"
+                            width={44}
+                            height={44}
+                          />
                         </div>
 
-                        {/* Thông tin sản phẩm */}
                         <div className="min-w-0 flex-1 text-left">
-                          <div className="flex items-center justify-between gap-1 w-full">
-                            <h4
-                              className="text-[11px] sm:text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate"
-                              title={matchedProduct?.name || item.label}
-                            >
-                              {matchedProduct?.name || item.label}
-                            </h4>
-                            <span className="text-[8px] sm:text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-accent-tint text-accent-dark shrink-0">
-                              {item.tag}
+                          <h4
+                            className="text-[11px] sm:text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate"
+                            title={product.name}
+                          >
+                            {product.name}
+                          </h4>
+                          <div className="flex items-center justify-between gap-1 mt-0.5">
+                            <span className="text-[10px] sm:text-[11px] font-black text-primary-dark shrink-0">
+                              {Number(product.discountPrice || product.price).toLocaleString("vi-VN")}₫
                             </span>
+                            {tag && (
+                              <span className="text-[8px] sm:text-[9px] font-extrabold px-1 sm:px-1.5 rounded bg-accent-tint text-accent-dark truncate">
+                                {tag}
+                              </span>
+                            )}
                           </div>
-                          <span className="text-[10px] sm:text-[11px] font-black text-primary-dark block mt-0.5">
-                            {displayPrice}
-                          </span>
                         </div>
                       </motion.div>
                     </Link>
                   </div>
-                  );
-                });
-              })()}
+                );
+              })}
             </div>
           </div>
         </div>
