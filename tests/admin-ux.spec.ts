@@ -46,7 +46,7 @@ test.describe("Admin & Manager UX Polish Verification", () => {
     await page.goto("/admin");
     await page.waitForLoadState("networkidle");
 
-    // Thẻ "Cần xử lý" = đơn chưa thanh toán + COD đã xác nhận chưa thu tiền
+    // Thẻ "Cần xử lý" = đơn online chờ trả + COD chưa thu tiền
     const { card, value } = await kpiValue(page, "Cần xử lý");
     expect(value).toBeGreaterThanOrEqual(0);
 

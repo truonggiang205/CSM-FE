@@ -600,10 +600,8 @@ describe("Tổng quan / Dashboard (/admin) (Data-Driven từ TestCase_Dashboard.
             );
             for (const row of rows) {
               const rowText = await row.getText();
-              const isPaidRow =
-                rowText.includes("Đã thanh toán") ||
-                rowText.includes("Bắt đầu giao") ||
-                rowText.includes("Đã giao");
+              // Đơn COD chờ giao cũng có nút "Bắt đầu giao" nhưng chưa thu tiền nên nhân viên được hủy
+              const isPaidRow = rowText.includes("Đã thanh toán") || rowText.includes("Đã giao");
               if (!isPaidRow) continue;
 
               const menuBtn = await row.findElement(By.css('button[aria-haspopup="menu"]'));
