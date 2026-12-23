@@ -414,7 +414,7 @@ describe("Tổng quan / Dashboard (/admin) (Data-Driven từ TestCase_Dashboard.
 
           case "URGENT_COLLECT_PAYMENT_DIALOG": {
             const collectBtns = await driver.findElements(
-              By.xpath('//section[@aria-labelledby="urgent-orders-title"]//button[contains(normalize-space(.), "Đã thu tiền")]')
+              By.xpath('//section[@aria-labelledby="urgent-orders-title"]//button[contains(normalize-space(.), "đã thu tiền")]')
             );
             if (collectBtns.length === 0) break;
             await collectBtns[0].click();

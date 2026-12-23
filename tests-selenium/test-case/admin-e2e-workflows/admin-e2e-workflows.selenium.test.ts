@@ -196,16 +196,12 @@ describe(`CSM Admin Real Workflows & Cross-Module E2E — ${TEST_CASES.length} T
             await page.goto(`/admin/orders/${lifecycleOrderId}`);
             await page.waitBodyContains(lifecycleOrderId.slice(0, 8), 12_000);
 
-            // Đơn COD được hệ thống tự xác nhận; phải thu tiền xong mới được bắt đầu giao
+            // Đơn COD được hệ thống tự xác nhận; giao trước, thu tiền lúc giao xong
             await page.waitBodyContains("Đã xác nhận", 10_000);
             assert.equal(
-              (await driver.findElements(By.xpath('//button[contains(normalize-space(), "Bắt đầu giao")]'))).length,
+              (await driver.findElements(By.xpath('//button[normalize-space()="Đã thu tiền"]'))).length,
               0,
-              "Đơn COD chưa thu tiền không được có nút Bắt đầu giao"
-            );
-            await page.click(By.xpath('//button[normalize-space()="Đã thu tiền"]'));
-            await page.click(
-              By.xpath('//*[@role="dialog" or @role="alertdialog"]//button[normalize-space()="Đã thanh toán"]')
+              "Đơn COD không ghi nhận thu tiền trước khi giao"
             );
             await page.waitVisible(
               By.xpath('//button[contains(normalize-space(), "Bắt đầu giao")]'),
@@ -288,7 +284,7 @@ describe(`CSM Admin Real Workflows & Cross-Module E2E — ${TEST_CASES.length} T
             const fileInput = await dialog.findElement(By.css('input[data-testid="proof-file-input"]'));
             await fileInput.sendKeys(SAMPLE_IMAGE);
             const submitBtn = await dialog.findElement(
-              By.xpath('.//button[contains(normalize-space(), "Tải ảnh & xác nhận đã giao")]')
+              By.xpath('.//button[contains(normalize-space(), "Đã giao, đã thu tiền")]')
             );
             await driver.wait(
               async () => (await submitBtn.getAttribute("disabled")) === null,

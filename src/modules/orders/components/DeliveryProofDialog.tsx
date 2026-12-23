@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ImagePlus, PackageCheck, RefreshCw, Truck, X } from "lucide-react";
 import { orderApi, Order, ProofStage } from "../../../api/orderApi";
 import { Button } from "../../../components/ui/Button";
+import { needsCodCollection } from "../utils/orderActions";
 
 const MAX_FILES = 3;
 const MAX_SIZE = 2 * 1024 * 1024;
 const ACCEPT = "image/jpeg,image/png,image/webp";
 
 interface DeliveryProofDialogProps {
-  order: Pick<Order, "id" | "status">;
+  order: Pick<Order, "id" | "status" | "payment_method" | "paid_at" | "total_amount">;
   /** DELIVERING: chụp hàng đã đóng gói đủ rồi bắt đầu giao. SHIPPED: chụp lúc giao xong rồi xác nhận đã giao. */
   target: "DELIVERING" | "SHIPPED";
   onClose: () => void;
@@ -41,10 +42,13 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
       : {
           title: `Xác nhận đã giao đơn ${code}`,
           hint: "Chụp ảnh lúc giao hàng xong (hàng trong tay khách hoặc tại địa chỉ nhận).",
-          confirm: "Tải ảnh & xác nhận đã giao",
+          confirm: needsCodCollection(order) ? "Đã giao, đã thu tiền" : "Tải ảnh & xác nhận đã giao",
           icon: PackageCheck,
         };
   const Icon = copy.icon;
+  // Đơn COD: xác nhận đã giao cũng là xác nhận đã thu đủ tiền
+  const codAmount =
+    target === "SHIPPED" && needsCodCollection(order) ? `${(Number(order.total_amount) || 0).toLocaleString("vi-VN")}đ` : "";
 
   const addFiles = (list: FileList | null) => {
     if (!list) return;
@@ -111,6 +115,12 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
         </div>
 
         <p className="text-sm text-muted">{copy.hint} Bắt buộc 1–3 ảnh, mỗi ảnh tối đa 2MB.</p>
+
+        {codAmount && (
+          <p className="text-sm text-warning-dark bg-warning-pastel border border-warning/30 rounded-xl px-3 py-2">
+            Đơn COD: thu đủ <b>{codAmount}</b> của khách rồi mới xác nhận.
+          </p>
+        )}
 
         <div className="grid grid-cols-3 gap-2">
           {previews.map((src, idx) => (

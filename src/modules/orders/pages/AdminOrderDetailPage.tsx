@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Copy,
   CreditCard,
-  DollarSign,
   Mail,
   Package,
   PackageCheck,
@@ -30,7 +29,10 @@ import { OrderStatusBadge, PaymentStatusBadge } from "../components/OrderStatusB
 import {
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
+  isPaidOrder,
+  needsCodCollection,
   orderStatusDoneText,
+  primaryOrderAction,
 } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
@@ -342,16 +344,18 @@ export function AdminOrderDetailPage() {
 
             {order.status === "CONFIRMED" && (
               <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  variant="default"
-                  size="sm"
-                  disabled={isUpdating}
-                  onClick={() => openConfirm("PAID")}
-                  className="rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-white gap-1.5 h-9 px-4"
-                >
-                  <DollarSign className="w-4 h-4" />
-                  Đã thu tiền
-                </Button>
+                {primaryOrderAction(order) && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={isUpdating}
+                    onClick={() => openConfirm("DELIVERING")}
+                    className="rounded-xl text-xs font-semibold bg-primary hover:bg-primary-dark text-white gap-1.5 h-9 px-4"
+                  >
+                    <Truck className="w-4 h-4" />
+                    Bắt đầu giao
+                  </Button>
+                )}
                 <Button
                   variant="destructive"
                   size="sm"
@@ -381,7 +385,7 @@ export function AdminOrderDetailPage() {
                   ) : (
                     <>
                       <PackageCheck className="w-4 h-4" />
-                      Đã giao
+                      {primaryOrderAction(order)?.label}
                     </>
                   )}
                 </Button>
@@ -393,13 +397,15 @@ export function AdminOrderDetailPage() {
                     onClick={() => openConfirm("CANCELLED")}
                     className="rounded-xl text-xs font-semibold h-9 px-4"
                   >
-                    Hủy & hoàn tiền
+                    {isPaidOrder(order) ? "Hủy & hoàn tiền" : "Hủy đơn hàng"}
                   </Button>
                 )}
                 <p className="basis-full text-xs text-muted">
                   {order.status === "PAID"
                     ? "Cần chụp ảnh hàng đã đóng gói trước khi bắt đầu giao."
-                    : "Cần chụp ảnh lúc giao cho khách trước khi xác nhận đã giao."}
+                    : needsCodCollection(order)
+                      ? "Giao hàng, thu đủ tiền của khách và chụp ảnh rồi mới xác nhận."
+                      : "Cần chụp ảnh lúc giao cho khách trước khi xác nhận đã giao."}
                 </p>
               </div>
             )}
@@ -445,7 +451,7 @@ export function AdminOrderDetailPage() {
               </span>
               <p className="text-sm font-semibold text-foreground">{order.payment_method}</p>
               <div>
-                <PaymentStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none !text-[11px]" />
+                <PaymentStatusBadge order={order} className="!px-2 !py-0.5 !shadow-none !text-[11px]" />
               </div>
             </div>
           </Card>
