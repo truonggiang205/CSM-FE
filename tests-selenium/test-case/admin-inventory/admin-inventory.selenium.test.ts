@@ -176,7 +176,7 @@ describe("Quản lý tồn kho (/admin/inventory) (Data-Driven từ TestCase_Adm
             const restockBtn = await driver.findElements(
               By.xpath('//button[contains(normalize-space(.), "Nhập hàng vào kho")]')
             );
-            assert.ok(restockBtn.length > 0, "Quản lý chi nhánh phải thấy nút Nhập hàng vào kho");
+            assert.equal(restockBtn.length, 0, "Quản lý chi nhánh chỉ xem kho, không được thấy nút Nhập hàng vào kho");
             break;
           }
 

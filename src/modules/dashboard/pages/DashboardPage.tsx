@@ -133,8 +133,9 @@ export function DashboardPage() {
   const canCancelPaid = user?.role === "ADMIN" || user?.role === "BRANCH_MANAGER";
   // Quản lý và nhân viên đều bị khoá vào chi nhánh được phân công
   const isManager = user?.role === "BRANCH_MANAGER" || isStaff;
-  // Nhập kho và báo cáo doanh thu theo kỳ dành cho quản lý / admin
-  const canRestock = !isStaff;
+  // Hàng do công ty (admin) nhập về; quản lý chi nhánh chỉ xem
+  const canRestock = isAdmin;
+  // Báo cáo doanh thu theo kỳ dành cho quản lý / admin
   const canViewReports = !isStaff;
   const userBranchId = user?.branch_id;
 
@@ -1144,7 +1145,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 {!canRestock && lowStockItems.length > 0 && (
-                  <p className="text-xs text-muted truncate">Báo quản lý chi nhánh để nhập thêm</p>
+                  <p className="text-xs text-muted truncate">Công ty nhập hàng về chi nhánh</p>
                 )}
               </div>
             </div>

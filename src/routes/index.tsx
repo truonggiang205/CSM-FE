@@ -44,6 +44,9 @@ const RestockPage = lazy(() =>
 const LowStockAlertsPage = lazy(() =>
   import("../modules/inventory/pages/LowStockAlertsPage").then((m) => ({ default: m.LowStockAlertsPage }))
 );
+const CashFlowPage = lazy(() =>
+  import("../modules/cash/pages/CashFlowPage").then((m) => ({ default: m.CashFlowPage }))
+);
 const AdminProductListPage = lazy(() =>
   import("../modules/products/pages/AdminProductListPage").then((m) => ({ default: m.AdminProductListPage }))
 );
@@ -278,8 +281,9 @@ const router = createBrowserRouter([
             element: <ProtectedRoute allowedRoles={["BRANCH_MANAGER", "ADMIN"]} />,
             children: [
               {
-                path: "inventory/restock",
-                element: withSuspense(RestockPage),
+                // ADMIN: mọi chi nhánh, xác nhận nhận tiền; quản lý: chỉ xem chi nhánh mình
+                path: "cash",
+                element: withSuspense(CashFlowPage),
               },
               {
                 path: "storefront",
@@ -295,6 +299,11 @@ const router = createBrowserRouter([
           {
             element: <ProtectedRoute allowedRoles={["ADMIN"]} />,
             children: [
+              {
+                // Chỉ công ty nhập hàng cho chi nhánh
+                path: "inventory/restock",
+                element: withSuspense(RestockPage),
+              },
               {
                 path: "products",
                 element: withSuspense(AdminProductListPage),

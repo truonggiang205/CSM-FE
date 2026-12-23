@@ -40,9 +40,9 @@ export function LowStockAlertsPage() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const isAdmin = user?.role === "ADMIN";
-  const isStaff = user?.role === "STAFF";
   const isBranchScoped = !isAdmin && Boolean(user?.branch_id);
-  const canRestock = !isStaff;
+  // Hàng do công ty (admin) nhập về; chi nhánh chỉ xem
+  const canRestock = isAdmin;
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [rows, setRows] = useState<StockAlertRow[]>([]);
