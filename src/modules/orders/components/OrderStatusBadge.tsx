@@ -1,5 +1,6 @@
 import React from "react";
-import { OrderStatus } from "../../../api/orderApi";
+import { Order, OrderStatus } from "../../../api/orderApi";
+import { isPaidOrder } from "../utils/orderActions";
 
 interface OrderStatusBadgeProps {
   status: OrderStatus;
@@ -84,16 +85,16 @@ export function OrderStatusBadge({ status, className = "", onClick }: OrderStatu
 }
 
 export function PaymentStatusBadge({
-  status,
+  order,
   className = "",
   onClick,
 }: {
-  status: OrderStatus;
+  order: Pick<Order, "status" | "payment_method" | "paid_at">;
   className?: string;
   onClick?: () => void;
 }) {
-  const isPaid = status === "PAID" || status === "DELIVERING" || status === "SHIPPED";
-  const isCancelled = status === "CANCELLED";
+  const isPaid = isPaidOrder(order);
+  const isCancelled = order.status === "CANCELLED";
   const clickableClass = onClick ? "cursor-pointer hover:shadow-xs hover:scale-105 active:scale-95 transition-all" : "";
 
   if (isCancelled) {

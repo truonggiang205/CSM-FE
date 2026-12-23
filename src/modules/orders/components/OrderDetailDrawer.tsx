@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
-  DollarSign,
   Printer,
   Mail,
   Phone,
@@ -29,7 +28,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
 import { DeliveryInfo } from "./DeliveryInfo";
 import { DeliveryProofGallery } from "./DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
-import { isAwaitingOnlinePayment } from "../utils/orderActions";
+import { isAwaitingOnlinePayment, isPaidOrder, primaryOrderAction } from "../utils/orderActions";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -171,7 +170,7 @@ export function OrderDetailDrawer({
               </span>
               <p className="font-bold text-foreground">{order.payment_method}</p>
               <div>
-                <PaymentStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none !text-[11px]" />
+                <PaymentStatusBadge order={order} className="!px-2 !py-0.5 !shadow-none !text-[11px]" />
               </div>
             </div>
 
@@ -346,22 +345,18 @@ export function OrderDetailDrawer({
                       Hủy đơn
                     </Button>
 
-                    <Button
-                      variant="default"
-                      size="sm"
-                      disabled={isUpdatingStatus}
-                      onClick={() =>
-                        setConfirmDialog({
-                          targetStatus: "PAID",
-                          title: `Xác nhận thanh toán đơn #${order.id.slice(0, 8)}?`,
-                          description: "Ghi nhận khách đã trả đủ tiền cho đơn này.",
-                        })
-                      }
-                      className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
-                    >
-                      <DollarSign className="w-3.5 h-3.5" />
-                      Đã thanh toán
-                    </Button>
+                    {primaryOrderAction(order) && (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        disabled={isUpdatingStatus}
+                        onClick={() => onRequestProof?.("DELIVERING")}
+                        className="rounded-xl text-xs font-bold bg-primary hover:bg-primary-dark text-white flex items-center justify-center gap-1.5"
+                      >
+                        <Truck className="w-3.5 h-3.5" />
+                        Bắt đầu giao
+                      </Button>
+                    )}
                   </>
                 )}
 
@@ -377,7 +372,7 @@ export function OrderDetailDrawer({
                         setConfirmDialog({
                           targetStatus: "CANCELLED",
                           title: `Hủy đơn hàng ${order.status === "DELIVERING" ? "đang giao" : "đã thanh toán"} #${order.id.slice(0, 8)}?`,
-                          description: `Hủy đơn hàng đã trả tiền và chuyển sang Đã hủy.${order.voucher_code ? ` Mã giảm giá ${order.voucher_code} sẽ được hoàn lại cho khách.` : ""}`,
+                          description: `${isPaidOrder(order) ? "Hủy đơn hàng đã trả tiền, cần hoàn tiền cho khách" : "Hủy đơn đang giao, chưa thu tiền"}. Hàng được hoàn về kho.${order.voucher_code ? ` Mã giảm giá ${order.voucher_code} sẽ được hoàn lại cho khách.` : ""}`,
                           isDangerous: true,
                         })
                       }
@@ -402,7 +397,7 @@ export function OrderDetailDrawer({
                       ) : (
                         <>
                           <PackageCheck className="w-3.5 h-3.5" />
-                          Đã giao
+                          {primaryOrderAction(order)?.label}
                         </>
                       )}
                     </Button>

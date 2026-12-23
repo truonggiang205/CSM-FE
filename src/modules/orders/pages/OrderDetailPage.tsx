@@ -15,6 +15,7 @@ import {
   Star,
 } from "lucide-react";
 import { orderApi, Order, OrderReview } from "../../../api/orderApi";
+import { isPaidOrder } from "../utils/orderActions";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
 import { DeliveryInfo } from "../components/DeliveryInfo";
 import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
@@ -142,7 +143,7 @@ export function OrderDetailPage() {
     try {
       const data = await orderApi.getMyOrderById(id);
       setOrder(data);
-      if (data.status === "SHIPPED" || data.status === "DELIVERING" || data.status === "PAID") {
+      if (isPaidOrder(data)) {
         const rev = await orderApi.getOrderReview(id);
         setExistingReview(rev);
       }
@@ -521,7 +522,7 @@ export function OrderDetailPage() {
       </div>
 
       {/* Đánh giá đơn hàng (khi đã thanh toán hoặc đã giao) */}
-      {(order.status === "SHIPPED" || order.status === "DELIVERING" || order.status === "PAID") && (
+      {isPaidOrder(order) && (
         <div className="bg-surface rounded-3xl border border-border p-6 shadow-card space-y-4">
           <h3 className="font-bold text-base text-foreground flex items-center gap-2">
             <Star className="w-4 h-4 text-amber-400 fill-amber-400" />

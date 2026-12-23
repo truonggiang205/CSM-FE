@@ -38,7 +38,7 @@ Backend (NestJS microservices) nằm ở repo **[CSM-BE](https://github.com/truo
 | Chức năng | ADMIN | Quản lý chi nhánh | Nhân viên |
 | :--- | :---: | :---: | :---: |
 | Dashboard vận hành, cảnh báo kho | ✓ | ✓ (chi nhánh mình) | ✓ (chi nhánh mình) |
-| Xử lý đơn: duyệt, thu tiền COD, đóng gói và giao kèm ảnh minh chứng | ✓ | ✓ | ✓ |
+| Xử lý đơn: duyệt, đóng gói, giao kèm ảnh minh chứng, thu tiền COD khi giao xong | ✓ | ✓ | ✓ |
 | Xem tồn kho, cảnh báo sắp hết hàng | ✓ | ✓ | ✓ (chỉ xem) |
 | Nhập hàng vào kho chi nhánh | ✓ | ✗ | ✗ |
 | Dòng tiền về công ty | ✓ (xác nhận đã nhận tiền COD) | ✓ (chỉ xem chi nhánh mình) | ✗ |

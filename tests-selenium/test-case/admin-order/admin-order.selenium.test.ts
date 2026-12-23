@@ -496,7 +496,7 @@ describe("Quản lý đơn hàng (/admin/orders) (Data-Driven từ TestCase_Admi
             if (menuBtns.length === 0) break;
             await menuBtns[0].click();
             const actionItems = await driver.findElements(
-              By.xpath('//*[@role="menuitem" and (contains(normalize-space(.), "Bắt đầu giao") or contains(normalize-space(.), "Đã thu tiền") or contains(normalize-space(.), "Đã giao"))]')
+              By.xpath('//*[@role="menuitem" and (contains(normalize-space(.), "Bắt đầu giao") or contains(normalize-space(.), "Đã giao"))]')
             );
             if (actionItems.length === 0) break;
             await actionItems[0].click();
