@@ -3,7 +3,6 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  Lock,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -12,7 +11,6 @@ import {
 import { inventoryApi } from "../../../api/inventoryApi";
 import { branchApi } from "../../../api/branchApi";
 import { productApi } from "../../../api/productApi";
-import { useAuthStore } from "../../../store/useAuthStore";
 import { AddStockPayload } from "../../../types/inventory";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
@@ -43,16 +41,12 @@ export function RestockPage() {
   const backLabel = openedFromDashboard ? "Quay lại Tổng quan" : "Quay lại Quản lý tồn kho";
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { user } = useAuthStore();
 
-  const isBranchManager = user?.role === "BRANCH_MANAGER";
   const [currentStep, setCurrentStep] = useState<RestockStep>(1);
   const urlBranchId = searchParams.get("branchId") || "";
   const urlProductId = searchParams.get("productId") || "";
 
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    isBranchManager && user?.branch_id ? user.branch_id : urlBranchId
-  );
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(urlBranchId);
   const [selectedProductId, setSelectedProductId] = useState<string>(urlProductId);
   const [quantity, setQuantity] = useState<string>("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -87,14 +81,11 @@ export function RestockPage() {
 
   // Xác định chi nhánh đang thao tác
   const activeBranchId = useMemo(() => {
-    if (isBranchManager && user?.branch_id) {
-      return user.branch_id;
-    }
     if (selectedBranchId && (branches.length === 0 || branches.some((b) => b.id === selectedBranchId))) {
       return selectedBranchId;
     }
     return "";
-  }, [isBranchManager, user?.branch_id, selectedBranchId, branches]);
+  }, [selectedBranchId, branches]);
 
   const activeBranch = useMemo(
     () => (activeBranchId ? branches.find((b) => b.id === activeBranchId) : undefined),
@@ -103,10 +94,10 @@ export function RestockPage() {
 
   // Đồng bộ URL params khi vào trang từ link khác
   useEffect(() => {
-    if (!isBranchManager && urlBranchId && urlBranchId !== selectedBranchId) {
+    if (urlBranchId && urlBranchId !== selectedBranchId) {
       setSelectedBranchId(urlBranchId);
     }
-  }, [urlBranchId, isBranchManager]);
+  }, [urlBranchId]);
 
   useEffect(() => {
     if (urlProductId) {
@@ -423,26 +414,17 @@ export function RestockPage() {
                   {/* Chọn chi nhánh */}
                   <div className="space-y-1.5" data-field="branchId">
                     <Label className="text-xs font-bold text-foreground">Chọn chi nhánh</Label>
-                    {isBranchManager ? (
-                      <div className="h-9 px-2.5 rounded-xl bg-surface-soft border border-border text-xs font-medium text-foreground flex items-center justify-between">
-                        <span>
-                          {activeBranch?.name || "Chưa xác định"} ({activeBranch?.id})
-                        </span>
-                        <Lock className="w-3.5 h-3.5 text-muted" />
-                      </div>
-                    ) : (
-                      <ProductSearchSelect
-                        options={branchOptions}
-                        value={activeBranchId}
-                        onChange={(opt) => handleBranchChange(opt?.id || "")}
-                        invalid={Boolean(fieldErrors.branchId)}
-                        disabled={isSubmitting}
-                        placeholder="Gõ tên hoặc mã chi nhánh để tìm nhanh"
-                        emptyLabel="Gõ tên hoặc mã chi nhánh để tìm nhanh"
-                        notFoundLabel="Không tìm thấy chi nhánh phù hợp"
-                        clearable={true}
-                      />
-                    )}
+                    <ProductSearchSelect
+                      options={branchOptions}
+                      value={activeBranchId}
+                      onChange={(opt) => handleBranchChange(opt?.id || "")}
+                      invalid={Boolean(fieldErrors.branchId)}
+                      disabled={isSubmitting}
+                      placeholder="Gõ tên hoặc mã chi nhánh để tìm nhanh"
+                      emptyLabel="Gõ tên hoặc mã chi nhánh để tìm nhanh"
+                      notFoundLabel="Không tìm thấy chi nhánh phù hợp"
+                      clearable={true}
+                    />
                     <FieldError message={fieldErrors.branchId} />
                   </div>
 
