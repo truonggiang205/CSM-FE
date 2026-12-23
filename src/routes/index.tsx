@@ -74,6 +74,9 @@ const AdminComboFormPage = lazy(() =>
 const DealsPage = lazy(() =>
   import("../modules/discounts/pages/DealsPage").then((m) => ({ default: m.DealsPage }))
 );
+const ComboDetailPage = lazy(() =>
+  import("../modules/discounts/pages/ComboDetailPage").then((m) => ({ default: m.ComboDetailPage }))
+);
 const ExplorePage = lazy(() =>
   import("../modules/home/pages/ExplorePage").then((m) => ({ default: m.ExplorePage }))
 );
@@ -182,6 +185,10 @@ const router = createBrowserRouter([
       {
         path: "combos",
         element: <Navigate to="/deals?tab=combo" replace />,
+      },
+      {
+        path: "combos/:id",
+        element: withSuspense(ComboDetailPage),
       },
       {
         path: "explore",

@@ -10,7 +10,7 @@ import { useCartStore } from "../../../store/useCartStore";
 import { useCartToastStore } from "../../../store/useCartToastStore";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
-import { ComboCard, resolveComboMetrics } from "./ComboCard";
+import { ComboCard, enrichCombo, resolveComboMetrics } from "./ComboCard";
 import { LoadMoreBar } from "../../../components/ui/LoadMoreBar";
 
 const INITIAL_COUNT = 8;
@@ -75,19 +75,7 @@ export function ComboCatalog({ showSearchBar = true }: ComboCatalogProps) {
     e.preventDefault();
     e.stopPropagation();
 
-    const enriched: Combo = {
-      ...combo,
-      items: (combo.items || []).map((ci) => {
-        const found = products.find((p) => p.id === ci.product_id);
-        return {
-          ...ci,
-          product_name: found?.name || ci.product_name || ci.product_id,
-          product_image: found?.images?.[0] || ci.product_image || null,
-          original_price: Number(found?.price || ci.original_price || 0),
-        };
-      }),
-    };
-    addCombo(enriched, maxComboStock, 1);
+    addCombo(enrichCombo(combo, products), maxComboStock, 1);
     showToast(`Đã thêm ${combo.name} vào giỏ hàng`);
   };
 
