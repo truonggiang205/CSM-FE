@@ -36,6 +36,7 @@ import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { toast } from "../../../store/useToastStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { formatDateTimeVN } from "../../../lib/datetime";
+import { formatDailyWindow, formatVoucherScope } from "../../../lib/voucherConditions";
 import { canTogglePromo, getPromoStatus, PromoStatus, PROMO_STATUS_META } from "../../../lib/promoStatus";
 
 type PendingAction = { kind: "toggle" | "delete"; voucher: VoucherItem } | null;
@@ -583,6 +584,11 @@ export function AdminVoucherListPage() {
                             ? `Đơn từ ${formatCurrency(Number(voucher.min_order_value))}`
                             : "Mọi đơn"}
                         </div>
+                        {voucher.scope && voucher.scope !== "ALL" && (
+                          <div className="text-xs text-primary-dark truncate" title={formatVoucherScope(voucher, 100)}>
+                            {formatVoucherScope(voucher, 1)}
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">
@@ -608,6 +614,9 @@ export function AdminVoucherListPage() {
                       >
                         <div>{formatDateTimeVN(voucher.start_date)}</div>
                         <div className="text-muted">đến {formatDateTimeVN(voucher.end_date)}</div>
+                        {formatDailyWindow(voucher) && (
+                          <div className="text-primary-dark">{formatDailyWindow(voucher)}</div>
+                        )}
                       </td>
 
                       <td className="px-4 py-3">

@@ -225,4 +225,85 @@ test.describe("CSM Voucher E2E Suite - Playwright Real Stack", () => {
 
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario_voucher_4_manager_forbidden.png") });
   });
+
+  test("4. Voucher theo nhóm, theo sản phẩm và theo khung giờ: chỉ mã đúng điều kiện mới áp dụng được", async ({
+    page,
+    request,
+  }) => {
+    // 4.1 Khách chọn chi nhánh và thêm một món vào giỏ
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    const modal = page.locator("div.fixed.z-\\[999\\]");
+    if (!(await modal.isVisible())) await page.locator("button[title='Nhấn để đổi chi nhánh mua hàng']").click();
+    await modal.locator("div.cursor-pointer:has-text('CSM Bến Nghé - Quận 1')").first().click();
+    await page.goto("/products");
+    await page.locator("button:has-text('Thêm giỏ')").first().click();
+    const readCart = () =>
+      page.evaluate(() => {
+        for (const raw of Object.values({ ...localStorage })) {
+          if (!raw.startsWith("{")) continue;
+          const items = JSON.parse(raw)?.state?.items;
+          if (Array.isArray(items) && items[0]?.product) return items[0].product;
+        }
+        return null;
+      });
+    await expect.poll(readCart).not.toBeNull();
+    const inCart = await readCart();
+
+    // 4.2 Admin tạo voucher: đúng nhóm, sai sản phẩm, đúng nhóm nhưng ngoài khung giờ
+    const login = await request.post(`${apiUrl}/auth/login`, {
+      data: { email: "admin@csm.vn", password: ADMIN_PASSWORD },
+    });
+    const { accessToken } = await login.json();
+    const suffix = timestamp.toString().slice(-6);
+    const vnTime = (hours: number) => new Date(Date.now() + (7 + hours) * 3600_000).toISOString().slice(11, 16);
+    const categoryScope = {
+      scope: "CATEGORY",
+      scope_targets: [{ id: inCart.category.id, name: inCart.category.name }],
+    };
+    const conditions: Record<string, object> = {
+      [`NHOM${suffix}`]: categoryScope,
+      [`SP${suffix}`]: { scope: "PRODUCT", scope_targets: [{ id: "san-pham-khac", name: "Sản phẩm khác" }] },
+      [`GIO${suffix}`]: { ...categoryScope, daily_start_time: vnTime(3), daily_end_time: vnTime(5) },
+    };
+    for (const [code, condition] of Object.entries(conditions)) {
+      const created = await request.post(`${apiUrl}/vouchers`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        data: {
+          code,
+          discount_type: "PERCENTAGE",
+          discount_value: 10,
+          max_discount_amount: 20000,
+          min_order_value: 0,
+          usage_limit: 100,
+          max_usage_per_user: 1,
+          start_date: new Date().toISOString(),
+          end_date: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
+          ...condition,
+        },
+      });
+      expect(created.ok(), `Tạo voucher thất bại: ${await created.text()}`).toBeTruthy();
+    }
+
+    // 4.3 Danh sách voucher ở trang thanh toán ghi rõ điều kiện và khoá mã chưa dùng được
+    await page.goto("/checkout");
+    await page.getByText("Chọn hoặc nhập Voucher CSM").first().click();
+    const dialog = page.getByRole("dialog", { name: "Chọn mã giảm giá CSM" });
+    const card = (code: string) => dialog.getByTestId(`voucher-${code}`);
+    await expect(card(`SP${suffix}`)).toContainText("Giỏ hàng chưa có sản phẩm được áp dụng");
+    await expect(card(`SP${suffix}`).getByRole("button")).toBeDisabled();
+    await expect(card(`GIO${suffix}`)).toContainText("Chỉ dùng được trong khung giờ");
+    await expect(card(`GIO${suffix}`).getByRole("button")).toBeDisabled();
+    await expect(card(`NHOM${suffix}`)).toContainText(inCart.category.name);
+    await card(`NHOM${suffix}`).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario_voucher_5_conditions.png") });
+
+    // 4.4 Mã đúng nhóm áp dụng được; tự nhập mã ngoài khung giờ thì server từ chối
+    await dialog.getByPlaceholder(/Nhập mã voucher/).fill(`GIO${suffix}`);
+    await dialog.getByRole("button", { name: "Áp dụng" }).first().click();
+    await expect(dialog).toContainText("chỉ áp dụng từ");
+    await card(`NHOM${suffix}`).getByRole("button", { name: "Áp dụng" }).click();
+    await expect(page.getByText(`Đã áp dụng mã NHOM${suffix}`).first()).toBeVisible();
+    await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario_voucher_6_category_applied.png") });
+  });
 });

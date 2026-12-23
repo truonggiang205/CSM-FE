@@ -1,5 +1,20 @@
 import apiClient from "./apiClient";
 
+/** Phạm vi áp dụng: toàn đơn, sản phẩm chọn riêng hoặc nhóm sản phẩm (danh mục) */
+export type VoucherScope = "ALL" | "PRODUCT" | "CATEGORY";
+
+export interface VoucherScopeTarget {
+  id: string;
+  name: string;
+}
+
+/** Món lẻ trong giỏ (không gồm combo) để tính voucher theo sản phẩm / nhóm sản phẩm */
+export interface VoucherOrderItem {
+  productId: string;
+  categoryId?: string;
+  amount: number;
+}
+
 export interface VoucherItem {
   id: string;
   code: string;
@@ -15,6 +30,11 @@ export interface VoucherItem {
   start_date: string;
   end_date: string;
   is_active: boolean;
+  scope?: VoucherScope;
+  scope_targets?: VoucherScopeTarget[] | null;
+  /** HH:mm giờ Việt Nam; null = cả ngày. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là qua đêm. */
+  daily_start_time?: string | null;
+  daily_end_time?: string | null;
   created_at?: string;
 }
 
@@ -47,6 +67,11 @@ export interface CreateVoucherPayload {
   is_freeship?: boolean;
   start_date: string;
   end_date: string;
+  scope?: VoucherScope;
+  scope_targets?: VoucherScopeTarget[] | null;
+  /** HH:mm giờ Việt Nam; null = cả ngày. Giờ kết thúc nhỏ hơn giờ bắt đầu nghĩa là qua đêm. */
+  daily_start_time?: string | null;
+  daily_end_time?: string | null;
 }
 
 export const discountApi = {
@@ -56,12 +81,15 @@ export const discountApi = {
     orderValue: number,
     userId?: string,
     shippingFee?: number,
+    items: VoucherOrderItem[] = [],
   ): Promise<ValidateVoucherResponse> => {
     const res = await apiClient.post<ValidateVoucherResponse>("/vouchers/validate", {
       code,
       orderValue,
       userId,
       shippingFee,
+      // Nhóm sản phẩm do server tự tra, vì giỏ hàng lưu trên máy khách có thể đã cũ
+      items: items.map(({ productId, amount }) => ({ productId, amount })),
     });
     return res.data;
   },
