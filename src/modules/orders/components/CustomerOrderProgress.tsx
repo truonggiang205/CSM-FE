@@ -1,7 +1,7 @@
 import { CheckCircle2, ClipboardList, PackageCheck, Store, Truck, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { Order, OrderStatus } from "../../../api/orderApi";
-import { isOnlinePayment, isPaidStatus } from "../utils/orderActions";
+import { isOnlinePayment, isPaidOrder } from "../utils/orderActions";
 
 /**
  * Trạng thái đơn theo cách khách hàng hiểu: Đã đặt -> Shop đã nhận -> Đang giao -> Đã giao.
@@ -118,9 +118,9 @@ export function CustomerOrderStatusBadge({ order, className = "" }: { order: Pic
 }
 
 /** Nhãn thanh toán cho khách: COD chưa thu thì "Thanh toán khi nhận hàng". */
-export function customerPaymentLabel(order: Pick<Order, "status" | "payment_method">): string {
+export function customerPaymentLabel(order: Pick<Order, "status" | "payment_method" | "paid_at">): string {
   if (order.status === "CANCELLED") return "Đơn đã hủy";
-  if (isPaidStatus(order.status)) return "Đã thanh toán";
+  if (isPaidOrder(order)) return "Đã thanh toán";
   return isOnlinePayment(order.payment_method) ? "Chưa thanh toán" : "Thanh toán khi nhận hàng";
 }
 

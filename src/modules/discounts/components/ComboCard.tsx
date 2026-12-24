@@ -1,5 +1,6 @@
 import React from "react";
-import { Package, Plus, ShoppingCart, AlertCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Package, Plus, ShoppingCart, AlertCircle, ChevronRight } from "lucide-react";
 import { Combo } from "../../../api/comboApi";
 import { Product } from "../../../types/product";
 import { Button } from "../../../components/ui/Button";
@@ -13,6 +14,22 @@ interface ComboCardProps {
   stockMap: Map<string, number>;
   branchName?: string;
   onBuyCombo: (combo: Combo, maxComboStock: number, e: React.MouseEvent) => void;
+}
+
+/** Gắn tên, ảnh, giá hiện tại của sản phẩm vào từng món trước khi đưa combo vào giỏ. */
+export function enrichCombo(combo: Combo, products: Product[]): Combo {
+  return {
+    ...combo,
+    items: (combo.items || []).map((ci) => {
+      const found = products.find((p) => p.id === ci.product_id);
+      return {
+        ...ci,
+        product_name: found?.name || ci.product_name || ci.product_id,
+        product_image: found?.images?.[0] || ci.product_image || null,
+        original_price: Number(found?.price || ci.original_price || 0),
+      };
+    }),
+  };
 }
 
 export function resolveComboMetrics(
@@ -97,6 +114,7 @@ export function ComboCard({
     maxComboStock,
   } = resolveComboMetrics(combo, products, stockMap);
   const openBranchPicker = useBranchStore((s) => s.openModal);
+  const detailPath = `/combos/${combo.id}`;
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("vi-VN", {
@@ -137,7 +155,9 @@ export function ComboCard({
             className={`text-lg font-black text-foreground line-clamp-2 ${isSoldOut ? "pr-14" : ""}`}
             title={combo.name}
           >
-            {combo.name}
+            <Link to={detailPath} className="hover:text-primary transition-colors">
+              {combo.name}
+            </Link>
           </h3>
           {savings > 0 && (
             <span className="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shadow-2xs bg-amber-100 text-amber-800 border-amber-300 whitespace-nowrap">
@@ -153,7 +173,11 @@ export function ComboCard({
         </div>
 
         {/* Visual Packaging (co giãn đều nhau trên cùng hàng) */}
-        <div className="flex-1 flex flex-col justify-center relative py-5 my-1 bg-gradient-to-b from-surface-soft/60 via-primary-tint/20 to-surface-soft/60 rounded-3xl border border-border/60 p-4 min-h-[210px]">
+        <Link
+          to={detailPath}
+          aria-label={`Xem chi tiết ${combo.name}`}
+          className="flex-1 flex flex-col justify-center relative py-5 my-1 bg-gradient-to-b from-surface-soft/60 via-primary-tint/20 to-surface-soft/60 rounded-3xl border border-border/60 p-4 min-h-[210px] hover:border-primary/40 transition-colors"
+        >
           <div className="w-14 h-14 rounded-2xl bg-white shadow-md border-2 border-primary/30 mx-auto flex flex-col items-center justify-center text-primary relative z-10 overflow-hidden shrink-0">
             {combo.image_url ? (
               <img src={resolveAssetUrl(combo.image_url)} alt={combo.name} className="w-full h-full object-cover" />
@@ -215,7 +239,7 @@ export function ComboCard({
               );
             })}
           </div>
-        </div>
+        </Link>
 
         {/* Thanh tiến độ số suất (hiển thị với combo có giới hạn số suất) */}
         {hasQuotaLimit && (
@@ -265,20 +289,29 @@ export function ComboCard({
       </div>
 
       {/* Pricing & CTA */}
-      <div className="pt-4 border-t border-border/60 mt-4 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-xs text-muted line-through font-mono">
-            {formatCurrency(originalTotal)}
+      <div className="pt-4 border-t border-border/60 mt-4 space-y-3">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs text-muted line-through font-mono">
+              {formatCurrency(originalTotal)}
+            </div>
+            <div className="text-xl font-black text-rose-600 font-mono mt-0.5">
+              {formatCurrency(comboPrice)}
+            </div>
           </div>
-          <div className="text-xl font-black text-rose-600 font-mono mt-0.5">
-            {formatCurrency(comboPrice)}
-          </div>
+          <Link
+            to={detailPath}
+            className="inline-flex items-center gap-0.5 text-xs font-bold text-primary-dark hover:text-primary hover:underline underline-offset-2 shrink-0 py-1"
+          >
+            <span>Xem chi tiết</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
 
         <Button
           disabled={isSoldOut || isOutOfStock || maxComboStock <= 0}
           onClick={(e) => onBuyCombo(combo, maxComboStock, e)}
-          className="rounded-2xl text-xs font-bold gap-1.5 shadow-sm px-4 h-10 cursor-pointer shrink-0"
+          className="w-full rounded-2xl text-xs font-bold gap-1.5 shadow-sm px-4 h-10 cursor-pointer"
           aria-label={`Thêm ${combo.name} vào giỏ`}
         >
           <ShoppingCart className="w-4 h-4" />

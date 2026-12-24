@@ -8,7 +8,7 @@ export interface OrderConfirmCopy {
 }
 
 /** Nội dung hộp thoại xác nhận khi đổi trạng thái đơn (dùng chung Tổng quan + Đơn hàng). */
-export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target: OrderStatus): OrderConfirmCopy {
+export function getOrderConfirmCopy(order: Pick<Order, "id" | "status" | "payment_method" | "paid_at">, target: OrderStatus): OrderConfirmCopy {
   const code = `#${order.id.slice(0, 8)}`;
   switch (target) {
     case "CONFIRMED":
@@ -41,8 +41,10 @@ export function getOrderConfirmCopy(order: Pick<Order, "id" | "status">, target:
         description:
           order.status === "PENDING"
             ? "Số lượng đang giữ chỗ sẽ được trả lại kho. Không thể hoàn tác."
-            : order.status === "PAID" || order.status === "DELIVERING"
+            : isPaidOrder(order)
             ? "Đơn đã thanh toán, cần hoàn tiền cho khách. Hàng được hoàn về kho. Không thể hoàn tác."
+            : order.status === "DELIVERING"
+            ? "Đơn đang giao và chưa thu tiền. Hàng được hoàn về kho. Không thể hoàn tác."
             : "Đơn sẽ chuyển sang Đã hủy. Không thể hoàn tác.",
         confirmLabel: "Hủy đơn",
         isDangerous: true,
@@ -75,30 +77,38 @@ export function isAwaitingOnlinePayment(order: Pick<Order, "status" | "payment_m
 }
 
 /**
- * Đơn chưa thanh toán (FE #92): đơn online đang chờ cổng (PENDING) hoặc đơn COD đã xác nhận nhưng chưa thu tiền.
+ * Đơn chưa thanh toán (FE #92): đơn online đang chờ cổng (PENDING) hoặc đơn COD chưa giao xong nên chưa thu tiền.
  * Khớp với BE `paymentState=UNPAID` và `GET /orders/stats`.UNPAID.
  */
-export function isUnpaidOrder(order: Pick<Order, "status" | "payment_method">): boolean {
-  return order.status === "PENDING" || (order.status === "CONFIRMED" && !isOnlinePayment(order.payment_method));
+export function isUnpaidOrder(order: Pick<Order, "status" | "payment_method" | "paid_at">): boolean {
+  if (order.status === "PENDING") return true;
+  if (isOnlinePayment(order.payment_method)) return false;
+  return order.status === "CONFIRMED" || (order.status === "DELIVERING" && !order.paid_at);
 }
 
 /** Nút chính trên mỗi dòng đơn theo trạng thái (null nếu không còn bước tiếp theo). */
 export function primaryOrderAction(
-  order: Pick<Order, "status" | "payment_method">,
+  order: Pick<Order, "status" | "payment_method" | "paid_at">,
 ): { label: string; target: OrderStatus } | null {
   const { status } = order;
   if (isAwaitingOnlinePayment(order)) return null;
   if (status === "PENDING") return { label: "Xác nhận", target: "CONFIRMED" };
-  // Đơn COD phải ghi nhận đã thu tiền rồi mới được giao
-  if (status === "CONFIRMED") return { label: "Đã thu tiền", target: "PAID" };
+  // Đơn COD giao trước, thu tiền lúc giao xong. Đơn online phải có tiền rồi mới giao.
+  if (status === "CONFIRMED") return isOnlinePayment(order.payment_method) ? null : { label: "Bắt đầu giao", target: "DELIVERING" };
   if (status === "PAID") return { label: "Bắt đầu giao", target: "DELIVERING" };
-  if (status === "DELIVERING") return { label: "Đã giao", target: "SHIPPED" };
+  if (status === "DELIVERING") return { label: needsCodCollection(order) ? "Đã giao, đã thu tiền" : "Đã giao", target: "SHIPPED" };
   return null;
 }
 
-/** Đơn đã có tiền (thanh toán online, hoặc COD đã thu): dùng tính doanh thu. */
-export function isPaidStatus(status: OrderStatus): boolean {
-  return status === "PAID" || status === "DELIVERING" || status === "SHIPPED";
+/** Đơn đã có tiền: online trả qua cổng, COD thu khi giao xong (hoặc đã thu trước theo luồng cũ). */
+export function isPaidOrder(order: Pick<Order, "status" | "payment_method" | "paid_at">): boolean {
+  if (order.status === "PAID" || order.status === "SHIPPED") return true;
+  return order.status === "DELIVERING" && (isOnlinePayment(order.payment_method) || Boolean(order.paid_at));
+}
+
+/** Đơn COD còn phải thu tiền của khách khi giao. */
+export function needsCodCollection(order: Pick<Order, "status" | "payment_method" | "paid_at">): boolean {
+  return !isOnlinePayment(order.payment_method) && !isPaidOrder(order) && order.status !== "CANCELLED";
 }
 
 /** "x phút / giờ / ngày trước"; `now` truyền vào để không gọi Date.now() lúc render. */

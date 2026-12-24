@@ -15,8 +15,8 @@ export function useInventoryDashboard() {
   const isStaff = user?.role === "STAFF";
   // Quản lý và nhân viên bị khoá vào đúng chi nhánh được phân công
   const isBranchScoped = isBranchManager || isStaff;
-  // Nhân viên chỉ xem tồn kho, việc nhập kho do quản lý chi nhánh / admin thực hiện
-  const canRestock = user?.role === "ADMIN" || isBranchManager;
+  // Hàng do công ty (admin) nhập về; quản lý và nhân viên chi nhánh chỉ xem
+  const canRestock = user?.role === "ADMIN";
   const defaultBranchId = isBranchScoped && user?.branch_id ? user.branch_id : "";
 
   const [selectedBranchId, setSelectedBranchId] = useState<string>(defaultBranchId);

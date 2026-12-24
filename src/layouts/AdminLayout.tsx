@@ -22,6 +22,7 @@ import {
   Zap,
   Layers,
   ChevronsUpDown,
+  Wallet,
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -54,6 +55,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { name: "Đơn hàng", href: "/admin/orders", icon: ShoppingBag, allowedRoles: ALL_ROLES, badge: "pendingOrders" },
       { name: "Tồn kho", href: "/admin/inventory", icon: Store, allowedRoles: ALL_ROLES },
+      { name: "Dòng tiền", href: "/admin/cash", icon: Wallet, allowedRoles: ["BRANCH_MANAGER", "ADMIN"] },
     ],
   },
   {
@@ -84,6 +86,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin/inventory": { title: "Tồn kho" },
   "/admin/inventory/alerts": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Cảnh báo hết hàng" },
   "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
+  "/admin/cash": { title: "Dòng tiền" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },
   "/admin/products/new": { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Thêm sản phẩm" },

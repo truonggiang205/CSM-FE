@@ -192,7 +192,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
         filters.toDate = d.toISOString();
       }
 
-      // Tab "Chờ thanh toán" = đơn online chờ cổng (PENDING) + đơn COD đã xác nhận nhưng chưa thu tiền (FE #92)
+      // Tab "Chờ thanh toán" = đơn online chờ cổng (PENDING) + đơn COD chưa thu tiền (FE #92)
       const listParams =
         statusFilter === "PENDING"
           ? { ...filters, page, limit: pageSize, paymentState: "UNPAID" as const }
@@ -298,9 +298,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
             ? Truck
             : primary.target === "SHIPPED"
               ? PackageCheck
-              : primary.target === "PAID"
-                ? CreditCard
-                : CheckCircle2,
+              : CheckCircle2,
         disabled: isUpdatingStatus,
         onClick: () => openConfirm(order, primary.target),
       });

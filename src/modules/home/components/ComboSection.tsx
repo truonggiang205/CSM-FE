@@ -8,7 +8,7 @@ import { useCartStore } from "../../../store/useCartStore";
 import { useCartToastStore } from "../../../store/useCartToastStore";
 import { Button } from "../../../components/ui/Button";
 import { comboApi, Combo } from "../../../api/comboApi";
-import { ComboCard } from "../../discounts/components/ComboCard";
+import { ComboCard, enrichCombo } from "../../discounts/components/ComboCard";
 
 interface ComboSectionProps {
   products: Product[];
@@ -31,20 +31,7 @@ export function ComboSection({ products, stockMap, branchName }: ComboSectionPro
     e.preventDefault();
     e.stopPropagation();
 
-    const enrichedCombo: Combo = {
-      ...combo,
-      items: (combo.items || []).map((ci) => {
-        const found = products.find((p) => p.id === ci.product_id);
-        return {
-          ...ci,
-          product_name: found?.name || ci.product_name || ci.product_id,
-          product_image: found?.images?.[0] || ci.product_image || null,
-          original_price: Number(found?.price || ci.original_price || 0),
-        };
-      }),
-    };
-
-    addCombo(enrichedCombo, maxComboStock, 1);
+    addCombo(enrichCombo(combo, products), maxComboStock, 1);
     showToast(`Đã thêm ${combo.name} vào giỏ hàng`);
   };
 

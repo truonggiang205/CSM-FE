@@ -46,7 +46,8 @@ import { toast } from "../../../store/useToastStore";
 import {
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
-  isPaidStatus,
+  isPaidOrder,
+  primaryOrderAction,
   orderStatusDoneText,
   timeAgo,
 } from "../../orders/utils/orderActions";
@@ -133,8 +134,9 @@ export function DashboardPage() {
   const canCancelPaid = user?.role === "ADMIN" || user?.role === "BRANCH_MANAGER";
   // Quản lý và nhân viên đều bị khoá vào chi nhánh được phân công
   const isManager = user?.role === "BRANCH_MANAGER" || isStaff;
-  // Nhập kho và báo cáo doanh thu theo kỳ dành cho quản lý / admin
-  const canRestock = !isStaff;
+  // Hàng do công ty (admin) nhập về; quản lý chi nhánh chỉ xem
+  const canRestock = isAdmin;
+  // Báo cáo doanh thu theo kỳ dành cho quản lý / admin
   const canViewReports = !isStaff;
   const userBranchId = user?.branch_id;
 
@@ -381,7 +383,7 @@ export function DashboardPage() {
       return statByDate.get(date) ?? { date, orders: 0, paidOrders: 0, revenue: 0 };
     };
 
-    // 1. Thống kê hôm nay & hôm qua. Doanh thu chỉ tính đơn đã có tiền (PAID, DELIVERING, SHIPPED)
+    // 1. Thống kê hôm nay & hôm qua. Doanh thu chỉ tính đơn đã có tiền, COD tính khi giao xong
     const today = statOf(now);
     const yesterday = statOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
     const todayPaidRevenue = today.revenue;
@@ -400,12 +402,12 @@ export function DashboardPage() {
       orderIsPositive = diff >= 0;
     }
 
-    // Đơn chờ xử lý (PENDING hoặc CONFIRMED)
     const pendingCount = orderStats?.PENDING ?? 0;
-    // Chưa thanh toán = online chờ trả + COD đã xác nhận nhưng chưa thu tiền (FE #92)
+    // Chưa thanh toán = online chờ trả + COD chưa giao xong nên chưa thu tiền (FE #92)
     const unpaidCount = orderStats?.UNPAID ?? 0;
-    const confirmedCount = orderStats?.CONFIRMED ?? 0;
-    const totalProcessing = pendingCount + confirmedCount;
+    // Khớp với danh sách "Chờ thanh toán" mở ra khi bấm thẻ
+    const totalProcessing = unpaidCount;
+    const codUncollected = Math.max(0, unpaidCount - pendingCount);
 
     // Tồn kho cảnh báo
     const outCount = lowStockItems.filter((i) => i.status === "OUT_OF_STOCK").length;
@@ -447,7 +449,7 @@ export function DashboardPage() {
         value: `${totalProcessing}`,
         sub:
           totalProcessing > 0
-            ? `${unpaidCount} chưa thanh toán · ${confirmedCount} đã xác nhận`
+            ? `${pendingCount} chờ trả online · ${codUncollected} COD chưa thu`
             : "Đã xử lý hết",
         href: "/admin/orders?status=PENDING",
         tone: totalProcessing > 0 ? "warning" : "default",
@@ -980,18 +982,12 @@ export function DashboardPage() {
                     {paginate(urgentOrders, urgentPage, DASHBOARD_LIST_PAGE_SIZE).map((order) => {
                       const isUpdating = isUpdatingStatusId === order.id;
                       const awaitingPayment = isAwaitingOnlinePayment(order);
-                      const primary =
-                        order.status === "PENDING"
-                          ? { label: "Xác nhận", icon: CheckCircle2, target: "CONFIRMED" as OrderStatus }
-                          : order.status === "CONFIRMED"
-                          ? { label: "Đã thu tiền", icon: DollarSign, target: "PAID" as OrderStatus }
-                          : order.status === "PAID"
-                          ? { label: "Bắt đầu giao", icon: Truck, target: "DELIVERING" as OrderStatus }
-                          : { label: "Đã giao", icon: PackageCheck, target: "SHIPPED" as OrderStatus };
-                      // Nhân viên không được hủy đơn đã có tiền (giống trang Đơn hàng)
+                      const primary = primaryOrderAction(order);
+                      // Nhân viên không được hủy đơn đã có tiền hoặc đang giao (giống trang Đơn hàng)
                       const canCancel =
                         order.status === "PENDING" || order.status === "CONFIRMED" || canCancelPaid;
-                      const PrimaryIcon = primary.icon;
+                      const PrimaryIcon =
+                        primary?.target === "DELIVERING" ? Truck : primary?.target === "SHIPPED" ? PackageCheck : CheckCircle2;
                       return (
                         <tr
                           key={order.id}
@@ -1012,7 +1008,7 @@ export function DashboardPage() {
                                   status={order.status}
                                   className="!px-2 !py-0.5 !shadow-none !text-[11px]"
                                 />
-                                {order.status === "PAID" ? null : isPaidStatus(order.status) ? (
+                                {order.status === "PAID" ? null : isPaidOrder(order) ? (
                                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary-tint text-primary-dark border border-primary/30">
                                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                                     Đã thanh toán
@@ -1059,7 +1055,7 @@ export function DashboardPage() {
 
                           <td className="py-3 pl-3 pr-4 sm:pr-5 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
-                              {awaitingPayment ? (
+                              {awaitingPayment || !primary ? (
                                 <span className="text-xs text-muted bg-surface-soft px-2.5 py-1 rounded-lg">
                                   Chờ thanh toán
                                 </span>
@@ -1144,7 +1140,7 @@ export function DashboardPage() {
                   </span>
                 </div>
                 {!canRestock && lowStockItems.length > 0 && (
-                  <p className="text-xs text-muted truncate">Báo quản lý chi nhánh để nhập thêm</p>
+                  <p className="text-xs text-muted truncate">Công ty nhập hàng về chi nhánh</p>
                 )}
               </div>
             </div>

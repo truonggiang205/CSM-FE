@@ -42,7 +42,7 @@ const newIdempotencyKey = () =>
 export function CheckoutPage() {
   const { items, clearCart } = useCartStore();
   // Tổng tiền tính giống server: phần vượt suất Giờ Vàng tính giá gốc
-  const { totalPrice: cartTotal, hasStockProblem } = useCartLimits();
+  const { limits, totalPrice: cartTotal, hasStockProblem } = useCartLimits();
   const { selectedBranch, openModal: openBranchModal } = useBranchStore();
   const { settings: storeSettings } = useStoreSettings();
   const { isAuthenticated, user } = useAuthStore();
@@ -78,6 +78,14 @@ export function CheckoutPage() {
   };
 
   const rawTotal = cartTotal;
+  // Voucher theo sản phẩm / nhóm chỉ tính trên món lẻ, combo đã có giá ưu đãi riêng
+  const voucherItems = items
+    .filter((i) => i.itemType !== "COMBO")
+    .map((i) => ({
+      productId: i.product.id,
+      categoryId: i.product.category?.id,
+      amount: limits[i.product.id]?.lineTotal ?? 0,
+    }));
   // Chỉ hiện phương thức thanh toán admin đang bật; nếu phương thức đang chọn bị tắt thì chuyển sang cái đầu tiên còn bật
   const isPaymentEnabled = (m: PaymentMethod) =>
     ({ COD: storeSettings.enableCod, MOMO: storeSettings.enableMomo, ZALOPAY: storeSettings.enableZalopay, ATM: storeSettings.enableAtm })[m];
@@ -124,7 +132,7 @@ export function CheckoutPage() {
 
     try {
       setIsValidatingVoucher(true);
-      const res = await discountApi.validateVoucher(normalizedCode, rawTotal, user?.id, shippingFee);
+      const res = await discountApi.validateVoucher(normalizedCode, rawTotal, user?.id, shippingFee, voucherItems);
       if (res && (res.valid || (res as any).isValid)) {
         setVoucherCode(normalizedCode);
         setAppliedDiscount(res.discountAmount);
@@ -278,7 +286,9 @@ export function CheckoutPage() {
         return;
       }
 
-      if (
+      if (/voucher|mã giảm giá/i.test(rawMsg)) {
+        setErrorMessage(`⚠️ Không thể tạo đơn hàng: ${rawMsg}`);
+      } else if (
         rawMsg.toLowerCase().includes("tồn kho") ||
         rawMsg.toLowerCase().includes("không đủ") ||
         err.response?.status === 400
@@ -671,6 +681,7 @@ export function CheckoutPage() {
         isOpen={isVoucherModalOpen}
         onClose={() => setIsVoucherModalOpen(false)}
         orderValue={rawTotal}
+        items={voucherItems}
         shippingFee={shippingFee}
         currentVoucherCode={voucherCode}
         onSelectVoucher={handleValidateAndApplyVoucher}

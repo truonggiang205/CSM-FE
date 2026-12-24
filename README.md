@@ -38,9 +38,11 @@ Backend (NestJS microservices) nằm ở repo **[CSM-BE](https://github.com/truo
 | Chức năng | ADMIN | Quản lý chi nhánh | Nhân viên |
 | :--- | :---: | :---: | :---: |
 | Dashboard vận hành, cảnh báo kho | ✓ | ✓ (chi nhánh mình) | ✓ (chi nhánh mình) |
-| Xử lý đơn: duyệt, thu tiền COD, đóng gói và giao kèm ảnh minh chứng | ✓ | ✓ | ✓ |
+| Xử lý đơn: duyệt, đóng gói, giao kèm ảnh minh chứng, thu tiền COD khi giao xong | ✓ | ✓ | ✓ |
 | Xem tồn kho, cảnh báo sắp hết hàng | ✓ | ✓ | ✓ (chỉ xem) |
-| Nhập kho, tuỳ biến trang chủ (storefront) | ✓ | ✓ | ✗ |
+| Nhập hàng vào kho chi nhánh | ✓ | ✗ | ✗ |
+| Dòng tiền về công ty | ✓ (xác nhận đã nhận tiền COD) | ✓ (chỉ xem chi nhánh mình) | ✗ |
+| Tuỳ biến trang chủ (storefront) | ✓ | ✓ | ✗ |
 | Sản phẩm, chi nhánh, người dùng, cài đặt cửa hàng | ✓ | ✗ | ✗ |
 | Voucher, Giờ Vàng, combo (suất theo từng chi nhánh) | ✓ | ✗ | ✗ |
 
@@ -208,8 +210,8 @@ CSM-FE/
 | Công khai | `/`, `/products`, `/products/:id`, `/deals`, `/discounts`, `/combos`, `/explore`, `/cart`, `/checkout`, `/login`, `/register`, `/forgot-password` |
 | Khách đã đăng nhập | `/orders`, `/orders/:id`, `/profile` |
 | Quản trị (nhân viên trở lên) | `/admin`, `/admin/orders`, `/admin/inventory`, `/admin/inventory/alerts`, `/admin/profile` |
-| Quản lý chi nhánh trở lên | `/admin/inventory/restock`, `/admin/storefront` |
-| Chỉ ADMIN | `/admin/products`, `/admin/branches`, `/admin/customers`, `/admin/settings`, `/admin/vouchers`, `/admin/flash-sales`, `/admin/combos` |
+| Quản lý chi nhánh trở lên | `/admin/cash`, `/admin/storefront` |
+| Chỉ ADMIN | `/admin/inventory/restock`, `/admin/products`, `/admin/branches`, `/admin/customers`, `/admin/settings`, `/admin/vouchers`, `/admin/flash-sales`, `/admin/combos` |
 
 ---
 

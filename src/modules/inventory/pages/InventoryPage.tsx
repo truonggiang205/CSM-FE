@@ -304,7 +304,9 @@ export function InventoryPage() {
             Quản Lý Tồn Kho
           </h1>
           <p className="text-xs sm:text-sm text-muted mt-1">
-            Theo dõi số lượng tồn kho của cửa hàng
+            {canRestock
+              ? "Theo dõi tồn kho và nhập hàng cho từng chi nhánh"
+              : "Hàng do công ty nhập về, chi nhánh chỉ xem số lượng"}
           </p>
         </div>
 

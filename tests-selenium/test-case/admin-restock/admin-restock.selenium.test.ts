@@ -149,12 +149,12 @@ describe("Nhập hàng vào kho (/admin/inventory/restock) (Data-Driven từ Tes
       try {
         await ensureOnRestock(tc.email);
 
-        // Case Khách hàng bị chặn quyền truy cập
-        if (tc.email.startsWith("customer")) {
+        // Chỉ công ty (admin) nhập hàng: khách hàng và quản lý chi nhánh đều bị chặn
+        if (!tc.email.startsWith("admin")) {
           await driver.wait(async () => {
             const url = await driver.getCurrentUrl();
             return !url.includes("/admin/inventory/restock");
-          }, SELENIUM_CONFIG.timeoutMs, "Khách hàng vẫn truy cập được vào /admin/inventory/restock");
+          }, SELENIUM_CONFIG.timeoutMs, `${tc.email} vẫn truy cập được vào /admin/inventory/restock`);
           return;
         }
 

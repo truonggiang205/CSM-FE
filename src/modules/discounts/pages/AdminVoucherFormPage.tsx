@@ -26,6 +26,8 @@ import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
 import { formatDateTimeVN, toDateTimeLocalValue } from "../../../lib/datetime";
+import { formatDailyWindow, formatVoucherScope } from "../../../lib/voucherConditions";
+import { VoucherConditionFields, VoucherConditionValues } from "../components/VoucherConditionFields";
 import { getPromoStatus, PROMO_STATUS_META } from "../../../lib/promoStatus";
 
 type VoucherStep = 1 | 2;
@@ -57,8 +59,10 @@ type FieldKey =
   | "max_discount_amount"
   | "usage_limit"
   | "max_usage_per_user"
+  | "scope_targets"
   | "start_date"
-  | "end_date";
+  | "end_date"
+  | "daily_window";
 
 const FIELD_ORDER: FieldKey[] = [
   "code",
@@ -69,8 +73,10 @@ const FIELD_ORDER: FieldKey[] = [
   "max_discount_amount",
   "usage_limit",
   "max_usage_per_user",
+  "scope_targets",
   "start_date",
   "end_date",
+  "daily_window",
 ];
 
 const FIELD_LABELS: Record<FieldKey, string> = {
@@ -84,9 +90,11 @@ const FIELD_LABELS: Record<FieldKey, string> = {
   max_usage_per_user: "Lượt dùng mỗi khách",
   start_date: "Thời gian bắt đầu",
   end_date: "Thời gian kết thúc",
+  scope_targets: "Áp dụng cho",
+  daily_window: "Khung giờ trong ngày",
 };
 
-interface VoucherFormData {
+interface VoucherFormData extends VoucherConditionValues {
   code: string;
   description: string;
   discount_type: "" | "FIXED_AMOUNT" | "PERCENTAGE";
@@ -112,6 +120,11 @@ const buildInitialForm = (voucher?: VoucherItem | null): VoucherFormData => {
       max_usage_per_user: Number(voucher.max_usage_per_user) || 1,
       start_date: toDateTimeLocalValue(voucher.start_date),
       end_date: toDateTimeLocalValue(voucher.end_date),
+      scope: voucher.scope || "ALL",
+      scope_targets: voucher.scope_targets || [],
+      has_daily_window: Boolean(voucher.daily_start_time && voucher.daily_end_time),
+      daily_start_time: voucher.daily_start_time || "",
+      daily_end_time: voucher.daily_end_time || "",
     };
   }
   return {
@@ -125,6 +138,11 @@ const buildInitialForm = (voucher?: VoucherItem | null): VoucherFormData => {
     max_usage_per_user: null,
     start_date: "",
     end_date: "",
+    scope: "ALL",
+    scope_targets: [],
+    has_daily_window: false,
+    daily_start_time: "",
+    daily_end_time: "",
   };
 };
 
@@ -211,6 +229,15 @@ function validateVoucherForm(
     e.end_date = `Năm kết thúc không được vượt quá ${L.maxYear}.`;
   else if (endChanged && endMs <= nowMs) e.end_date = "Thời gian kết thúc phải ở tương lai.";
   else if (!Number.isNaN(startMs) && endMs <= startMs) e.end_date = "Thời gian kết thúc phải sau thời gian bắt đầu.";
+
+  if (f.scope !== "ALL" && f.scope_targets.length === 0)
+    e.scope_targets =
+      f.scope === "PRODUCT" ? "Vui lòng chọn ít nhất 1 sản phẩm." : "Vui lòng chọn ít nhất 1 nhóm sản phẩm.";
+
+  if (f.has_daily_window) {
+    if (!f.daily_start_time || !f.daily_end_time) e.daily_window = "Vui lòng chọn đủ giờ bắt đầu và giờ kết thúc.";
+    else if (f.daily_start_time === f.daily_end_time) e.daily_window = "Giờ kết thúc phải khác giờ bắt đầu.";
+  }
 
   return e;
 }
@@ -359,6 +386,10 @@ export function AdminVoucherFormPage() {
       max_usage_per_user: formData.max_usage_per_user ?? 1,
       start_date: new Date(formData.start_date).toISOString(),
       end_date: new Date(formData.end_date).toISOString(),
+      scope: formData.scope,
+      scope_targets: formData.scope === "ALL" ? null : formData.scope_targets,
+      daily_start_time: formData.has_daily_window ? formData.daily_start_time : null,
+      daily_end_time: formData.has_daily_window ? formData.daily_end_time : null,
     };
 
     try {
@@ -773,6 +804,14 @@ export function AdminVoucherFormPage() {
                         <FieldError message={errors.end_date} />
                       </div>
                     </div>
+
+                    {/* Phạm vi sản phẩm & khung giờ trong ngày */}
+                    <VoucherConditionFields
+                      values={formData}
+                      errors={errors}
+                      disabled={isDisabled}
+                      onChange={update}
+                    />
                   </div>
                 )}
 
@@ -861,6 +900,18 @@ export function AdminVoucherFormPage() {
                                   </strong>
                                 </span>
                               </div>
+                            </td>
+                          </tr>
+                          <tr className="bg-surface-soft/50">
+                            <th className="px-4 py-3 font-semibold text-muted align-top">Áp dụng cho</th>
+                            <td className="px-4 py-3 font-semibold text-foreground break-words">
+                              {formatVoucherScope(formData, formData.scope_targets.length)}
+                            </td>
+                          </tr>
+                          <tr>
+                            <th className="px-4 py-3 font-semibold text-muted align-top">Khung giờ trong ngày</th>
+                            <td className="px-4 py-3 font-semibold text-foreground tabular-nums">
+                              {(formData.has_daily_window && formatDailyWindow(formData)) || "Cả ngày"}
                             </td>
                           </tr>
                         </tbody>

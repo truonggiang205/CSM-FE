@@ -13,7 +13,8 @@ import {
   Truck,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { discountApi, VoucherItem } from "../../../api/discountApi";
+import { discountApi, VoucherItem, VoucherOrderItem } from "../../../api/discountApi";
+import { formatDailyWindow, formatVoucherScope, hasEligibleItem, isWithinDailyWindow } from "../../../lib/voucherConditions";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
@@ -22,6 +23,8 @@ interface VoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
   orderValue: number;
+  /** Các món lẻ trong giỏ, để biết voucher theo sản phẩm / nhóm có dùng được không */
+  items: VoucherOrderItem[];
   shippingFee?: number;
   currentVoucherCode?: string;
   onSelectVoucher: (code: string) => Promise<boolean | void> | void;
@@ -31,6 +34,7 @@ export function VoucherModal({
   isOpen,
   onClose,
   orderValue,
+  items,
   shippingFee = 0,
   currentVoucherCode = "",
   onSelectVoucher,
@@ -209,12 +213,23 @@ export function VoucherModal({
                 v.code.toUpperCase().includes("SHIP") ||
                 (v.description && v.description.toLowerCase().includes("vận chuyển"));
               const isShippingZero = isFreeship && shippingFee <= 0;
-              const isEligible = orderValue >= Number(v.min_order_value) && !isShippingZero;
               const missingAmount = Number(v.min_order_value) - orderValue;
+              const dailyWindow = formatDailyWindow(v);
+              const blockedReason = isShippingZero
+                ? "Đơn hàng hiện không có phí vận chuyển (đã miễn phí ship)"
+                : !hasEligibleItem(v, items)
+                  ? "Giỏ hàng chưa có sản phẩm được áp dụng"
+                  : missingAmount > 0
+                    ? `Mua thêm ${formatCurrency(missingAmount)} để áp dụng`
+                    : !isWithinDailyWindow(v)
+                      ? `Chỉ dùng được trong khung giờ ${dailyWindow}`
+                      : null;
+              const isEligible = !blockedReason;
 
               return (
                 <div
                   key={v.id}
+                  data-testid={`voucher-${v.code}`}
                   className={`relative border rounded-2xl p-3.5 sm:p-4 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                     isSelected
                       ? "border-primary bg-primary/5 shadow-xs"
@@ -270,7 +285,7 @@ export function VoucherModal({
                       <p className="text-xs font-semibold text-foreground">
                         {isFixed
                           ? `Giảm ${formatCurrency(Number(v.discount_value))}`
-                          : `Giảm ${v.discount_value}% ${
+                          : `Giảm ${Number(v.discount_value)}% ${
                               v.max_discount_amount
                                 ? `(Tối đa ${formatCurrency(Number(v.max_discount_amount))})`
                                 : ""
@@ -289,17 +304,21 @@ export function VoucherModal({
                         </span>
                       </div>
 
-                      {isShippingZero ? (
+                      {v.scope && v.scope !== "ALL" && (
+                        <p className="text-[11px] font-medium text-foreground" title={formatVoucherScope(v, 100)}>
+                          {formatVoucherScope(v)}
+                        </p>
+                      )}
+                      {dailyWindow && (
+                        <p className="text-[11px] font-medium text-foreground">Khung giờ: {dailyWindow}</p>
+                      )}
+
+                      {blockedReason && (
                         <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1 pt-1">
                           <AlertCircle className="w-3 h-3 shrink-0" />
-                          Đơn hàng hiện không có phí vận chuyển (đã miễn phí ship)
+                          {blockedReason}
                         </p>
-                      ) : !isEligible ? (
-                        <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1 pt-1">
-                          <AlertCircle className="w-3 h-3 shrink-0" />
-                          Mua thêm {formatCurrency(missingAmount)} để áp dụng
-                        </p>
-                      ) : null}
+                      )}
                     </div>
                   </div>
 

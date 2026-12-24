@@ -200,7 +200,11 @@ export function ExplorePage() {
                       <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
                         Tiết kiệm {formatVND(save)}
                       </span>
-                      <h3 className="font-black text-base text-foreground mt-2">{c.name}</h3>
+                      <h3 className="font-black text-base text-foreground mt-2">
+                        <Link to={`/combos/${c.id}`} className="hover:text-primary transition-colors">
+                          {c.name}
+                        </Link>
+                      </h3>
                       <p className="text-xs text-muted mt-1 line-clamp-2">
                         {(c.items || []).map((i) => `${i.quantity}x ${i.product_name || i.product_id}`).join(" + ")}
                       </p>
