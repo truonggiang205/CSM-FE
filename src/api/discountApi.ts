@@ -38,21 +38,20 @@ export interface VoucherItem {
   created_at?: string;
 }
 
-export interface ValidateVoucherResponse {
-  valid: boolean;
-  isValid?: boolean;
+/** ITEM: theo mặt hàng, ORDER: toàn đơn, FREESHIP: phí giao hàng */
+export type VoucherKind = "ITEM" | "ORDER" | "FREESHIP";
+
+export interface AppliedVoucher {
   code: string;
-  isFreeship?: boolean;
+  kind: VoucherKind;
   discountAmount: number;
-  finalAmount: number;
-  voucher: {
-    id: string;
-    code: string;
-    description: string;
-    discount_type: "FIXED_AMOUNT" | "PERCENTAGE";
-    discount_value: number;
-    is_freeship?: boolean;
-  };
+}
+
+export interface ValidateVoucherCartResponse {
+  applied: AppliedVoucher[];
+  /** Mã không dùng được cho giỏ này kèm lý do; các mã còn lại vẫn được tính */
+  rejected: { code: string; message: string }[];
+  discountAmount: number;
 }
 
 export interface CreateVoucherPayload {
@@ -75,18 +74,16 @@ export interface CreateVoucherPayload {
 }
 
 export const discountApi = {
-  // Kiểm tra mã voucher khi khách hàng đặt hàng (hỗ trợ kiểm tra theo user và phí vận chuyển)
-  validateVoucher: async (
-    code: string,
+  /** Tính các mã khách chọn cho cả giỏ hàng */
+  validateVoucherCart: async (
+    codes: string[],
     orderValue: number,
-    userId?: string,
-    shippingFee?: number,
-    items: VoucherOrderItem[] = [],
-  ): Promise<ValidateVoucherResponse> => {
-    const res = await apiClient.post<ValidateVoucherResponse>("/vouchers/validate", {
-      code,
+    shippingFee: number,
+    items: VoucherOrderItem[],
+  ): Promise<ValidateVoucherCartResponse> => {
+    const res = await apiClient.post<ValidateVoucherCartResponse>("/vouchers/validate-cart", {
+      codes,
       orderValue,
-      userId,
       shippingFee,
       // Nhóm sản phẩm do server tự tra, vì giỏ hàng lưu trên máy khách có thể đã cũ
       items: items.map(({ productId, amount }) => ({ productId, amount })),

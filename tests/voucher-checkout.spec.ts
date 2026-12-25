@@ -1,84 +1,30 @@
 import { test, expect, APIRequestContext, Page } from "@playwright/test";
-import { registerViaApi } from "./helpers/register";
+import {
+  ADMIN_PASSWORD,
+  API_URL,
+  apiLogin,
+  bearer,
+  checkoutTotal,
+  createVoucher,
+  digits,
+  findProducts,
+  openCheckoutWith,
+  placeCodOrder,
+  uiLogin,
+} from "./helpers/voucher";
 
-const API_URL = process.env.E2E_API_URL || "http://localhost:8000/api/v1";
-const FALLBACK_PASSWORD = process.env.E2E_PASSWORD || process.env.SEED_PASSWORD;
-const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD || FALLBACK_PASSWORD;
-const PASSWORD = "KhachThu@123456";
-
-const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
-const digits = (text: string) => Number(text.replace(/\D/g, ""));
-
-async function apiLogin(request: APIRequestContext, email: string, password?: string) {
-  const res = await request.post(`${API_URL}/auth/login`, { data: { email, password } });
-  expect(res.ok(), `Đăng nhập ${email} thất bại: ${res.status()}`).toBeTruthy();
-  return (await res.json()).accessToken as string;
-}
-
-async function uiLogin(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.fill("input[type='email']", email);
-  await page.fill("input[type='password']", password);
-  await page.click("button[type='submit']");
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"));
-}
-
-async function createVoucher(request: APIRequestContext, token: string, data: object) {
-  const res = await request.post(`${API_URL}/vouchers`, {
-    headers: bearer(token),
-    data: {
-      code: `V${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 90 + 10)}`,
-      min_order_value: 0,
-      usage_limit: 100,
-      max_usage_per_user: 1,
-      // Lùi 30 giây: cột DATETIME làm tròn lên giây kế tiếp nên mã vừa tạo có thể chưa tới giờ
-      start_date: new Date(Date.now() - 30_000).toISOString(),
-      end_date: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-      ...data,
-    },
-  });
-  expect(res.ok(), await res.text()).toBeTruthy();
-  return res.json();
-}
-
-/** Đăng nhập khách mới, bỏ sẵn 2 phần của một món dưới mốc freeship vào giỏ và mở trang thanh toán */
+/** Mở trang thanh toán với 2 phần của một món dưới mốc freeship */
 async function openCheckout(page: Page, request: APIRequestContext) {
-  const email = `voucher.${Date.now()}.${Math.floor(Math.random() * 1000)}@example.com`;
-  const registered = await registerViaApi(request, API_URL, { email, password: PASSWORD, fullName: "Trần Thử Mã" });
-  expect(registered.ok(), await registered.text()).toBeTruthy();
-
   const settings = await (await request.get(`${API_URL}/settings`)).json();
   const threshold = Number(settings.freeShippingThreshold);
   const branch = (await (await request.get(`${API_URL}/branches`)).json())[0];
-  const { items } = await (await request.get(`${API_URL}/products?limit=100`)).json();
-  const stocks = await (await request.get(`${API_URL}/inventory/branch/${branch.id}`)).json();
-  const flash = await (await request.get(`${API_URL}/flash-sales/current`)).text();
-  const enough = (id: string) =>
-    stocks.some((s: any) => s.product_id === id && s.quantity - s.reserved_quantity >= Math.ceil(threshold / 10_000) + 5);
-  const product = items.find(
-    (p: any) => Number(p.base_price) >= 10_000 && Number(p.base_price) * 2 < threshold && enough(p.id) && !flash.includes(p.id),
-  );
+  const products = await findProducts(request, branch.id, Math.ceil(threshold / 10_000) + 5);
+  const product = products.find((p) => Number(p.base_price) >= 10_000 && Number(p.base_price) * 2 < threshold);
   expect(product, "Cần một món dưới mốc freeship còn nhiều hàng").toBeTruthy();
-
-  await page.addInitScript((b) => {
-    localStorage.setItem("csm-branch-storage", JSON.stringify({ state: { selectedBranch: b }, version: 0 }));
-  }, branch);
-  await uiLogin(page, email, PASSWORD);
-  await page.evaluate(
-    (p) => {
-      const item = { product: { ...p, price: Number(p.base_price), images: [p.image_url] }, quantity: 2, itemType: "PRODUCT" };
-      const key = Object.keys(localStorage).find((k) => k.startsWith("csm-cart-storage")) || "csm-cart-storage";
-      localStorage.setItem(key, JSON.stringify({ state: { items: [item] }, version: 0 }));
-    },
-    product,
-  );
-  await page.goto("/checkout");
-  await expect(page.locator("#checkout-name")).toBeVisible();
+  await openCheckoutWith(page, request, branch, [{ product, quantity: 2 }]);
   return { product, price: Number(product.base_price), threshold };
 }
 
-const total = (page: Page) => page.getByText("Tổng thanh toán:").locator("xpath=following-sibling::span");
 const applyByInput = async (page: Page, code: string) => {
   await page.getByPlaceholder("Hoặc nhập mã (CSM20K)...").fill(code);
   await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
@@ -101,25 +47,16 @@ test.describe("Voucher ở trang thanh toán", () => {
     await expect.poll(async () => digits(await discount.innerText())).toBe(Math.floor(price * 0.07));
 
     // Mã khác không dùng được thì mã đang áp dụng vẫn giữ nguyên
-    await page.getByText("Đổi mã").click();
+    await page.getByText("Thêm / đổi mã").click();
     const dialog = page.getByRole("dialog", { name: "Chọn mã giảm giá CSM" });
     await dialog.getByPlaceholder(/Nhập mã voucher/).fill("KHONGCOMA");
     await dialog.getByRole("button", { name: "Áp dụng", exact: true }).first().click();
     await expect(dialog.getByText("không tồn tại")).toBeVisible();
-    await dialog.getByRole("button", { name: "Đóng" }).last().click();
+    await dialog.getByRole("button", { name: "Xong" }).click();
     await expect(page.getByText(`Đã áp dụng mã ${code}`)).toBeVisible();
 
-    await page.fill("#checkout-phone", "0912345678");
-    await page.fill("#checkout-address", "1 Võ Văn Ngân, Thủ Đức");
-    await page.getByRole("button", { name: "Tiếp tục đến phương thức thanh toán" }).click();
-    await page.locator("input[value='COD']").check();
-    const shown = digits(await total(page).innerText());
-    const [res] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith("/orders") && r.request().method() === "POST"),
-      page.getByRole("button", { name: "Xác nhận đặt hàng" }).click(),
-    ]);
-    const { orderId } = await res.json();
-    const order = await (await request.get(`${API_URL}/orders/${orderId}`, { headers: bearer(admin) })).json();
+    const shown = await checkoutTotal(page);
+    const order = await placeCodOrder(page, request, admin);
     expect(Number(order.total_amount)).toBe(shown);
     expect(order.voucher_code).toBe(code);
   });
@@ -141,9 +78,9 @@ test.describe("Voucher ở trang thanh toán", () => {
 
     await page.getByText("Chọn hoặc nhập Voucher CSM").click();
     const card = page.getByTestId(`voucher-${normal.code}`);
-    await expect(card.getByText("Miễn phí ship")).toHaveCount(0);
+    await expect(card.getByText("FREESHIP")).toHaveCount(0);
     await card.getByRole("button", { name: "Áp dụng" }).click();
-    await expect.poll(async () => digits(await total(page).innerText())).toBe(price * enough - 5_000);
+    await expect.poll(() => checkoutTotal(page)).toBe(price * enough - 5_000);
   });
 });
 

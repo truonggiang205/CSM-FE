@@ -14,7 +14,7 @@ import {
   Tag,
   Star,
 } from "lucide-react";
-import { orderApi, Order, OrderReview } from "../../../api/orderApi";
+import { getOrderDiscountLines, orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { isPaidOrder } from "../utils/orderActions";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
 import { ReorderButton } from "../components/ReorderButton";
@@ -473,15 +473,15 @@ export function OrderDetailPage() {
                   {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
                 </dd>
               </div>
-              {discount > 0 && (
-                <div className="flex justify-between gap-3 font-semibold text-success-dark">
+              {getOrderDiscountLines(order, discount).map((line) => (
+                <div key={line.label} className="flex justify-between gap-3 font-semibold text-success-dark">
                   <dt className="inline-flex items-center gap-1.5">
                     <Tag className="w-3.5 h-3.5" />
-                    Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}
+                    {line.label}
                   </dt>
-                  <dd className="tabular-nums">-{formatCurrency(discount)}</dd>
+                  <dd className="tabular-nums">-{formatCurrency(line.amount)}</dd>
                 </div>
-              )}
+              ))}
               <div className="flex justify-between items-center gap-3 pt-2.5 border-t border-border/60 font-bold">
                 <dt className="text-foreground">Tổng thanh toán</dt>
                 <dd className="text-base font-extrabold text-primary-dark tabular-nums">{formatCurrency(order.total_amount)}</dd>
