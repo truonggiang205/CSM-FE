@@ -447,7 +447,7 @@ export function CheckoutPage() {
               </div>
               <h2 className="text-xl font-extrabold text-foreground">Chọn Phương Thức Thanh Toán</h2>
               <p className="text-muted text-xs mt-0.5">
-                Hỗ trợ thanh toán linh hoạt bằng tiền mặt hoặc qua các cổng thanh toán mô phỏng an toàn.
+                Hỗ trợ thanh toán linh hoạt bằng tiền mặt hoặc qua các cổng thanh toán thử nghiệm.
               </p>
             </div>
 
@@ -464,7 +464,7 @@ export function CheckoutPage() {
                 {
                   id: "MOMO" as PaymentMethod,
                   title: "Ví điện tử MoMo",
-                  desc: "Chuyển hướng cổng thanh toán MoMo mô phỏng",
+                  desc: "Trả bằng ví MoMo hoặc thẻ trên trang MoMo (môi trường thử nghiệm)",
                   icon: <Wallet className="w-5 h-5 text-pink-600" />,
                   badge: "Ví điện tử",
                   badgeStyle: "bg-pink-50 text-pink-700 border-pink-200",

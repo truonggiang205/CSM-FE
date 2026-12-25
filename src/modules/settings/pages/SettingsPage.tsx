@@ -330,7 +330,7 @@ export function SettingsPage() {
               <div className="space-y-2" data-field="paymentMethods">
                 <p className="text-sm font-semibold text-foreground">Phương thức thanh toán</p>
                 {toggle("enableCod", "Tiền mặt khi nhận hàng (COD)", "")}
-                {toggle("enableMomo", "Ví MoMo", "Mô phỏng")}
+                {toggle("enableMomo", "Ví MoMo", "MoMo sandbox")}
                 {toggle("enableZalopay", "Ví ZaloPay", "Mô phỏng")}
                 {toggle("enableAtm", "Thẻ ATM / VNPay", "VNPay sandbox")}
                 <FieldError message={errors.paymentMethods} />

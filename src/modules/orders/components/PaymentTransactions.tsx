@@ -13,6 +13,8 @@ const STATUS_TEXT: Record<PaymentStatus, { label: string; className: string }> =
   REFUNDED: { label: "Đã hoàn tiền", className: "bg-success-pastel text-success-dark" },
 };
 
+const PROVIDER_LABEL: Record<string, string> = { VNPAY: "VNPay", MOMO: "MoMo" };
+
 const formatCurrency = (v: number | string) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(v) || 0);
 
@@ -61,7 +63,7 @@ export function PaymentTransactions({ orderId, orderStatus, canRefund }: Payment
           <li key={t.id} className="text-xs space-y-1.5 pb-3 border-b border-border/60 last:border-0 last:pb-0">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-foreground">
-                {t.provider === "VNPAY" ? "VNPay" : "Mô phỏng"} · {formatCurrency(t.amount)}
+                {PROVIDER_LABEL[t.provider] || "Mô phỏng"} · {formatCurrency(t.amount)}
               </span>
               <span className={`px-2 py-0.5 rounded-md font-semibold shrink-0 ${status.className}`}>{status.label}</span>
             </div>
