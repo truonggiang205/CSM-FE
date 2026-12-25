@@ -173,7 +173,12 @@ test.describe("Yêu thích, đánh giá sản phẩm và mua lại", () => {
     const product = products[1];
     const { email, token } = await newCustomer(request);
     const orderId = await placeOrder(request, token, branch.id, product.id);
-    const cancelled = await request.patch(`${API_URL}/orders/${orderId}/status`, { headers: bearer(token), data: { status: "CANCELLED" } });
+
+    // Đơn COD được cửa hàng nhận ngay nên khách không tự huỷ được, cửa hàng huỷ giúp
+    const cancel = (cancelToken: string) =>
+      request.patch(`${API_URL}/orders/${orderId}/status`, { headers: bearer(cancelToken), data: { status: "CANCELLED" } });
+    expect((await cancel(token)).status()).toBe(403);
+    const cancelled = await cancel(await apiLogin(request, "admin@csm.vn", ADMIN_PASSWORD));
     expect(cancelled.ok(), await cancelled.text()).toBeTruthy();
 
     await useBranch(page, branch);

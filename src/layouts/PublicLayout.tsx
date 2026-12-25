@@ -41,12 +41,14 @@ import { NotificationBell } from "../components/storefront/NotificationBell";
 import { PromoPopup } from "../components/storefront/PromoPopup";
 import apiClient from "../api/apiClient";
 import { useCartFlashSaleSync } from "../hooks/useCartFlashSaleSync";
+import { useCartPriceSync } from "../hooks/useCartPriceSync";
 import { useStoreSettings } from "../hooks/useStoreSettings";
 
 export default function PublicLayout() {
   const { toggleCart, getTotalItems } = useCartStore();
   // Giỏ hàng tự về giá gốc khi Flash Sale kết thúc
   useCartFlashSaleSync();
+  useCartPriceSync();
   const { user, isAuthenticated, logout } = useAuthStore();
   const { productIds: wishlistIds, synced: isWishlistSynced, syncFromServer: syncWishlist } = useWishlistStore();
   // Mỗi lần mở web: lấy danh sách yêu thích của tài khoản. Lỗi mạng thì giữ danh sách trên máy, lần mở sau thử lại
