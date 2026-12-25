@@ -1,4 +1,20 @@
-import type { Order, OrderStatus } from "../../../api/orderApi";
+import type { Order, OrderStats, OrderStatus } from "../../../api/orderApi";
+
+/** Đơn chưa kết thúc, dùng chung cho ô "Cần xử lý", huy hiệu ở menu và bộ lọc cùng tên */
+export const OPEN_ORDER_STATUSES: OrderStatus[] = ["PENDING", "CONFIRMED", "PAID", "DELIVERING"];
+
+export function countOpenOrders(stats: OrderStats): number {
+  return OPEN_ORDER_STATUSES.reduce((sum, status) => sum + stats[status], 0);
+}
+
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: "Chờ thanh toán",
+  CONFIRMED: "Đã xác nhận",
+  PAID: "Đã thanh toán",
+  DELIVERING: "Đang giao",
+  SHIPPED: "Đã giao",
+  CANCELLED: "Đã hủy",
+};
 
 export interface OrderConfirmCopy {
   title: string;
@@ -64,6 +80,10 @@ export function orderStatusDoneText(order: Pick<Order, "id">, target: OrderStatu
     CANCELLED: "đã hủy",
   };
   return `Đơn #${order.id.slice(0, 8)} ${done[target] ?? "đã cập nhật"}`;
+}
+
+export function deliveryFailedDoneText(order: Pick<Order, "id">): string {
+  return `Đơn #${order.id.slice(0, 8)} đã chuyển về chờ giao lại`;
 }
 
 /** Đơn trả trước qua cổng thanh toán (MoMo / ZaloPay / ATM), khác COD. */

@@ -1,3 +1,5 @@
+import { getRoleLabel } from "../lib/roles";
+import { countOpenOrders } from "../modules/orders/utils/orderActions";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { GlobalToast } from "../components/ui/GlobalToast";
@@ -106,12 +108,6 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin/profile": { title: "Hồ sơ của tôi" },
 };
 
-function getRoleLabel(role?: string): string {
-  if (role === "ADMIN") return "Admin";
-  if (role === "BRANCH_MANAGER") return "Quản lý";
-  if (role === "STAFF") return "Nhân viên";
-  return "Người dùng";
-}
 
 /** Thẻ tài khoản ở chân sidebar: bấm để mở menu Hồ sơ / Về cửa hàng / Đăng xuất. */
 function AccountMenu({ roleLine, onNavigate }: { roleLine: string; onNavigate?: () => void }) {
@@ -291,16 +287,10 @@ export default function AdminLayout() {
   const branchName = branchId ? branches.find((b) => b.id === branchId)?.name ?? branchId : undefined;
   const roleLine = `${getRoleLabel(userRole)} · ${branchName ?? "Toàn chuỗi"}`;
 
-  // Số đơn cần xử lý (chờ xác nhận + chờ giao) cho huy hiệu cạnh menu "Đơn hàng"
+  // Số đơn chưa xong cho huy hiệu cạnh menu "Đơn hàng", khớp với ô "Cần xử lý" ở Tổng quan
   const { data: pendingOrders = 0 } = useQuery({
     queryKey: ["admin-nav", "pending-orders", userRole, branchId],
-    queryFn: async () => {
-      const [p, c] = await Promise.all([
-        orderApi.getAllOrders({ status: "PENDING", limit: 1, ...(branchId ? { branchId } : {}) }),
-        orderApi.getAllOrders({ status: "CONFIRMED", limit: 1, ...(branchId ? { branchId } : {}) }),
-      ]);
-      return (p.total || 0) + (c.total || 0);
-    },
+    queryFn: async () => countOpenOrders(await orderApi.getOrderStats(branchId ? { branchId } : {})),
     enabled: !!userRole,
     staleTime: 60 * 1000,
     refetchInterval: 60 * 1000,

@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   Truck,
   XCircle,
+  Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { notificationApi, timeAgoVN, type AppNotification } from "../../api/notificationApi";
@@ -26,6 +27,7 @@ const TYPE_STYLE: Record<string, { icon: LucideIcon; className: string }> = {
   ORDER_PAID: { icon: CreditCard, className: "bg-success-pastel text-success-dark" },
   ORDER_DELIVERING: { icon: Truck, className: "bg-warning-pastel text-warning-dark" },
   ORDER_SHIPPED: { icon: PackageCheck, className: "bg-success-pastel text-success-dark" },
+  ORDER_DELIVERY_FAILED: { icon: Undo2, className: "bg-warning-pastel text-warning-dark" },
   ORDER_CANCELLED: { icon: XCircle, className: "bg-danger-pastel text-danger-dark" },
 };
 

@@ -18,6 +18,7 @@ import {
   Printer,
   ShoppingBag,
   Truck,
+  Undo2,
   User,
 } from "lucide-react";
 import { getOrderDiscountLines, orderApi, Order, OrderStatus } from "../../../api/orderApi";
@@ -25,8 +26,10 @@ import { branchApi } from "../../../api/branchApi";
 import { authApi } from "../../../api/authApi";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { toast } from "../../../store/useToastStore";
-import { OrderStatusBadge, PaymentStatusBadge } from "../components/OrderStatusBadge";
+import { DeliveryFailedNote, OrderStatusBadge, PaymentStatusBadge } from "../components/OrderStatusBadge";
+import { changedOrderText } from "../utils/orderSync";
 import {
+  deliveryFailedDoneText,
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
   isPaidOrder,
@@ -39,6 +42,8 @@ import { Card } from "../../../components/ui/Card";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { DeliveryInfo } from "../components/DeliveryInfo";
 import { PaymentTransactions } from "../components/PaymentTransactions";
+import { DeliveryFailureDialog } from "../components/DeliveryFailureDialog";
+import { OrderHistory } from "../components/OrderHistory";
 import { DeliveryProofDialog, DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 
@@ -60,6 +65,8 @@ export function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const role = useAuthStore((s) => s.user?.role);
+  // Nhân viên không được xem danh sách tài khoản; người nhận đã có ở mục "Giao đến"
+  const canViewCustomer = role !== "STAFF";
   const canCancelPaid = role === "ADMIN" || role === "BRANCH_MANAGER";
 
   const [order, setOrder] = useState<Order | null>(null);
@@ -69,6 +76,7 @@ export function AdminOrderDetailPage() {
   const [isUpdating, setIsUpdating] = useState(false);
   // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng (đóng gói / giao hàng)
   const [proofTarget, setProofTarget] = useState<"DELIVERING" | "SHIPPED" | null>(null);
+  const [reportingFailure, setReportingFailure] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{
     targetStatus: OrderStatus;
     title: string;
@@ -105,7 +113,7 @@ export function AdminOrderDetailPage() {
   const { data: users = [], isLoading: loadingCustomer } = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => authApi.getUsers().catch(() => []),
-    enabled: Boolean(order?.user_id),
+    enabled: canViewCustomer && Boolean(order?.user_id),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -126,6 +134,13 @@ export function AdminOrderDetailPage() {
     navigator.clipboard.writeText(order.id);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleStaleOrder = (latest: Order) => {
+    toast.error(changedOrderText(latest));
+    setOrder(latest);
+    setProofTarget(null);
+    setReportingFailure(false);
   };
 
   const openConfirm = (targetStatus: OrderStatus) => {
@@ -218,6 +233,7 @@ export function AdminOrderDetailPage() {
                 {copied ? <Check className="w-4 h-4 text-primary" /> : <Copy className="w-4 h-4" />}
               </button>
               <OrderStatusBadge status={order.status} />
+              <DeliveryFailedNote order={order} />
             </div>
             <p className="text-xs text-muted mt-0.5 tabular-nums">
               Đặt lúc {formatDateTime(order.created_at)}
@@ -365,6 +381,9 @@ export function AdminOrderDetailPage() {
                 >
                   Hủy đơn hàng
                 </Button>
+                {primaryOrderAction(order) && (
+                  <p className="basis-full text-xs text-muted">Cần chụp ảnh hàng đã đóng gói trước khi bắt đầu giao.</p>
+                )}
               </div>
             )}
 
@@ -389,6 +408,18 @@ export function AdminOrderDetailPage() {
                     </>
                   )}
                 </Button>
+                {order.status === "DELIVERING" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isUpdating}
+                    onClick={() => setReportingFailure(true)}
+                    className="rounded-xl text-xs font-semibold gap-1.5 h-9 px-4"
+                  >
+                    <Undo2 className="w-4 h-4" />
+                    Giao không thành công
+                  </Button>
+                )}
                 {canCancelPaid && (
                   <Button
                     variant="destructive"
@@ -468,6 +499,12 @@ export function AdminOrderDetailPage() {
             </Card>
           )}
 
+          <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Lịch sử xử lý</h2>
+            <OrderHistory order={order} />
+          </Card>
+
+          {canViewCustomer && (
           <Card className="p-5 rounded-2xl border border-border bg-surface shadow-card space-y-3 text-xs">
             <h2 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
               <User className="w-4 h-4 text-primary" /> Khách hàng
@@ -502,6 +539,7 @@ export function AdminOrderDetailPage() {
               <p className="text-muted">Không có thông tin khách hàng</p>
             )}
           </Card>
+          )}
         </div>
       </div>
 
@@ -515,6 +553,20 @@ export function AdminOrderDetailPage() {
             setOrder((prev) => (prev ? { ...prev, ...updated } : updated));
             setProofTarget(null);
           }}
+          onStale={handleStaleOrder}
+        />
+      )}
+
+      {reportingFailure && (
+        <DeliveryFailureDialog
+          order={order}
+          onClose={() => setReportingFailure(false)}
+          onDone={(updated) => {
+            toast.success(deliveryFailedDoneText(order));
+            setOrder(updated);
+            setReportingFailure(false);
+          }}
+          onStale={handleStaleOrder}
         />
       )}
 

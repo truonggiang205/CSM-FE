@@ -84,6 +84,12 @@ export function OrderStatusBadge({ status, className = "", onClick }: OrderStatu
   }
 }
 
+/** Đơn đã giao hụt và chưa giao xong: nhắc nhân viên đây là lần giao lại */
+export function DeliveryFailedNote({ order }: { order: Pick<Order, "status" | "delivery_failed_count"> }) {
+  if (!order.delivery_failed_count || order.status === "SHIPPED" || order.status === "CANCELLED") return null;
+  return <p className="mt-1 text-[11px] font-semibold text-warning-dark">Giao hụt {order.delivery_failed_count} lần</p>;
+}
+
 export function PaymentStatusBadge({
   order,
   className = "",

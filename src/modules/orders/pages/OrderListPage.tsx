@@ -16,26 +16,29 @@ import {
   RotateCcw,
   Building2,
   PackageCheck,
+  Undo2,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { REFUND_REQUIRED_QUERY_KEY } from "../../../api/paymentApi";
 import { orderApi, Order, OrderStats, OrderStatus, Paginated, PaymentMethod } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { Branch } from "../../../types/branch";
-import { OrderStatusBadge } from "../components/OrderStatusBadge";
+import { DeliveryFailedNote, OrderStatusBadge } from "../components/OrderStatusBadge";
 import { Card } from "../../../components/ui/Card";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { RefundRequiredList } from "../components/RefundRequiredList";
+import { DeliveryFailureDialog } from "../components/DeliveryFailureDialog";
 import { DeliveryProofDialog } from "../components/DeliveryProofDialog";
 import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { FilterSelect, FilterSelectOption } from "../../../components/ui/FilterSelect";
 import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { PageHeader } from "../../../components/admin/PageHeader";
 import { RowActionsMenu, type RowAction } from "../../../components/admin/RowActionsMenu";
-import { getOrderConfirmCopy, orderStatusDoneText, primaryOrderAction } from "../utils/orderActions";
+import { OPEN_ORDER_STATUSES, deliveryFailedDoneText, getOrderConfirmCopy, orderStatusDoneText, primaryOrderAction } from "../utils/orderActions";
+import { changedOrderText } from "../utils/orderSync";
 import { formatDateVN } from "../../../lib/datetime";
 import { toast } from "../../../store/useToastStore";
 
@@ -43,6 +46,7 @@ type AuthUser = NonNullable<ReturnType<typeof useAuthStore.getState>["user"]>;
 
 const STATUS_TABS = [
   { value: "ALL", label: "Tất cả" },
+  { value: "TODO", label: "Cần xử lý" },
   { value: "PENDING", label: "Chờ thanh toán" },
   { value: "CONFIRMED", label: "Đã xác nhận" },
   { value: "PAID", label: "Đã thanh toán" },
@@ -129,6 +133,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   // Bắt đầu giao / Đã giao bắt buộc ảnh minh chứng: mở hộp thoại tải ảnh thay cho hộp thoại xác nhận
   const [proofDialog, setProofDialog] = useState<{ order: Order; target: "DELIVERING" | "SHIPPED" } | null>(null);
+  const [failureOrder, setFailureOrder] = useState<Order | null>(null);
   const [actionConfirm, setActionConfirm] = useState<{
     order: Order;
     targetStatus: OrderStatus;
@@ -200,6 +205,8 @@ function OrderListContent({ user }: { user: AuthUser }) {
       const listParams =
         statusFilter === "PENDING"
           ? { ...filters, page, limit: pageSize, paymentState: "UNPAID" as const }
+          : statusFilter === "TODO"
+          ? { ...filters, page, limit: pageSize, statuses: OPEN_ORDER_STATUSES.join(",") }
           : { ...filters, page, limit: pageSize, ...(statusFilter !== "ALL" ? { status: statusFilter as OrderStatus } : {}) };
 
       const [res, stats] = await Promise.all([
@@ -209,13 +216,14 @@ function OrderListContent({ user }: { user: AuthUser }) {
 
       setData(res);
       setStatusCounts(stats);
+      queryClient.invalidateQueries({ queryKey: ["admin-nav", "pending-orders"] });
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || "Không thể tải danh sách đơn hàng quản trị.";
       setError(typeof msg === "string" ? msg : JSON.stringify(msg));
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, statusFilter, branchFilter, paymentFilter, searchQuery, fromDate, toDate, isAdmin]);
+  }, [page, pageSize, statusFilter, branchFilter, paymentFilter, searchQuery, fromDate, toDate, isAdmin, queryClient]);
 
   useEffect(() => {
     fetchOrders();
@@ -249,6 +257,13 @@ function OrderListContent({ user }: { user: AuthUser }) {
     } finally {
       setIsUpdatingStatus(false);
     }
+  };
+
+  const handleStaleOrder = (latest: Order) => {
+    showToast(changedOrderText(latest), "error");
+    setProofDialog(null);
+    setFailureOrder(null);
+    fetchOrders();
   };
 
   const openConfirm = (order: Order, targetStatus: OrderStatus) => {
@@ -306,6 +321,14 @@ function OrderListContent({ user }: { user: AuthUser }) {
               : CheckCircle2,
         disabled: isUpdatingStatus,
         onClick: () => openConfirm(order, primary.target),
+      });
+    }
+    if (order.status === "DELIVERING") {
+      actions.push({
+        label: "Giao không thành công…",
+        icon: Undo2,
+        disabled: isUpdatingStatus,
+        onClick: () => setFailureOrder(order),
       });
     }
     if (canCancel) {
@@ -531,7 +554,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
                 <th scope="col" className="py-2.5 px-4 w-[15%]">Thanh toán</th>
                 <th scope="col" className="py-2.5 px-4 w-[14%]">Tổng tiền</th>
                 <th scope="col" className="py-2.5 px-4 w-[14%]">Trạng thái</th>
-                <th scope="col" className="py-2.5 px-4 w-[6%] text-right">
+                <th scope="col" className="py-2.5 px-4 w-[6%] text-right sticky right-0 bg-surface-soft">
                   <span className="sr-only">Thao tác</span>
                 </th>
               </tr>
@@ -598,8 +621,10 @@ function OrderListContent({ user }: { user: AuthUser }) {
                     </td>
                     <td className="py-3 px-4">
                       <OrderStatusBadge status={order.status} className="!px-2 !py-0.5 !shadow-none whitespace-nowrap" />
+                      <DeliveryFailedNote order={order} />
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    {/* Bảng rộng hơn màn hình điện thoại: giữ cột thao tác luôn nhìn thấy */}
+                    <td className="py-3 px-4 text-right sticky right-0 bg-surface">
                       <div className="flex items-center justify-end">
                         <RowActionsMenu
                           label={`Thao tác cho đơn #${order.id.slice(0, 8)}`}
@@ -632,6 +657,20 @@ function OrderListContent({ user }: { user: AuthUser }) {
           target={proofDialog.target}
           onClose={() => setProofDialog(null)}
           onDone={(updated) => applyUpdatedOrder(proofDialog.order, updated, proofDialog.target)}
+          onStale={handleStaleOrder}
+        />
+      )}
+
+      {failureOrder && (
+        <DeliveryFailureDialog
+          order={failureOrder}
+          onClose={() => setFailureOrder(null)}
+          onDone={async () => {
+            showToast(deliveryFailedDoneText(failureOrder));
+            setFailureOrder(null);
+            await fetchOrders();
+          }}
+          onStale={handleStaleOrder}
         />
       )}
 
