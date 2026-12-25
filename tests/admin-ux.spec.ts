@@ -41,20 +41,20 @@ test.describe("Admin & Manager UX Polish Verification", () => {
     return parseInt(text.split("trong")[1].replace(/\D/g, ""), 10);
   }
 
-  test("1. Dashboard: Số đơn chờ xử lý khớp với số đơn lọc PENDING/CONFIRMED", async ({ page }) => {
+  test("1. Dashboard: Số đơn cần xử lý khớp với danh sách mở ra khi bấm thẻ", async ({ page }) => {
     await login(page, ADMIN_EMAIL);
     await page.goto("/admin");
     await page.waitForLoadState("networkidle");
 
-    // Thẻ "Cần xử lý" = đơn online chờ trả + COD chưa thu tiền
+    // Thẻ "Cần xử lý" = mọi đơn chưa xong (chờ trả tiền, chờ giao, đang giao)
     const { card, value } = await kpiValue(page, "Cần xử lý");
     expect(value).toBeGreaterThanOrEqual(0);
 
-    // Bấm thẻ -> sang danh sách đơn đã lọc sẵn tab "Chờ thanh toán"
+    // Bấm thẻ -> sang danh sách đơn đã lọc sẵn tab "Cần xử lý"
     await card.click();
-    await page.waitForURL(/\/admin\/orders\?status=PENDING/);
+    await page.waitForURL(/\/admin\/orders\?status=TODO/);
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("tab", { name: "Chờ thanh toán", exact: true })).toHaveAttribute(
+    await expect(page.getByRole("tab", { name: "Cần xử lý", exact: true })).toHaveAttribute(
       "aria-selected",
       "true",
     );

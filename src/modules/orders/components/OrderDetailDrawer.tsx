@@ -21,6 +21,7 @@ import {
   Mail,
   Phone,
   PackageCheck,
+  Undo2,
 } from "lucide-react";
 import { getOrderDiscountLines, Order, OrderStatus } from "../../../api/orderApi";
 import { authApi } from "../../../api/authApi";
@@ -41,6 +42,7 @@ interface OrderDetailDrawerProps {
   onUpdateStatus?: (orderId: string, status: OrderStatus) => Promise<void>;
   /** Bắt đầu giao / Đã giao cần ảnh minh chứng: trang cha mở hộp thoại tải ảnh */
   onRequestProof?: (target: "DELIVERING" | "SHIPPED") => void;
+  onReportFailure?: () => void;
   isUpdatingStatus?: boolean;
 }
 
@@ -51,9 +53,12 @@ export function OrderDetailDrawer({
   branchName,
   onUpdateStatus,
   onRequestProof,
+  onReportFailure,
   isUpdatingStatus = false,
 }: OrderDetailDrawerProps) {
   const role = useAuthStore((s) => s.user?.role);
+  // Nhân viên không được xem danh sách tài khoản; người nhận đã có ở mục "Giao đến"
+  const canViewCustomer = role !== "STAFF";
   const canCancelPaid = role === "ADMIN" || role === "BRANCH_MANAGER";
   const [copied, setCopied] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState<{
@@ -66,7 +71,7 @@ export function OrderDetailDrawer({
   const { data: users = [], isLoading: loadingCustomer } = useQuery({
     queryKey: ["admin-users"],
     queryFn: () => authApi.getUsers().catch(() => []),
-    enabled: isOpen && Boolean(order?.user_id),
+    enabled: isOpen && canViewCustomer && Boolean(order?.user_id),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -174,6 +179,7 @@ export function OrderDetailDrawer({
               </div>
             </div>
 
+            {canViewCustomer && (
             <div className="space-y-1.5 pt-2 border-t border-border/50 min-w-0">
               <span className="text-muted flex items-center gap-1 font-semibold">
                 <User className="w-3.5 h-3.5 text-primary" /> Khách hàng
@@ -207,6 +213,7 @@ export function OrderDetailDrawer({
                 <p className="font-medium text-muted">Không có thông tin khách hàng</p>
               )}
             </div>
+            )}
           </div>
 
           {/* Thông tin giao hàng */}
@@ -238,6 +245,16 @@ export function OrderDetailDrawer({
                       <p className="text-[11px] text-muted">
                         Đơn giá: {formatCurrency(Number(item.price_snapshot) || 0)} × {item.quantity}
                       </p>
+                      {/* Nhân viên đóng gói theo danh sách này nên phải thấy đủ món trong combo */}
+                      {item.combo_items_snapshot && item.combo_items_snapshot.length > 0 && (
+                        <ul className="mt-1.5 pl-3 border-l-2 border-border space-y-0.5 text-[11px] text-muted">
+                          {item.combo_items_snapshot.map((child, cIdx) => (
+                            <li key={`${child.productId}-${cIdx}`}>
+                              {child.productName} × {child.quantity}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                     <span className="font-extrabold text-foreground shrink-0">
                       {formatCurrency((Number(item.price_snapshot) || 0) * (Number(item.quantity) || 1))}
@@ -401,6 +418,18 @@ export function OrderDetailDrawer({
                         </>
                       )}
                     </Button>
+                    {order.status === "DELIVERING" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={isUpdatingStatus}
+                        onClick={() => onReportFailure?.()}
+                        className="rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Undo2 className="w-3.5 h-3.5" />
+                        Giao không thành công
+                      </Button>
+                    )}
                   </>
                 )}
 

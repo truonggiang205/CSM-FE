@@ -7,6 +7,7 @@ import {
   XCircle,
   CheckCircle2,
   Truck,
+  Undo2,
   RefreshCw,
   Eye,
   ShoppingBag,
@@ -18,6 +19,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AreaChart,
   Area,
@@ -34,7 +36,7 @@ import { Pagination, paginate } from "../../../components/ui/Pagination";
 import { PageHeader, RefreshButton } from "../../../components/admin/PageHeader";
 import { RowActionsMenu } from "../../../components/admin/RowActionsMenu";
 import { EmptyState } from "../../../components/admin/EmptyState";
-import { OrderStatusBadge } from "../../orders/components/OrderStatusBadge";
+import { DeliveryFailedNote, OrderStatusBadge } from "../../orders/components/OrderStatusBadge";
 import { OrderDetailDrawer } from "../../orders/components/OrderDetailDrawer";
 import { orderApi, DailyOrderStat, Order, OrderStats, OrderStatus } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
@@ -44,6 +46,9 @@ import { Branch } from "../../../types/branch";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { toast } from "../../../store/useToastStore";
 import {
+  OPEN_ORDER_STATUSES,
+  countOpenOrders,
+  deliveryFailedDoneText,
   getOrderConfirmCopy,
   isAwaitingOnlinePayment,
   isPaidOrder,
@@ -51,6 +56,8 @@ import {
   orderStatusDoneText,
   timeAgo,
 } from "../../orders/utils/orderActions";
+import { DeliveryFailureDialog } from "../../orders/components/DeliveryFailureDialog";
+import { changedOrderText } from "../../orders/utils/orderSync";
 import { DeliveryProofDialog } from "../../orders/components/DeliveryProofDialog";
 
 export type DashboardPeriod = "7_DAYS" | "30_DAYS" | "MONTH" | "YEAR" | "CUSTOM";
@@ -179,7 +186,9 @@ export function DashboardPage() {
     isDangerous?: boolean;
   } | null>(null);
   const [isUpdatingStatusId, setIsUpdatingStatusId] = useState<string | null>(null);
+  const [failureOrder, setFailureOrder] = useState<Order | null>(null);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Đảm bảo Manager luôn bị khóa chi nhánh
   useEffect(() => {
@@ -216,18 +225,19 @@ export function DashboardPage() {
   const loadOrders = useCallback(async () => {
     try {
       const [ordersRes, statsRes, dailyRes] = await Promise.all([
-        orderApi.getAllOrders({ limit: 200, statuses: "PENDING,CONFIRMED,PAID,DELIVERING", branchId: orderBranchId }),
+        orderApi.getAllOrders({ limit: 200, statuses: OPEN_ORDER_STATUSES.join(","), branchId: orderBranchId }),
         orderApi.getOrderStats({ branchId: orderBranchId }),
         orderApi.getDailyStats({ fromDate: statsFromDate, branchId: orderBranchId }),
       ]);
       setOrders(ordersRes.items);
       setOrderStats(statsRes);
       setDailyStats(dailyRes);
+      queryClient.invalidateQueries({ queryKey: ["admin-nav", "pending-orders"] });
     } catch (e) {
       console.error("Lỗi tải số liệu đơn hàng:", e);
       toast.error("Không tải được số liệu đơn hàng, vui lòng bấm Làm mới.");
     }
-  }, [orderBranchId, statsFromDate]);
+  }, [orderBranchId, statsFromDate, queryClient]);
 
   // Tải chi nhánh và tồn kho toàn hệ thống
   const loadInventory = useCallback(async () => {
@@ -351,7 +361,7 @@ export function DashboardPage() {
   const urgentOrders = useMemo(() => {
     return orders
       // Gồm cả đơn đã thu tiền / đang giao: nhân viên còn phải chụp ảnh đóng gói, ảnh giao xong ngay tại đây
-      .filter((o) => o.status === "PENDING" || o.status === "CONFIRMED" || o.status === "PAID" || o.status === "DELIVERING")
+      .filter((o) => OPEN_ORDER_STATUSES.includes(o.status))
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [orders]);
 
@@ -403,11 +413,9 @@ export function DashboardPage() {
     }
 
     const pendingCount = orderStats?.PENDING ?? 0;
-    // Chưa thanh toán = online chờ trả + COD chưa giao xong nên chưa thu tiền (FE #92)
-    const unpaidCount = orderStats?.UNPAID ?? 0;
-    // Khớp với danh sách "Chờ thanh toán" mở ra khi bấm thẻ
-    const totalProcessing = unpaidCount;
-    const codUncollected = Math.max(0, unpaidCount - pendingCount);
+    // Khớp với danh sách "Đơn cần xử lý" bên dưới và danh sách mở ra khi bấm thẻ
+    const totalProcessing = orderStats ? countOpenOrders(orderStats) : 0;
+    const readyCount = (orderStats?.CONFIRMED ?? 0) + (orderStats?.PAID ?? 0);
 
     // Tồn kho cảnh báo
     const outCount = lowStockItems.filter((i) => i.status === "OUT_OF_STOCK").length;
@@ -449,9 +457,9 @@ export function DashboardPage() {
         value: `${totalProcessing}`,
         sub:
           totalProcessing > 0
-            ? `${pendingCount} chờ trả online · ${codUncollected} COD chưa thu`
+            ? `${readyCount} chờ giao · ${orderStats?.DELIVERING ?? 0} đang giao · ${pendingCount} chờ trả tiền`
             : "Đã xử lý hết",
-        href: "/admin/orders?status=PENDING",
+        href: "/admin/orders?status=TODO",
         tone: totalProcessing > 0 ? "warning" : "default",
         icon: Clock,
       },
@@ -602,6 +610,14 @@ export function DashboardPage() {
   }, [dailyStats, orderStats, lowStockItems, period, customFromDate, customToDate, metricView, canViewReports]);
 
   const branchNameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
+
+  const handleStaleOrder = (latest: Order) => {
+    showToast(changedOrderText(latest), "error");
+    setSelectedDetailOrder((prev) => (prev && prev.id === latest.id ? latest : prev));
+    setProofDialog(null);
+    setFailureOrder(null);
+    loadData();
+  };
 
   const openConfirm = (order: Order, targetStatus: OrderStatus) => {
     if (targetStatus === "DELIVERING" || targetStatus === "SHIPPED") {
@@ -964,8 +980,9 @@ export function DashboardPage() {
               />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
+                {/* Điện thoại: mỗi đơn xếp thành một khối để nút thao tác không bị cắt */}
+                <table className="block sm:table w-full text-left border-collapse">
+                  <thead className="hidden sm:table-header-group">
                     <tr className="bg-surface-soft/60 border-b border-border/70 text-xs font-medium text-muted">
                       <th scope="col" className="py-2.5 pl-4 sm:pl-5 pr-3 font-medium whitespace-nowrap">
                         Đơn hàng
@@ -978,7 +995,7 @@ export function DashboardPage() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/70">
+                  <tbody className="block sm:table-row-group divide-y divide-border/70">
                     {paginate(urgentOrders, urgentPage, DASHBOARD_LIST_PAGE_SIZE).map((order) => {
                       const isUpdating = isUpdatingStatusId === order.id;
                       const awaitingPayment = isAwaitingOnlinePayment(order);
@@ -991,9 +1008,9 @@ export function DashboardPage() {
                       return (
                         <tr
                           key={order.id}
-                          className="hover:bg-surface-soft/50 transition-colors align-middle"
+                          className="flex flex-wrap items-center justify-between sm:table-row hover:bg-surface-soft/50 transition-colors align-middle"
                         >
-                          <td className="py-3 pl-4 sm:pl-5 pr-3">
+                          <td className="basis-full pt-3 pb-1 px-4 sm:py-3 sm:pl-5 sm:pr-3">
                             <button
                               type="button"
                               onClick={() => setSelectedDetailOrder(order)}
@@ -1019,6 +1036,7 @@ export function DashboardPage() {
                                     Chưa thanh toán
                                   </span>
                                 )}
+                                <DeliveryFailedNote order={order} />
                               </div>
                               <dl className="mt-1.5 space-y-0.5 text-xs text-muted">
                                 {selectedBranchId === "ALL" && !isManager && (
@@ -1047,13 +1065,13 @@ export function DashboardPage() {
                             </button>
                           </td>
 
-                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <td className="pb-3 pl-4 sm:py-3 sm:px-3 sm:text-right whitespace-nowrap">
                             <span className="text-sm font-bold text-foreground tabular-nums">
                               {formatCurrency(Number(order.total_amount) || 0)}
                             </span>
                           </td>
 
-                          <td className="py-3 pl-3 pr-4 sm:pr-5 whitespace-nowrap">
+                          <td className="pb-3 pl-3 pr-4 sm:py-3 sm:pr-5 whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {awaitingPayment || !primary ? (
                                 <span className="text-xs text-muted bg-surface-soft px-2.5 py-1 rounded-lg">
@@ -1078,6 +1096,16 @@ export function DashboardPage() {
                                     icon: Eye,
                                     onClick: () => setSelectedDetailOrder(order),
                                   },
+                                  ...(order.status === "DELIVERING"
+                                    ? [
+                                        {
+                                          label: "Giao không thành công…",
+                                          icon: Undo2,
+                                          disabled: isUpdating,
+                                          onClick: () => setFailureOrder(order),
+                                        },
+                                      ]
+                                    : []),
                                   ...(canCancel
                                     ? [
                                         {
@@ -1271,6 +1299,7 @@ export function DashboardPage() {
           }
         }}
         onRequestProof={(target) => selectedDetailOrder && setProofDialog({ order: selectedDetailOrder, target })}
+        onReportFailure={() => setFailureOrder(selectedDetailOrder)}
       />
 
       {proofDialog && (
@@ -1284,6 +1313,21 @@ export function DashboardPage() {
             setProofDialog(null);
             await loadData();
           }}
+          onStale={handleStaleOrder}
+        />
+      )}
+
+      {failureOrder && (
+        <DeliveryFailureDialog
+          order={failureOrder}
+          onClose={() => setFailureOrder(null)}
+          onDone={async (updated) => {
+            showToast(deliveryFailedDoneText(failureOrder));
+            setSelectedDetailOrder((prev) => (prev && prev.id === updated.id ? updated : prev));
+            setFailureOrder(null);
+            await loadData();
+          }}
+          onStale={handleStaleOrder}
         />
       )}
 
