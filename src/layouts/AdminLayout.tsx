@@ -23,6 +23,7 @@ import {
   Layers,
   ChevronsUpDown,
   Wallet,
+  MessageSquareText,
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -70,6 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     groupName: "Cửa hàng",
     items: [
+      { name: "Đánh giá", href: "/admin/reviews", icon: MessageSquareText, allowedRoles: ["ADMIN"] },
       { name: "Giao diện trang chủ", href: "/admin/storefront", icon: LayoutTemplate, allowedRoles: ["BRANCH_MANAGER", "ADMIN"] },
       { name: "Chi nhánh", href: "/admin/branches", icon: Building2, allowedRoles: ["ADMIN"] },
       { name: "Người dùng", href: "/admin/customers", icon: Users, allowedRoles: ["ADMIN"] },
@@ -87,6 +89,7 @@ const BREADCRUMB_MAP: Record<string, { parent?: { title: string; href: string };
   "/admin/inventory/alerts": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Cảnh báo hết hàng" },
   "/admin/inventory/restock": { parent: { title: "Tồn kho", href: "/admin/inventory" }, title: "Nhập hàng vào kho" },
   "/admin/cash": { title: "Dòng tiền" },
+  "/admin/reviews": { title: "Đánh giá" },
   "/admin/storefront": { title: "Giao diện trang chủ" },
   "/admin/products": { title: "Sản phẩm" },
   "/admin/products/new": { parent: { title: "Sản phẩm", href: "/admin/products" }, title: "Thêm sản phẩm" },

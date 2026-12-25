@@ -138,12 +138,14 @@ export interface CreatePaymentResponse {
 
 export interface OrderReview {
   id: string;
-  order_id: string;
-  user_id: string;
+  /** Danh sách công khai không có mã đơn và mã khách */
+  order_id?: string;
+  user_id?: string;
   customer_name: string;
   rating: number;
   comment: string;
   purchased_item?: string | null;
+  admin_reply?: string | null;
   created_at: string;
 }
 

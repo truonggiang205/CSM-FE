@@ -4,6 +4,7 @@ import { ShoppingBag, ChevronRight, Calendar, CreditCard, AlertCircle, RefreshCw
 import { useAuthStore } from "../../../store/useAuthStore";
 import { orderApi, Order, OrderStatus, Paginated } from "../../../api/orderApi";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
+import { ReorderButton } from "../components/ReorderButton";
 import { Button } from "../../../components/ui/Button";
 
 // Tab theo cách khách hiểu; "Shop đã nhận" gộp 2 trạng thái nội bộ CONFIRMED + PAID
@@ -236,7 +237,7 @@ export function MyOrdersPage() {
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-4">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end w-full sm:w-auto gap-x-4 gap-y-3">
                   <div className="text-right">
                     <span className="text-muted text-[11px] block">Tổng tiền</span>
                     <span className="font-extrabold text-base sm:text-lg text-primary-dark">
@@ -249,12 +250,22 @@ export function MyOrdersPage() {
                     )}
                   </div>
 
-                  <Button asChild size="sm" className="shadow-xs text-xs font-semibold">
-                    <Link to={`/orders/${order.id}`}>
-                      Chi tiết
-                      <ChevronRight className="w-3.5 h-3.5 ml-1" />
-                    </Link>
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {order.status === "SHIPPED" && (
+                      <Button asChild size="sm" variant="outline" className="text-xs font-semibold">
+                        <Link to={`/orders/${order.id}#danh-gia`}>Đánh giá</Link>
+                      </Button>
+                    )}
+                    {(order.status === "SHIPPED" || order.status === "CANCELLED") && (
+                      <ReorderButton order={order} className="text-xs font-semibold" />
+                    )}
+                    <Button asChild size="sm" className="shadow-xs text-xs font-semibold">
+                      <Link to={`/orders/${order.id}`}>
+                        Chi tiết
+                        <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
