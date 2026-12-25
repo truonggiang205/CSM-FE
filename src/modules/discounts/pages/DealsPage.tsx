@@ -428,14 +428,28 @@ export function DealsPage() {
                       <div className="space-y-1.5 pt-1">
                         <div className="flex justify-between text-[11px] font-semibold">
                           <span className="text-muted">Đã bán {deal.sold_count} suất</span>
-                          <span className={isSoldOut ? "text-danger-dark font-bold" : "text-primary-dark"}>
-                            {isSoldOut ? "Đã hết suất" : `Còn ${remaining} suất`}
+                          <span
+                            className={
+                              isSoldOut
+                                ? "text-danger-dark font-bold"
+                                : outOfStockAtBranch
+                                  ? "text-muted"
+                                  : "text-primary-dark"
+                            }
+                          >
+                            {isSoldOut
+                              ? "Đã hết suất"
+                              : `Còn ${remaining} suất${outOfStockAtBranch ? " trên toàn chuỗi" : ""}`}
                           </span>
                         </div>
                         <div className="w-full h-2 rounded-full bg-surface-soft border border-border/60 overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-300 ${
-                              isSoldOut ? "bg-danger" : "bg-gradient-to-r from-amber-500 to-danger"
+                              isSoldOut
+                                ? "bg-danger"
+                                : outOfStockAtBranch
+                                  ? "bg-slate-300"
+                                  : "bg-gradient-to-r from-amber-500 to-danger"
                             }`}
                             style={{
                               width: `${Math.min(100, Math.round((deal.sold_count / Math.max(1, deal.quantity_limit)) * 100))}%`,

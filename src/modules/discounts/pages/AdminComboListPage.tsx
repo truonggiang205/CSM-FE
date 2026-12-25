@@ -471,7 +471,9 @@ export function AdminComboListPage() {
                   const sold = Number(combo.sold_count) || 0;
                   const maxQty = combo.max_quantity ? Number(combo.max_quantity) : null;
                   const pctSold = maxQty ? Math.min(100, Math.round((sold / maxQty) * 100)) : 0;
-                  const imgSrc = combo.image_url ? resolveAssetUrl(combo.image_url) : null;
+                  // Combo chưa có ảnh riêng thì lấy ảnh món đầu tiên có ảnh
+                  const rawImg = combo.image_url || combo.items?.find((i) => i.product_image)?.product_image;
+                  const imgSrc = rawImg ? resolveAssetUrl(rawImg) : null;
 
                   return (
                     <tr

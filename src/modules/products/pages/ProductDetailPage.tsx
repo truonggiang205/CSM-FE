@@ -516,11 +516,24 @@ export function ProductDetailPage() {
               </div>
 
               {isFlashSaleActive && effectiveProduct?.flashSaleMeta && (
-                <div className="pt-3 border-t border-border/50 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-danger">
+                <div className="pt-3 border-t border-border/50 space-y-2" data-testid="flash-sale-progress">
+                  {/* Suất Giờ Vàng tính chung toàn chuỗi: chi nhánh hết hàng thì nói rõ, không để khách tưởng còn mua được */}
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-bold ${
+                      isOutOfStock ? "text-muted" : "text-danger"
+                    }`}
+                  >
                     <div className="flex items-center gap-1.5">
-                      <Flame className="w-4 h-4 text-danger animate-pulse" />
-                      <span>Đã bán: {effectiveProduct.flashSaleMeta.soldCount}/{effectiveProduct.flashSaleMeta.quantityLimit} suất</span>
+                      <Flame className={`w-4 h-4 ${isOutOfStock ? "" : "text-danger animate-pulse"}`} />
+                      <span>
+                        {isPaused
+                          ? "Tạm ngưng bán · toàn chuỗi đã bán"
+                          : isOutOfStock
+                            ? "Chi nhánh này tạm hết · toàn chuỗi đã bán"
+                            : "Đã bán"}
+                        : {effectiveProduct.flashSaleMeta.soldCount}/
+                        {effectiveProduct.flashSaleMeta.quantityLimit} suất
+                      </span>
                     </div>
                     {timeLeft && (
                       <div className="flex items-center gap-1 font-mono text-xs">
@@ -531,7 +544,9 @@ export function ProductDetailPage() {
                   </div>
                   <div className="w-full h-2 bg-danger-pastel/60 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-amber-500 to-danger rounded-full transition-all duration-300"
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isOutOfStock ? "bg-slate-300" : "bg-gradient-to-r from-amber-500 to-danger"
+                      }`}
                       style={{
                         width: `${Math.min(100, Math.max(5, Math.round(((effectiveProduct.flashSaleMeta.soldCount || 0) / (effectiveProduct.flashSaleMeta.quantityLimit || 1)) * 100)))}%`,
                       }}
