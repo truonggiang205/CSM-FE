@@ -20,7 +20,8 @@ const TOAST_STYLES: Record<
   },
 };
 
-export function GlobalToast() {
+/** `topClass`: trang cửa hàng đẩy thông báo xuống dưới header để không che giỏ hàng và tài khoản. */
+export function GlobalToast({ topClass = "top-5" }: { topClass?: string }) {
   const { toasts, dismissToast } = useToastStore();
   const reduced = Boolean(useReducedMotion());
 
@@ -28,7 +29,7 @@ export function GlobalToast() {
     <div
       aria-live="polite"
       aria-atomic="false"
-      className="fixed top-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+      className={`fixed ${topClass} right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none`}
     >
       <AnimatePresence initial={false}>
         {toasts.map((item) => {

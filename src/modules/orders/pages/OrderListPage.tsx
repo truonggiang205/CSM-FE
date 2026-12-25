@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Search,
   AlertCircle,
@@ -17,6 +18,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { useAuthStore } from "../../../store/useAuthStore";
+import { REFUND_REQUIRED_QUERY_KEY } from "../../../api/paymentApi";
 import { orderApi, Order, OrderStats, OrderStatus, Paginated, PaymentMethod } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { Branch } from "../../../types/branch";
@@ -26,6 +28,7 @@ import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Skeleton } from "../../../components/ui/Skeleton";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { RefundRequiredList } from "../components/RefundRequiredList";
 import { DeliveryProofDialog } from "../components/DeliveryProofDialog";
 import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { FilterSelect, FilterSelectOption } from "../../../components/ui/FilterSelect";
@@ -93,6 +96,7 @@ type QueryFilters = {
 
 function OrderListContent({ user }: { user: AuthUser }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isAdmin = user.role === "ADMIN";
@@ -230,6 +234,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
     });
     setActionConfirm(null);
     setProofDialog(null);
+    if (targetStatus === "CANCELLED") queryClient.invalidateQueries({ queryKey: REFUND_REQUIRED_QUERY_KEY });
     await fetchOrders();
   };
 
@@ -400,6 +405,10 @@ function OrderListContent({ user }: { user: AuthUser }) {
           </div>
         </Card>
       </div>
+
+      {canCancelPaid && (
+        <RefundRequiredList branchId={branchFilter === "ALL" ? undefined : branchFilter} branchNameOf={branchNameOf} />
+      )}
 
       {/* Bộ lọc trạng thái bên ngoài khung */}
       <div

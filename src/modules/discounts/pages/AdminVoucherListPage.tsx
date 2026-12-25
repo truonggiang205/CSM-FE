@@ -36,7 +36,7 @@ import { DateRangePicker } from "../../../components/ui/DateTimePicker";
 import { toast } from "../../../store/useToastStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { formatDateTimeVN } from "../../../lib/datetime";
-import { formatDailyWindow, formatVoucherScope } from "../../../lib/voucherConditions";
+import { formatDailyWindow, formatVoucherScope, getVoucherGroups, getVoucherKind, VOUCHER_GROUPS } from "../../../lib/voucherConditions";
 import { canTogglePromo, getPromoStatus, PromoStatus, PROMO_STATUS_META } from "../../../lib/promoStatus";
 
 type PendingAction = { kind: "toggle" | "delete"; voucher: VoucherItem } | null;
@@ -91,6 +91,7 @@ export function AdminVoucherListPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilterRaw] = useState<"ALL" | PromoStatus>("ALL");
   const [typeFilter, setTypeFilterRaw] = useState<string>("ALL");
+  const [groupFilter, setGroupFilter] = useState("ALL");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortByRaw] = useState<VoucherSort>("END_ASC");
@@ -212,7 +213,8 @@ export function AdminVoucherListPage() {
         !q || v.code.toLowerCase().includes(q) || (v.description || "").toLowerCase().includes(q);
       const matchesStatus = statusFilter === "ALL" || status === statusFilter;
       const matchesType = typeFilter === "ALL" || v.discount_type === typeFilter;
-      if (!matchesSearch || !matchesStatus || !matchesType) return false;
+      const matchesGroup = groupFilter === "ALL" || getVoucherGroups(v).some((g) => g.id === groupFilter);
+      if (!matchesSearch || !matchesStatus || !matchesType || !matchesGroup) return false;
 
       if (fromMs !== null || toMs !== null) {
         const sMs = new Date(v.start_date).getTime();
@@ -231,7 +233,19 @@ export function AdminVoucherListPage() {
       return new Date(a.voucher.end_date).getTime() - new Date(b.voucher.end_date).getTime();
     });
     return sorted;
-  }, [withStatus, searchQuery, statusFilter, typeFilter, dateFrom, dateTo, sortBy]);
+  }, [withStatus, searchQuery, statusFilter, typeFilter, groupFilter, dateFrom, dateTo, sortBy]);
+
+  // Loại mặt hàng lấy từ chính các voucher đang có, tên theo lúc tạo voucher
+  const groupOptions = useMemo<FilterSelectOption<string>[]>(() => {
+    const labels = new Map(vouchers.flatMap(getVoucherGroups).map((g) => [g.id, g.label]));
+    const fixed = Object.values(VOUCHER_GROUPS);
+    fixed.forEach((g) => labels.delete(g.id));
+    return [
+      { value: "ALL", label: "Mọi mặt hàng" },
+      ...fixed.map((g) => ({ value: g.id, label: g.label })),
+      ...[...labels].map(([value, label]) => ({ value, label })),
+    ];
+  }, [vouchers]);
 
   const totalPages = Math.max(1, Math.ceil(filteredVouchers.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -248,6 +262,7 @@ export function AdminVoucherListPage() {
   const hasFilters =
     Boolean(searchQuery.trim()) ||
     typeFilter !== "ALL" ||
+    groupFilter !== "ALL" ||
     statusFilter !== "ALL" ||
     Boolean(dateFrom) ||
     Boolean(dateTo) ||
@@ -256,6 +271,7 @@ export function AdminVoucherListPage() {
   const resetFilters = () => {
     setSearchQuery("");
     setTypeFilterRaw("ALL");
+    setGroupFilter("ALL");
     setStatusFilterRaw("ALL");
     setDateFrom("");
     setDateTo("");
@@ -420,6 +436,16 @@ export function AdminVoucherListPage() {
             ariaLabel="Lọc theo loại giảm"
           />
 
+          <FilterSelect
+            value={groupFilter}
+            options={groupOptions}
+            onChange={(v) => {
+              setGroupFilter(v);
+              setPage(1);
+            }}
+            ariaLabel="Lọc theo mặt hàng áp dụng"
+          />
+
           <DateRangePicker
             startDate={dateFrom}
             endDate={dateTo}
@@ -581,10 +607,10 @@ export function AdminVoucherListPage() {
                         </div>
                         <div className="text-xs text-muted">
                           {Number(voucher.min_order_value) > 0
-                            ? `Đơn từ ${formatCurrency(Number(voucher.min_order_value))}`
+                            ? `${getVoucherKind(voucher) === "ITEM" ? "Mua từ" : "Đơn từ"} ${formatCurrency(Number(voucher.min_order_value))}`
                             : "Mọi đơn"}
                         </div>
-                        {voucher.scope && voucher.scope !== "ALL" && (
+                        {getVoucherKind(voucher) !== "ORDER" && (
                           <div className="text-xs text-primary-dark truncate" title={formatVoucherScope(voucher, 100)}>
                             {formatVoucherScope(voucher, 1)}
                           </div>

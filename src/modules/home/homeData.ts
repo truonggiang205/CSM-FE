@@ -138,7 +138,7 @@ export const SPIN_PRIZES: SpinPrize[] = [
   {
     id: "prize-drink15",
     label: "Giảm 15% Nước",
-    subLabel: "Cho đơn từ 50.000₫",
+    subLabel: "Tối đa 20.000₫, đơn từ 50.000₫",
     icon: "🥤",
     color: "#E3F2FD",
     textColor: "#1565C0",

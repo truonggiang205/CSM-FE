@@ -99,18 +99,16 @@ export const productApi = {
     }
   },
 
+  /** Lỗi mạng thì ném lỗi, không trả [] để tránh xoá nhầm danh sách đang có trên máy */
   getMyWishlist: async (): Promise<string[]> => {
-    try {
-      const response = await apiClient.get<string[]>("/products/wishlist/my");
-      return Array.isArray(response.data) ? response.data : [];
-    } catch {
-      return [];
-    }
+    const response = await apiClient.get<string[]>("/products/wishlist/my");
+    return Array.isArray(response.data) ? response.data : [];
   },
 
-  toggleWishlist: async (productId: string): Promise<{ wishlisted: boolean; productId: string }> => {
+  setWishlisted: async (productId: string, wishlisted: boolean): Promise<{ wishlisted: boolean; productId: string }> => {
     const response = await apiClient.post<{ wishlisted: boolean; productId: string }>(
-      `/products/${productId}/wishlist`
+      `/products/${productId}/wishlist`,
+      { wishlisted }
     );
     return response.data;
   },

@@ -5,6 +5,8 @@ import { X, Star, ShoppingCart, Check, Plus, Minus, ArrowRight, ShieldCheck, Tru
 import { Product } from "../../../types/product";
 import { useCartStore } from "../../../store/useCartStore";
 import { useCartToastStore } from "../../../store/useCartToastStore";
+import { useProductRating } from "../../../hooks/useProductRatings";
+import { WishlistButton } from "./WishlistButton";
 import { useFlashSaleCountdown } from "../../../hooks/useFlashSaleCountdown";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
@@ -42,6 +44,7 @@ export function QuickViewModal({
   }, [isOpen, onClose]);
 
   // Hook phải được gọi trước mọi lệnh return sớm (rules-of-hooks)
+  const rating = useProductRating(product?.id);
   const { timeLeft, isExpired } = useFlashSaleCountdown(product?.flashSaleMeta?.endTime);
 
   if (!isOpen || !product) return null;
@@ -164,11 +167,11 @@ export function QuickViewModal({
 
               {/* Rating & SKU */}
               <div className="flex items-center gap-4 text-xs">
-                {typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0 && (
+                {rating && (
                   <div className="flex items-center gap-1 text-amber-500 font-bold">
                     <Star className="w-4 h-4 fill-current text-amber-400" />
-                    <span>{product.rating}</span>
-                    <span className="text-muted font-normal">({product.reviewsCount} đánh giá)</span>
+                    <span>{rating.average.toLocaleString("vi-VN")}</span>
+                    <span className="text-muted font-normal">({rating.count} đánh giá)</span>
                   </div>
                 )}
                 {product.sku && (
@@ -176,6 +179,7 @@ export function QuickViewModal({
                     SKU: {product.sku}
                   </span>
                 )}
+                <WishlistButton product={product} className="ml-auto" />
               </div>
 
               {/* Price Box */}

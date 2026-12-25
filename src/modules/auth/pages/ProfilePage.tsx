@@ -791,6 +791,7 @@ function ShortcutsCard({ isCustomer, inAdmin }: { isCustomer: boolean; inAdmin: 
         {isCustomer ? (
           <>
             <ShortcutLink to="/orders" emoji="📦" title="Đơn hàng của tôi" desc="Theo dõi trạng thái và lịch sử giao hàng" />
+            <ShortcutLink to="/wishlist" emoji="❤️" title="Sản phẩm yêu thích" desc="Xem lại những món bạn đã lưu" />
             <ShortcutLink to="/discounts" emoji="🎟️" title="Ưu đãi & voucher" desc="Săn mã giảm giá đang có hiệu lực" />
             <ShortcutLink to="/products" emoji="🛍️" title="Tiếp tục mua sắm" desc="Khám phá đồ tươi ngon & sản phẩm mới nhất" />
           </>
