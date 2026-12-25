@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ChevronDown,
+  Heart,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -75,6 +76,7 @@ export function AccountMenu({ user, onLogout }: AccountMenuProps) {
       : []),
     { to: "/profile", label: "Hồ sơ cá nhân", icon: UserRound },
     { to: "/orders", label: "Đơn hàng của tôi", icon: Package },
+    { to: "/wishlist", label: "Sản phẩm yêu thích", icon: Heart },
     { to: "/profile#doi-mat-khau", label: "Đổi mật khẩu", icon: KeyRound },
   ];
 

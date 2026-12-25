@@ -9,6 +9,8 @@ import { ProductImage } from "../../../components/ui/ProductImage";
 import { useCartStore } from "../../../store/useCartStore";
 import { useCartToastStore } from "../../../store/useCartToastStore";
 import { useTilt } from "../../../hooks/useTilt";
+import { useProductRating } from "../../../hooks/useProductRatings";
+import { WishlistButton } from "./WishlistButton";
 import { useFlashSaleCountdown } from "../../../hooks/useFlashSaleCountdown";
 
 interface ProductCardProps {
@@ -62,7 +64,7 @@ export function ProductCard({
   const displayImage = product.images && product.images[0];
 
   // Chỉ hiện sao khi sản phẩm có đánh giá thật (không tự sinh số giả)
-  const hasRating = typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0;
+  const rating = useProductRating(product.id);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -100,6 +102,7 @@ export function ProductCard({
             className="object-cover w-full h-full transition-transform duration-300 ease-out group-hover:scale-[1.04]"
             loading="lazy"
           />
+          <WishlistButton product={product} className="absolute top-2 right-2 z-10" />
           {hasDiscount && (
             <div className="absolute top-2 left-2 flex flex-col gap-1 items-start z-10 pointer-events-none">
               <span className="px-2 py-0.5 rounded-full bg-danger text-white text-[10px] font-black shadow-xs">
@@ -146,11 +149,11 @@ export function ProductCard({
               </h3>
             </Link>
 
-            {hasRating && (
+            {rating && (
               <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-500 font-bold">
                 <Star className="w-3.5 h-3.5 fill-current text-amber-400" />
-                <span>{product.rating}</span>
-                <span className="text-muted font-normal text-[11px]">({product.reviewsCount} đánh giá)</span>
+                <span>{rating.average.toLocaleString("vi-VN")}</span>
+                <span className="text-muted font-normal text-[11px]">({rating.count} đánh giá)</span>
               </div>
             )}
 
@@ -247,6 +250,8 @@ export function ProductCard({
           className="object-cover w-full h-full transition-transform duration-300 ease-out group-hover:scale-[1.04]"
           loading="lazy"
         />
+
+        <WishlistButton product={product} className="absolute top-2.5 right-2.5 z-20" />
 
         <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 items-start z-10 pointer-events-none">
           {hasDiscount && (
@@ -353,11 +358,11 @@ export function ProductCard({
           </h3>
         </Link>
 
-        {hasRating && (
+        {rating && (
           <div className="flex items-center gap-1 text-amber-500 font-semibold text-[11px] mt-1.5">
             <Star className="w-3 h-3 fill-current text-amber-400" />
-            <span>{product.rating}</span>
-            <span className="text-muted font-normal text-[10px]">({product.reviewsCount})</span>
+            <span>{rating.average.toLocaleString("vi-VN")}</span>
+            <span className="text-muted font-normal text-[10px]">({rating.count})</span>
           </div>
         )}
 

@@ -14,6 +14,12 @@ const ProductListPage = lazy(() =>
 const ProductDetailPage = lazy(() =>
   import("../modules/products/pages/ProductDetailPage").then((m) => ({ default: m.ProductDetailPage }))
 );
+const WishlistPage = lazy(() =>
+  import("../modules/products/pages/WishlistPage").then((m) => ({ default: m.WishlistPage }))
+);
+const AdminReviewsPage = lazy(() =>
+  import("../modules/reviews/pages/AdminReviewsPage").then((m) => ({ default: m.AdminReviewsPage }))
+);
 const CheckoutPage = lazy(() =>
   import("../modules/checkout/pages/CheckoutPage").then((m) => ({ default: m.CheckoutPage }))
 );
@@ -178,6 +184,10 @@ const router = createBrowserRouter([
         element: withSuspense(ProductDetailPage),
       },
       {
+        path: "wishlist",
+        element: withSuspense(WishlistPage),
+      },
+      {
         path: "deals",
         element: withSuspense(DealsPage),
       },
@@ -319,6 +329,10 @@ const router = createBrowserRouter([
               {
                 path: "products/:id/edit",
                 element: withSuspense(AdminProductFormPage),
+              },
+              {
+                path: "reviews",
+                element: withSuspense(AdminReviewsPage),
               },
               {
                 path: "branches",

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Outlet, NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useReducedMotion, motion, AnimatePresence } from "framer-motion";
 import {
+  Heart,
   ShoppingCart,
   Search,
   X,
@@ -26,8 +27,10 @@ import {
   Zap,
 } from "lucide-react";
 import { useCartStore } from "../store/useCartStore";
+import { useWishlistStore } from "../store/useWishlistStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { CartDrawer } from "../modules/cart/components/CartDrawer";
+import { GlobalToast } from "../components/ui/GlobalToast";
 import { CartToast } from "../components/ui/CartToast";
 import { Button } from "../components/ui/Button";
 import { BranchSelector } from "../components/branch/BranchSelector";
@@ -45,6 +48,11 @@ export default function PublicLayout() {
   // Giỏ hàng tự về giá gốc khi Flash Sale kết thúc
   useCartFlashSaleSync();
   const { user, isAuthenticated, logout } = useAuthStore();
+  const { productIds: wishlistIds, synced: isWishlistSynced, syncFromServer: syncWishlist } = useWishlistStore();
+  // Mỗi lần mở web: lấy danh sách yêu thích của tài khoản. Lỗi mạng thì giữ danh sách trên máy, lần mở sau thử lại
+  useEffect(() => {
+    if (isAuthenticated && !isWishlistSynced) syncWishlist().catch(() => undefined);
+  }, [isAuthenticated, isWishlistSynced, syncWishlist, user?.id]);
   const navigate = useNavigate();
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
@@ -236,6 +244,19 @@ export default function PublicLayout() {
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <BranchSelector />
 
+            <Link
+              to="/wishlist"
+              aria-label={`Sản phẩm yêu thích (${wishlistIds.length} món)`}
+              className="relative hidden sm:flex items-center justify-center w-10 h-10 rounded-2xl text-foreground hover:bg-primary-tint/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
+            >
+              <Heart className="w-5 h-5" aria-hidden="true" />
+              {wishlistIds.length > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] px-1.5 items-center justify-center rounded-full bg-rose-500 text-[11px] font-extrabold text-white shadow-sm ring-2 ring-surface">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </Link>
+
             {/* Nút mở giỏ hàng kèm hiệu ứng nảy badge */}
             <Button
               variant="ghost"
@@ -387,6 +408,21 @@ export default function PublicLayout() {
                 >
                   <Zap className="w-4 h-4 fill-current text-accent" />
                   Ưu Đãi
+                </NavLink>
+
+                <NavLink
+                  to="/wishlist"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                      isActive
+                        ? "bg-primary-tint text-primary-dark font-bold border border-primary/25"
+                        : "text-muted hover:bg-surface-soft hover:text-foreground"
+                    }`
+                  }
+                >
+                  <Heart className="w-4 h-4" />
+                  Sản phẩm yêu thích
                 </NavLink>
 
                 {isAuthenticated && (
@@ -735,6 +771,7 @@ export default function PublicLayout() {
       {/* Global Overlays */}
       <CartDrawer />
       <CartToast />
+      <GlobalToast topClass="top-20" />
     </div>
   );
 }

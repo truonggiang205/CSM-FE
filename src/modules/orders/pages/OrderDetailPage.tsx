@@ -17,6 +17,9 @@ import {
 import { orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { isPaidOrder } from "../utils/orderActions";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
+import { ReorderButton } from "../components/ReorderButton";
+import { OrderProductReviews } from "../../reviews/components/OrderProductReviews";
+import { StoreReply } from "../../reviews/components/StoreReply";
 import { DeliveryInfo } from "../components/DeliveryInfo";
 import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
@@ -291,15 +294,18 @@ export function OrderDetailPage() {
           </Link>
         </Button>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => fetchOrderDetail(true)}
-          className="text-xs font-semibold gap-1.5"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Làm mới trạng thái
-        </Button>
+        <div className="flex items-center gap-2">
+          {(order.status === "SHIPPED" || isCancelled) && <ReorderButton order={order} className="text-xs font-semibold" />}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchOrderDetail(true)}
+            className="text-xs font-semibold gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Làm mới trạng thái
+          </Button>
+        </div>
       </div>
 
       {/* Banner tự động kiểm tra kết quả thanh toán mô phỏng */}
@@ -521,6 +527,8 @@ export function OrderDetailPage() {
         )}
       </div>
 
+      {order.status === "SHIPPED" && <OrderProductReviews order={order} />}
+
       {/* Đánh giá đơn hàng (khi đã thanh toán hoặc đã giao) */}
       {isPaidOrder(order) && (
         <div className="bg-surface rounded-3xl border border-border p-6 shadow-card space-y-4">
@@ -540,6 +548,7 @@ export function OrderDetailPage() {
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-foreground italic">&ldquo;{existingReview.comment}&rdquo;</p>
+              <StoreReply text={existingReview.admin_reply} />
             </div>
           ) : (
             <form

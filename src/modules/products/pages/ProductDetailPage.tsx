@@ -33,6 +33,9 @@ import { useCartToastStore } from "../../../store/useCartToastStore";
 import { Button } from "../../../components/ui/Button";
 import { Badge } from "../../../components/ui/Badge";
 import { Skeleton } from "../../../components/ui/Skeleton";
+import { WishlistButton } from "../components/WishlistButton";
+import { ProductReviews } from "../../reviews/components/ProductReviews";
+import { useProductRating } from "../../../hooks/useProductRatings";
 import { ProductCard } from "../components/ProductCard";
 import { ProductImage } from "../../../components/ui/ProductImage";
 
@@ -146,6 +149,7 @@ export function ProductDetailPage() {
   }, [product, flashSaleItem, isFlashSaleActive, rawEndTimeStr]);
 
   const productId = product?.id;
+  const rating = useProductRating(productId);
   const {
     data: branchStocks = [],
     isLoading: isLoadingStocks,
@@ -455,13 +459,16 @@ export function ProductDetailPage() {
 
             {/* Rating & Stock Summary */}
             <div className="flex flex-wrap items-center gap-3 mb-6">
-              {typeof product.rating === "number" && (product.reviewsCount ?? 0) > 0 && (
+              {rating && (
                 <>
-                  <div className="flex items-center px-2.5 py-0.5 rounded-full bg-warning-pastel border border-warning/25 text-warning-dark text-xs font-bold">
+                  <a
+                    href="#danh-gia"
+                    className="flex items-center px-2.5 py-0.5 rounded-full bg-warning-pastel border border-warning/25 text-warning-dark text-xs font-bold hover:border-warning/60 transition-colors"
+                  >
                     <Star className="w-3.5 h-3.5 fill-current mr-1 text-amber-500" />
-                    <span>{product.rating}</span>
-                    <span className="text-muted font-normal ml-1">({product.reviewsCount} đánh giá)</span>
-                  </div>
+                    <span>{rating.average.toLocaleString("vi-VN")}</span>
+                    <span className="text-muted font-normal ml-1">({rating.count} đánh giá)</span>
+                  </a>
                   <span className="text-muted text-xs">&bull;</span>
                 </>
               )}
@@ -480,6 +487,7 @@ export function ProductDetailPage() {
                   Còn hàng ({availableQty} món sẵn sàng)
                 </Badge>
               )}
+              <WishlistButton product={product} withLabel className="ml-auto" />
             </div>
 
             {/* Price Box */}
@@ -869,6 +877,8 @@ export function ProductDetailPage() {
           </div>
         )}
       </div>
+
+      <ProductReviews key={product.id} product={product} />
 
       {/* ================= RELATED PRODUCTS ================= */}
       {relatedProducts.length > 0 && (

@@ -1,6 +1,7 @@
 import { Star, MessageSquareQuote } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { orderApi } from "../../../api/orderApi";
+import { StoreReply } from "../../reviews/components/StoreReply";
 import { UserAvatar } from "../../../components/ui/UserAvatar";
 
 export function TestimonialsSection() {
@@ -16,6 +17,7 @@ export function TestimonialsSection() {
     role: "Khách hàng đã mua hàng",
     rating: r.rating,
     comment: r.comment,
+    reply: r.admin_reply,
     date: new Date(r.created_at).toLocaleDateString("vi-VN"),
     purchasedItem: r.purchased_item || "Đơn hàng CSM",
   }));
@@ -57,6 +59,7 @@ export function TestimonialsSection() {
                 <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed italic">
                   &ldquo;{item.comment}&rdquo;
                 </p>
+                <StoreReply text={item.reply} />
               </div>
 
               {/* User profile & Item */}
