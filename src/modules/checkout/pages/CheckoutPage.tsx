@@ -22,14 +22,14 @@ import { useBranchStore } from "../../../store/useBranchStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 import { orderApi, PaymentMethod, CreateOrderPayload } from "../../../api/orderApi";
 import type { AppliedVoucher } from "../../../api/discountApi";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { VoucherModal } from "../../discounts/components/VoucherModal";
 import { Button } from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Input";
 import { Label } from "../../../components/ui/Label";
 import { ProductImage } from "../../../components/ui/ProductImage";
 import { useCartLimits } from "../../../hooks/useCartLimits";
-import { useStoreSettings } from "../../../hooks/useStoreSettings";
+import { STORE_SETTINGS_QUERY_KEY, useStoreSettings } from "../../../hooks/useStoreSettings";
 import { useCheckoutVouchers } from "../hooks/useCheckoutVouchers";
 import { MAX_VOUCHERS_PER_ORDER } from "../../../lib/voucherConditions";
 import { computeShippingFee } from "../../../api/settingsApi";
@@ -65,6 +65,9 @@ export function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [createdOrderId, setCreatedOrderId] = useState("");
+  // Tổng tiền server báo lại khi giá đã đổi; chỉ dùng cho đúng nội dung đơn đó, đổi giỏ hoặc voucher thì bỏ
+  const [confirmedTotal, setConfirmedTotal] = useState<{ fingerprint: string; total: number } | null>(null);
+  const queryClient = useQueryClient();
   // Mã chống đặt trùng: giữ nguyên khi khách bấm lại với cùng nội dung đơn, đổi nội dung thì sinh mã mới
   const checkoutAttempt = React.useRef<{ fingerprint: string; key: string } | null>(null);
 
@@ -97,7 +100,24 @@ export function CheckoutPage() {
   // Phí ship / mốc freeship lấy từ trang Cài đặt (server tính lại đúng công thức này)
   const shippingFee = computeShippingFee(rawTotal, storeSettings);
   const vouchers = useCheckoutVouchers(rawTotal, shippingFee, voucherItems);
-  const finalTotal = Math.max(0, rawTotal + shippingFee - vouchers.discount);
+  const orderPayload: CreateOrderPayload = {
+    branchId: selectedBranch?.id ?? "",
+    items: items
+      .filter((i) => i.itemType !== "COMBO")
+      .map((i) => ({ productId: i.product.id, quantity: i.quantity })),
+    combos: items.flatMap((i) => (i.itemType === "COMBO" && i.comboId ? [{ comboId: i.comboId, quantity: i.quantity }] : [])),
+    shippingAddress: shippingAddress.trim(),
+    recipientName: recipientName.trim(),
+    recipientPhone: normalizePhone(recipientPhone),
+    note: orderNotes.trim() || undefined,
+    paymentMethod,
+    voucherCodes: vouchers.applied.length > 0 ? vouchers.applied.map((v) => v.code) : undefined,
+  };
+  const orderFingerprint = JSON.stringify(orderPayload);
+  const finalTotal =
+    confirmedTotal?.fingerprint === orderFingerprint
+      ? confirmedTotal.total
+      : Math.max(0, rawTotal + shippingFee - vouchers.discount);
 
   const handleApplyVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,7 +175,7 @@ export function CheckoutPage() {
     setStep(2);
   };
 
-  // Hoàn tất đặt hàng qua Backend API (TUYỆT ĐỐI KHÔNG GỬI GIÁ)
+  // Hoàn tất đặt hàng qua Backend API (giá do server tính; tổng tiền gửi kèm chỉ để server báo lại khi giá đã đổi)
   const handleCompleteOrder = async () => {
     if (isSubmitting || vouchers.isOutdated || !selectedBranch) return;
 
@@ -163,38 +183,10 @@ export function CheckoutPage() {
     setIsSubmitting(true);
 
     try {
-
-      const regularItems = items
-        .filter((i) => i.itemType !== "COMBO")
-        .map((i) => ({
-          productId: i.product.id,
-          quantity: i.quantity,
-        }));
-
-      const comboItems = items
-        .filter((i) => i.itemType === "COMBO" && i.comboId)
-        .map((i) => ({
-          comboId: i.comboId!,
-          quantity: i.quantity,
-        }));
-
-      const orderPayload: CreateOrderPayload = {
-        branchId: selectedBranch.id,
-        items: regularItems,
-        combos: comboItems.length > 0 ? comboItems : undefined,
-        shippingAddress: shippingAddress.trim(),
-        recipientName: recipientName.trim(),
-        recipientPhone: normalizePhone(recipientPhone),
-        note: orderNotes.trim() || undefined,
-        paymentMethod,
-        voucherCodes: vouchers.applied.length > 0 ? vouchers.applied.map((v) => v.code) : undefined,
-      };
-
-      const fingerprint = JSON.stringify(orderPayload);
-      if (checkoutAttempt.current?.fingerprint !== fingerprint) {
-        checkoutAttempt.current = { fingerprint, key: newIdempotencyKey() };
+      if (checkoutAttempt.current?.fingerprint !== orderFingerprint) {
+        checkoutAttempt.current = { fingerprint: orderFingerprint, key: newIdempotencyKey() };
       }
-      const res = await orderApi.createOrder(orderPayload, checkoutAttempt.current.key);
+      const res = await orderApi.createOrder({ ...orderPayload, expectedTotal: finalTotal }, checkoutAttempt.current.key);
 
       // Xoá giỏ hàng CHỈ SAU KHI tạo đơn thành công
       clearCart();
@@ -221,6 +213,15 @@ export function CheckoutPage() {
       if (!err.response) {
         // Mất mạng hoặc hết giờ chờ: đơn có thể đã tạo, bấm lại sẽ dùng cùng mã nên không bị đặt hai lần
         setErrorMessage("Chưa nhận được phản hồi từ máy chủ. Bạn bấm \"Xác nhận đặt hàng\" lại nhé, đơn sẽ không bị tạo hai lần.");
+        return;
+      }
+
+      if (err.response.data?.code === "PRICE_CHANGED") {
+        setConfirmedTotal({ fingerprint: orderFingerprint, total: Number(err.response.data.totalAmount) });
+        for (const queryKey of [["cart-price"], ["combos", "public"], ["active-flash-sale"], ["flash-sale-quota"], STORE_SETTINGS_QUERY_KEY]) {
+          queryClient.invalidateQueries({ queryKey });
+        }
+        setErrorMessage(rawMsg);
         return;
       }
 
@@ -306,7 +307,7 @@ export function CheckoutPage() {
         <div className="p-4 rounded-2xl bg-danger-pastel border border-danger/25 text-danger-dark text-xs sm:text-sm flex items-start gap-3 shadow-sm">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-danger-dark" />
           <div className="flex-1">
-            <p className="font-semibold">Đã xảy ra lỗi khi tạo đơn hàng</p>
+            <p className="font-semibold">Chưa đặt được đơn hàng</p>
             <p className="mt-0.5">{errorMessage}</p>
           </div>
         </div>

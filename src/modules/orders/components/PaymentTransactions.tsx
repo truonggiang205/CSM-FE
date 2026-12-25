@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { paymentApi, PaymentStatus } from "../../../api/paymentApi";
+import { paymentApi, PaymentStatus, REFUND_REQUIRED_QUERY_KEY } from "../../../api/paymentApi";
 import { Button } from "../../../components/ui/Button";
 import { toast } from "../../../store/useToastStore";
 
@@ -39,6 +39,7 @@ export function PaymentTransactions({ orderId, orderStatus, canRefund }: Payment
       await paymentApi.confirmRefund(id);
       toast.success("Đã ghi nhận hoàn tiền cho khách");
       setConfirmingId(null);
+      queryClient.invalidateQueries({ queryKey: REFUND_REQUIRED_QUERY_KEY });
       await queryClient.invalidateQueries({ queryKey: ["order-payments", orderId] });
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };

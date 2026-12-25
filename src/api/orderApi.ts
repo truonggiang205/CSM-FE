@@ -83,6 +83,8 @@ export interface CreateOrderPayload {
   note?: string;
   paymentMethod: PaymentMethod;
   voucherCodes?: string[];
+  /** Tổng tiền khách đang thấy; BE trả 409 PRICE_CHANGED nếu tổng thật đã khác */
+  expectedTotal?: number;
 }
 
 export interface CreateOrderResponse {
