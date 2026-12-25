@@ -9,7 +9,16 @@ import { isOnlinePayment, isPaidOrder } from "../utils/orderActions";
  */
 type CustomerOrder = Pick<
   Order,
-  "status" | "payment_method" | "created_at" | "confirmed_at" | "paid_at" | "delivering_at" | "shipped_at" | "cancelled_at"
+  | "status"
+  | "payment_method"
+  | "created_at"
+  | "confirmed_at"
+  | "paid_at"
+  | "delivering_at"
+  | "shipped_at"
+  | "cancelled_at"
+  | "delivery_failed_count"
+  | "delivery_failure_reason"
 >;
 
 type StepState = "done" | "current" | "todo";
@@ -59,7 +68,13 @@ export function customerStatusLabel(order: Pick<Order, "status" | "payment_metho
 }
 
 /** Câu mô tả dễ hiểu cho trạng thái hiện tại. */
-export function customerStatusMessage(order: Pick<Order, "status" | "payment_method">): string {
+export function customerStatusMessage(
+  order: Pick<Order, "status" | "payment_method" | "delivery_failed_count" | "delivery_failure_reason">,
+): string {
+  if (order.delivery_failed_count && (order.status === "CONFIRMED" || order.status === "PAID")) {
+    const reason = order.delivery_failure_reason ? ` (${order.delivery_failure_reason})` : "";
+    return `Lần giao trước chưa thành công${reason}. Shop sẽ liên hệ với bạn để hẹn giao lại.`;
+  }
   switch (order.status) {
     case "PENDING":
       return isOnlinePayment(order.payment_method)

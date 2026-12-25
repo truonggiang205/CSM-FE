@@ -50,10 +50,31 @@ export interface Order {
   /** Ảnh minh chứng: đóng gói đủ hàng trước khi giao, và lúc giao xong (đường dẫn /uploads/proof-*) */
   packing_proof_urls?: string[];
   delivery_proof_urls?: string[];
+  /** Số lần giao không thành công; đơn giao hụt quay về CONFIRMED (COD) hoặc PAID để giao lại */
+  delivery_failed_count?: number;
+  /** Lý do lần giao hụt gần nhất, null sau khi bắt đầu giao lại */
+  delivery_failure_reason?: string | null;
   items: OrderItem[];
 }
 
 export type ProofStage = "PACKING" | "DELIVERY";
+
+export type DeliveryFailureReason = "UNREACHABLE" | "REFUSED" | "WRONG_ADDRESS" | "RESCHEDULED" | "OTHER";
+
+/** Một dòng lịch sử xử lý đơn (GET /orders/:id/activities), chỉ cửa hàng xem được */
+export interface OrderActivity {
+  id: string;
+  action: "STATUS_CHANGED" | "PROOF_UPLOADED" | "DELIVERY_FAILED";
+  from_status?: OrderStatus | null;
+  to_status?: OrderStatus | null;
+  /** SYSTEM = cổng thanh toán báo về hoặc job tự huỷ đơn quá hạn */
+  actor_role: string;
+  actor_name?: string | null;
+  actor_email?: string | null;
+  reason?: string | null;
+  photo_urls?: string[] | null;
+  created_at: string;
+}
 
 export interface Paginated<T> {
   items: T[];
@@ -193,6 +214,8 @@ export function mapBackendOrderToFrontend(raw: any): Order {
     cancelled_at: raw.cancelled_at ?? raw.cancelledAt ?? null,
     packing_proof_urls: Array.isArray(raw.packing_proof_urls) ? raw.packing_proof_urls : [],
     delivery_proof_urls: Array.isArray(raw.delivery_proof_urls) ? raw.delivery_proof_urls : [],
+    delivery_failed_count: Number(raw.delivery_failed_count) || 0,
+    delivery_failure_reason: raw.delivery_failure_reason ?? null,
     items: Array.isArray(raw.items) ? raw.items.map(mapBackendOrderItemToFrontend) : [],
   };
 }
@@ -279,8 +302,22 @@ export const orderApi = {
     return mapBackendOrderToFrontend(res.data);
   },
 
+  /** Khách không nhận được hàng: đơn đang giao quay về chờ giao để giao lại hoặc huỷ */
+  reportDeliveryFailure: async (id: string, reason: DeliveryFailureReason, note?: string): Promise<Order> => {
+    const res = await apiClient.post<any>(`/orders/${id}/delivery-failure`, { reason, ...(note ? { note } : {}) });
+    return mapBackendOrderToFrontend(res.data);
+  },
+
+  getOrderActivities: async (id: string): Promise<OrderActivity[]> => {
+    const res = await apiClient.get<OrderActivity[]>(`/orders/${id}/activities`);
+    return Array.isArray(res.data) ? res.data : [];
+  },
+
   createPayment: async (payload: CreatePaymentPayload): Promise<CreatePaymentResponse> => {
-    const res = await apiClient.post<CreatePaymentResponse>("/payments/create", payload);
+    const res = await apiClient.post<CreatePaymentResponse>("/payments/create", payload, {
+      // Cổng thanh toán có thể phản hồi chậm hơn 10 giây mặc định
+      timeout: 30000,
+    });
     return res.data;
   },
 

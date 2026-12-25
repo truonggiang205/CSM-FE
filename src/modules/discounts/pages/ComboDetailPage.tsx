@@ -167,6 +167,9 @@ export function ComboDetailPage() {
     endMs: toMs(combo.end_date),
     exhausted: isSoldOut,
   });
+  // Suất ưu đãi tính chung toàn chuỗi, nên còn suất chưa chắc chi nhánh đang chọn đã đủ hàng
+  const isOutAtBranch = status === "ACTIVE" && isOutOfStock;
+  const totalUnits = resolvedItems.reduce((sum, i) => sum + i.requiredQty, 0);
   const canBuy = status === "ACTIVE" && !isOutOfStock && maxComboStock > 0;
   const safeQuantity = Math.min(quantity, Math.max(1, maxComboStock));
   const branchName = selectedBranch?.name || "chi nhánh này";
@@ -263,7 +266,7 @@ export function ComboDetailPage() {
               loading="eager"
             />
           ) : (
-            <div className="grid grid-cols-2 auto-rows-fr gap-2 p-3 h-full">
+            <div className="grid grid-cols-2 auto-rows-fr gap-2 p-3 h-full" data-testid="combo-collage">
               {resolvedItems.slice(0, 4).map((item, idx, shown) => (
                 <div
                   key={item.product_id}
@@ -308,11 +311,17 @@ export function ComboDetailPage() {
                     {formatCurrency(originalTotal)}
                   </span>
                   <span className="text-sm font-bold text-primary-dark">
-                    Tiết kiệm {formatCurrency(savings)}
+                    Tiết kiệm {formatCurrency(savings)} so với giá niêm yết
                   </span>
                 </>
               )}
             </div>
+
+            {isOutAtBranch && (
+              <Badge variant="destructive" className="font-bold" data-testid="combo-out-at-branch">
+                Tạm hết tại {branchName}
+              </Badge>
+            )}
 
             {totalQuota > 0 && (
               <div className="space-y-1.5">
@@ -320,13 +329,19 @@ export function ComboDetailPage() {
                   <span className="text-muted">
                     Đã bán {soldCount} / {totalQuota} suất
                   </span>
-                  <span className={isSoldOut ? "text-danger-dark" : "text-primary-dark"}>
-                    {isSoldOut ? "Đã hết suất" : `Còn ${remainingQuota} suất`}
+                  <span
+                    className={isSoldOut ? "text-danger-dark" : isOutAtBranch ? "text-muted" : "text-primary-dark"}
+                  >
+                    {isSoldOut
+                      ? "Đã hết suất"
+                      : `Còn ${remainingQuota} suất${isOutAtBranch ? " trên toàn chuỗi" : ""}`}
                   </span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface border border-border/60 overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${isSoldOut ? "bg-danger" : "bg-primary"}`}
+                    className={`h-full rounded-full ${
+                      isSoldOut ? "bg-danger" : isOutAtBranch ? "bg-slate-300" : "bg-primary"
+                    }`}
                     style={{ width: `${Math.round((soldCount / totalQuota) * 100)}%` }}
                   />
                 </div>
@@ -343,7 +358,8 @@ export function ComboDetailPage() {
 
           <div>
             <h2 className="text-sm font-bold text-foreground mb-2">
-              Combo gồm {resolvedItems.reduce((sum, i) => sum + i.requiredQty, 0)} sản phẩm
+              Combo gồm {resolvedItems.length} món
+              {totalUnits > resolvedItems.length && `, tổng ${totalUnits} sản phẩm`}
             </h2>
             <ul className="divide-y divide-border/60 border border-border/80 rounded-2xl overflow-hidden">
               {resolvedItems.map((item) => (

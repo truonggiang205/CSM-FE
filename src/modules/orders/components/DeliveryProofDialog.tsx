@@ -3,7 +3,9 @@ import { Camera, ImagePlus, PackageCheck, RefreshCw, Truck, X } from "lucide-rea
 import { orderApi, Order, ProofStage } from "../../../api/orderApi";
 import { Button } from "../../../components/ui/Button";
 import { compressImage } from "../../../lib/compressImage";
+import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { needsCodCollection } from "../utils/orderActions";
+import { findChangedOrder, orderErrorText } from "../utils/orderSync";
 
 const MAX_FILES = 3;
 const MAX_SIZE = 2 * 1024 * 1024;
@@ -15,19 +17,44 @@ interface DeliveryProofDialogProps {
   target: "DELIVERING" | "SHIPPED";
   onClose: () => void;
   onDone: (updated: Order) => void | Promise<void>;
+  /** Đơn đã bị người khác đổi trạng thái: trang cha đóng hộp thoại và cập nhật theo đơn mới nhất */
+  onStale: (latest: Order) => void;
 }
 
 /**
  * Hộp thoại bắt buộc ảnh minh chứng trước khi chuyển trạng thái giao hàng.
  * Tải ảnh lên trước (POST /orders/:id/proof), thành công rồi mới đổi trạng thái.
  */
-export function DeliveryProofDialog({ order, target, onClose, onDone }: DeliveryProofDialogProps) {
+export function DeliveryProofDialog({ order, target, onClose, onDone, onStale }: DeliveryProofDialogProps) {
   const stage: ProofStage = target === "DELIVERING" ? "PACKING" : "DELIVERY";
   const [files, setFiles] = useState<File[]>([]);
+  // Ảnh của bước này đã nằm trên máy chủ (lần trước tải xong nhưng chưa đổi được trạng thái), không bắt chụp lại
+  const [savedUrls, setSavedUrls] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+
+  // Màn hình có thể đang giữ dữ liệu cũ: lấy đơn mới nhất khi mở hộp thoại
+  const onStaleRef = useRef(onStale);
+  useEffect(() => {
+    onStaleRef.current = onStale;
+  }, [onStale]);
+  useEffect(() => {
+    let active = true;
+    orderApi
+      .getOrderById(order.id)
+      .then((latest) => {
+        if (!active) return;
+        if (latest.status !== order.status) onStaleRef.current(latest);
+        else setSavedUrls((stage === "PACKING" ? latest.packing_proof_urls : latest.delivery_proof_urls) ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [order.id, order.status, stage]);
 
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
@@ -76,19 +103,25 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
   };
 
   const submit = async () => {
-    if (files.length === 0) {
+    if (files.length === 0 && savedUrls.length === 0) {
       setError("Vui lòng chọn ít nhất 1 ảnh minh chứng.");
       return;
     }
     setSubmitting(true);
     setError("");
     try {
-      await orderApi.uploadDeliveryProof(order.id, stage, files);
+      if (files.length > 0) {
+        const uploaded = await orderApi.uploadDeliveryProof(order.id, stage, files);
+        // Bước đổi trạng thái bên dưới có lỗi thì lần bấm sau dùng lại ảnh này
+        setSavedUrls((stage === "PACKING" ? uploaded.packing_proof_urls : uploaded.delivery_proof_urls) ?? []);
+        setFiles([]);
+      }
       const updated = await orderApi.updateOrderStatus(order.id, target);
       await onDone(updated);
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || "Không thể cập nhật đơn hàng.";
-      setError(typeof msg === "string" ? msg : JSON.stringify(msg));
+    } catch (err) {
+      const latest = await findChangedOrder(order);
+      if (latest) onStale(latest);
+      else setError(orderErrorText(err, "Không thể cập nhật đơn hàng."));
     } finally {
       setSubmitting(false);
     }
@@ -127,6 +160,13 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
         )}
 
         <div className="grid grid-cols-3 gap-2">
+          {files.length === 0 &&
+            savedUrls.map((url, idx) => (
+              <div key={url} className="relative aspect-square rounded-xl overflow-hidden border border-success/40 bg-surface-soft">
+                <img src={resolveAssetUrl(url)} alt={`Ảnh đã tải lên ${idx + 1}`} className="w-full h-full object-cover" />
+                <span className="absolute inset-x-0 bottom-0 bg-black/60 text-white text-[11px] text-center py-0.5">Đã tải lên</span>
+              </div>
+            ))}
           {previews.map((src, idx) => (
             <div key={src} className="relative aspect-square rounded-xl overflow-hidden border border-border bg-surface-soft">
               <img src={src} alt={`Ảnh minh chứng ${idx + 1}`} className="w-full h-full object-cover" />
@@ -144,18 +184,27 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           {files.length < MAX_FILES && (
             <button
               type="button"
+              onClick={() => cameraRef.current?.click()}
+              disabled={submitting || preparing}
+              className="hidden [@media(pointer:coarse)]:flex aspect-square rounded-xl border-2 border-dashed border-border text-muted flex-col items-center justify-center gap-1 text-xs font-semibold"
+            >
+              <Camera className="w-5 h-5" />
+              Chụp ảnh
+            </button>
+          )}
+          {files.length < MAX_FILES && (
+            <button
+              type="button"
               onClick={() => inputRef.current?.click()}
               disabled={submitting || preparing}
               className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary hover:bg-primary-tint/40 text-muted hover:text-primary-dark flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors"
             >
               {preparing ? (
                 <RefreshCw className="w-5 h-5 animate-spin" />
-              ) : files.length === 0 ? (
-                <Camera className="w-5 h-5" />
               ) : (
                 <ImagePlus className="w-5 h-5" />
               )}
-              {preparing ? "Đang xử lý ảnh" : files.length === 0 ? "Chụp / chọn ảnh" : "Thêm ảnh"}
+              {preparing ? "Đang xử lý ảnh" : files.length > 0 ? "Thêm ảnh" : savedUrls.length > 0 ? "Chọn ảnh khác" : "Chọn ảnh"}
             </button>
           )}
         </div>
@@ -163,10 +212,23 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           ref={inputRef}
           type="file"
           accept={ACCEPT}
-          capture="environment"
           multiple
           className="hidden"
           data-testid="proof-file-input"
+          onChange={(e) => {
+            addFiles(Array.from(e.target.files || []));
+            e.target.value = "";
+          }}
+        />
+
+        {/* Trên điện thoại, capture mở thẳng camera nên tách riêng khỏi ô chọn ảnh có sẵn */}
+        <input
+          ref={cameraRef}
+          type="file"
+          accept={ACCEPT}
+          capture="environment"
+          className="hidden"
+          data-testid="proof-camera-input"
           onChange={(e) => {
             addFiles(Array.from(e.target.files || []));
             e.target.value = "";
@@ -182,7 +244,7 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           <Button
             size="sm"
             onClick={submit}
-            disabled={submitting || preparing || files.length === 0}
+            disabled={submitting || preparing || (files.length === 0 && savedUrls.length === 0)}
             className="rounded-xl text-xs font-semibold gap-1.5"
           >
             {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Icon className="w-3.5 h-3.5" />}
