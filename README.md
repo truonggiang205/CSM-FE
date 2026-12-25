@@ -30,7 +30,7 @@ Backend (NestJS microservices) nằm ở repo **[CSM-BE](https://github.com/truo
 - Danh sách và chi tiết sản phẩm (mô tả, bảo quản, thông tin chi tiết), tìm kiếm, lọc theo danh mục, sản phẩm yêu thích.
 - **Chọn chi nhánh** gần nhất theo vị trí, xem còn hàng hay hết hàng tại chi nhánh đã chọn.
 - Ưu đãi: **Giờ Vàng (Flash Sale)** có đồng hồ đếm ngược, **combo**, **voucher**, vòng quay may mắn.
-- Giỏ hàng có mốc freeship, kiểm tra giới hạn mua, đồng bộ giá Flash Sale; thanh toán **COD / MoMo / ATM** (cổng online mô phỏng).
+- Giỏ hàng có mốc freeship, kiểm tra giới hạn mua, đồng bộ giá Flash Sale; thanh toán **COD / MoMo / ATM** (VNPay và MoMo sandbox, chưa cấu hình thì dùng trang mô phỏng).
 - Đăng ký có **xác thực email bằng mã OTP**, đăng nhập, quên mật khẩu, hồ sơ cá nhân và ảnh đại diện.
 - Theo dõi đơn hàng của mình, huỷ đơn chưa thanh toán, đánh giá đơn đã giao.
 

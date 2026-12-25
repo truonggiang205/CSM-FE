@@ -280,7 +280,10 @@ export const orderApi = {
   },
 
   createPayment: async (payload: CreatePaymentPayload): Promise<CreatePaymentResponse> => {
-    const res = await apiClient.post<CreatePaymentResponse>("/payments/create", payload);
+    const res = await apiClient.post<CreatePaymentResponse>("/payments/create", payload, {
+      // Cổng thanh toán có thể phản hồi chậm hơn 10 giây mặc định
+      timeout: 30000,
+    });
     return res.data;
   },
 
