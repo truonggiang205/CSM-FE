@@ -209,21 +209,27 @@ export function QuickViewModal({
 
                 {isFlashSaleActive && product.flashSaleMeta && (
                   <div className="pt-2 border-t border-border/50 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-bold text-danger">
+                    <div
+                      className={`flex items-center justify-between text-xs font-bold ${
+                        isOutOfStock ? "text-muted" : "text-danger"
+                      }`}
+                    >
                       <span className="flex items-center gap-1">
-                        <Flame className="w-3.5 h-3.5 animate-pulse" />
-                        <span>Đã bán: {product.flashSaleMeta.soldCount}/{product.flashSaleMeta.quantityLimit} suất</span>
+                        <Flame className={`w-3.5 h-3.5 ${isOutOfStock ? "" : "animate-pulse"}`} />
+                        <span>{isOutOfStock ? "Toàn chuỗi đã bán" : "Đã bán"}: {product.flashSaleMeta.soldCount}/{product.flashSaleMeta.quantityLimit} suất</span>
                       </span>
                       {timeLeft && (
-                        <span className="font-mono text-[11px] text-danger flex items-center gap-1 font-bold">
-                          <Clock className="w-3 h-3 text-danger" />
+                        <span className="font-mono text-[11px] flex items-center gap-1 font-bold">
+                          <Clock className="w-3 h-3" />
                           <span>{timeLeft}</span>
                         </span>
                       )}
                     </div>
                     <div className="w-full h-2 bg-danger-pastel/60 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-amber-500 to-danger rounded-full transition-all duration-300"
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          isOutOfStock ? "bg-slate-300" : "bg-gradient-to-r from-amber-500 to-danger"
+                        }`}
                         style={{
                           width: `${Math.min(100, Math.max(6, Math.round(((product.flashSaleMeta.soldCount || 0) / (product.flashSaleMeta.quantityLimit || 1)) * 100)))}%`,
                         }}
