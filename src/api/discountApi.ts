@@ -57,11 +57,11 @@ export interface ValidateVoucherResponse {
 
 export interface CreateVoucherPayload {
   code: string;
-  description?: string;
+  description?: string | null;
   discount_type: "FIXED_AMOUNT" | "PERCENTAGE";
   discount_value: number;
   min_order_value?: number;
-  max_discount_amount?: number;
+  max_discount_amount?: number | null;
   usage_limit?: number;
   max_usage_per_user?: number;
   is_freeship?: boolean;

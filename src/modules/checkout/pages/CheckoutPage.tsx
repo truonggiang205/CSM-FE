@@ -39,6 +39,13 @@ import { isValidPhone, normalizePhone } from "../../../lib/phone";
 const newIdempotencyKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 
+interface AppliedVoucher {
+  code: string;
+  discount: number;
+  /** Giỏ hàng và phí ship lúc server tính mức giảm này */
+  contextKey: string;
+}
+
 export function CheckoutPage() {
   const { items, clearCart } = useCartStore();
   // Tổng tiền tính giống server: phần vượt suất Giờ Vàng tính giá gốc
@@ -57,10 +64,10 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
 
   // Voucher state
-  const [voucherCode, setVoucherCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState(0);
+  const [voucherInput, setVoucherInput] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState<AppliedVoucher | null>(null);
+  const appliedDiscount = appliedVoucher?.discount ?? 0;
   const [voucherError, setVoucherError] = useState("");
-  const [voucherSuccess, setVoucherSuccess] = useState("");
   const [isValidatingVoucher, setIsValidatingVoucher] = useState(false);
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
 
@@ -100,50 +107,57 @@ export function CheckoutPage() {
   const shippingFee = computeShippingFee(rawTotal, storeSettings);
   const finalTotal = Math.max(0, rawTotal + shippingFee - appliedDiscount);
 
-  // Tự động hủy voucher nếu giỏ hàng trống hoặc nếu đơn đạt freeship tự động
-  React.useEffect(() => {
-    if (appliedDiscount > 0 && rawTotal === 0) {
-      setAppliedDiscount(0);
-      setVoucherSuccess("");
-    }
-    // Tự động gỡ mã freeship nếu đơn hàng đạt mức freeship tự động (shippingFee === 0)
-    if (
-      voucherCode &&
-      (voucherCode.toUpperCase().includes("FREESHIP") || voucherCode.toUpperCase().includes("SHIP")) &&
-      shippingFee === 0 &&
-      appliedDiscount > 0
-    ) {
-      setAppliedDiscount(0);
-      setVoucherCode("");
-      setVoucherSuccess("");
-      setVoucherError(
-        "Đơn hàng từ 150.000đ đã được miễn phí vận chuyển tự động. Mã Freeship đã được gỡ bỏ."
-      );
-    }
-  }, [rawTotal, appliedDiscount, shippingFee, voucherCode]);
+  // Mức giảm chỉ đúng với giỏ hàng lúc kiểm tra. Khách đổi số lượng trong ngăn giỏ hàng, Giờ Vàng hết suất
+  // hay phí ship đổi thì khoá này đổi theo và mã được kiểm tra lại
+  const voucherContextKey = JSON.stringify([rawTotal, shippingFee, voucherItems]);
+  const isVoucherOutdated = appliedVoucher !== null && appliedVoucher.contextKey !== voucherContextKey;
 
-  // Xác thực và áp dụng voucher qua API Backend
+  const checkVoucher = async (code: string): Promise<AppliedVoucher> => {
+    const res = await discountApi.validateVoucher(code, rawTotal, user?.id, shippingFee, voucherItems);
+    if (!(res.discountAmount > 0)) throw new Error(`Mã ${code} không giảm được cho đơn hàng này.`);
+    return { code, discount: res.discountAmount, contextKey: voucherContextKey };
+  };
+
+  const readVoucherError = (err: any): string => {
+    const msg = err.response?.data?.message || err.message || "Mã giảm giá không hợp lệ hoặc chưa đủ điều kiện";
+    return Array.isArray(msg) ? msg.join(", ") : msg;
+  };
+
+  React.useEffect(() => {
+    if (!appliedVoucher || !isVoucherOutdated) return;
+    let cancelled = false;
+    const { code } = appliedVoucher;
+    // Chờ khách bấm xong nút tăng/giảm số lượng rồi mới hỏi server
+    const timer = setTimeout(async () => {
+      try {
+        const checked = await checkVoucher(code);
+        if (!cancelled) setAppliedVoucher(checked);
+      } catch (err) {
+        if (cancelled) return;
+        setAppliedVoucher(null);
+        setVoucherError(`Đã gỡ mã ${code}: ${readVoucherError(err)}`);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedVoucher, voucherContextKey]);
+
+  // Xác thực và áp dụng voucher qua API Backend. Mã mới không dùng được thì giữ nguyên mã đang áp dụng
   const handleValidateAndApplyVoucher = async (code: string): Promise<boolean> => {
     setVoucherError("");
-    setVoucherSuccess("");
-
     const normalizedCode = code.trim().toUpperCase();
     if (!normalizedCode) return false;
 
     try {
       setIsValidatingVoucher(true);
-      const res = await discountApi.validateVoucher(normalizedCode, rawTotal, user?.id, shippingFee, voucherItems);
-      if (res && (res.valid || (res as any).isValid)) {
-        setVoucherCode(normalizedCode);
-        setAppliedDiscount(res.discountAmount);
-        setVoucherSuccess(`Đã áp dụng mã ${normalizedCode}: Giảm ${formatCurrency(res.discountAmount)}!`);
-        return true;
-      }
-      return false;
-    } catch (err: any) {
-      setAppliedDiscount(0);
-      const msg = err.response?.data?.message || err.message || "Mã giảm giá không hợp lệ hoặc chưa đủ điều kiện";
-      setVoucherError(Array.isArray(msg) ? msg.join(", ") : msg);
+      setAppliedVoucher(await checkVoucher(normalizedCode));
+      setVoucherInput("");
+      return true;
+    } catch (err) {
+      setVoucherError(readVoucherError(err));
       throw err;
     } finally {
       setIsValidatingVoucher(false);
@@ -153,18 +167,16 @@ export function CheckoutPage() {
   // Áp dụng voucher khi submit form input
   const handleApplyVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!voucherCode.trim()) return;
+    if (!voucherInput.trim()) return;
     try {
-      await handleValidateAndApplyVoucher(voucherCode);
+      await handleValidateAndApplyVoucher(voucherInput);
     } catch {
       // lỗi đã được set vào voucherError
     }
   };
 
   const handleRemoveVoucher = () => {
-    setAppliedDiscount(0);
-    setVoucherCode("");
-    setVoucherSuccess("");
+    setAppliedVoucher(null);
     setVoucherError("");
   };
 
@@ -219,7 +231,7 @@ export function CheckoutPage() {
 
   // Hoàn tất đặt hàng qua Backend API (TUYỆT ĐỐI KHÔNG GỬI GIÁ)
   const handleCompleteOrder = async () => {
-    if (isSubmitting || !selectedBranch) return;
+    if (isSubmitting || isVoucherOutdated || !selectedBranch) return;
 
     setErrorMessage("");
     setIsSubmitting(true);
@@ -249,7 +261,7 @@ export function CheckoutPage() {
         recipientPhone: normalizePhone(recipientPhone),
         note: orderNotes.trim() || undefined,
         paymentMethod,
-        voucherCode: appliedDiscount > 0 ? voucherCode.trim().toUpperCase() : undefined,
+        voucherCode: appliedVoucher?.code,
       };
 
       const fingerprint = JSON.stringify(orderPayload);
@@ -484,14 +496,14 @@ export function CheckoutPage() {
               discount={appliedDiscount}
               finalTotal={finalTotal}
               format={formatCurrency}
-              voucherCode={voucherCode}
-              setVoucherCode={setVoucherCode}
+              appliedVoucherCode={appliedVoucher?.code}
+              voucherInput={voucherInput}
+              setVoucherInput={setVoucherInput}
               onApplyVoucher={handleApplyVoucher}
               onRemoveVoucher={handleRemoveVoucher}
               onOpenVoucherModal={() => setIsVoucherModalOpen(true)}
               isValidatingVoucher={isValidatingVoucher}
               voucherError={voucherError}
-              voucherSuccess={voucherSuccess}
             />
           </div>
         </div>
@@ -605,7 +617,7 @@ export function CheckoutPage() {
                 Quay lại
               </Button>
               <Button
-                disabled={isSubmitting}
+                disabled={isSubmitting || isVoucherOutdated}
                 onClick={handleCompleteOrder}
                 className="flex-1 rounded-2xl h-11 text-xs sm:text-sm font-bold shadow-sm"
               >
@@ -633,14 +645,14 @@ export function CheckoutPage() {
               discount={appliedDiscount}
               finalTotal={finalTotal}
               format={formatCurrency}
-              voucherCode={voucherCode}
-              setVoucherCode={setVoucherCode}
+              appliedVoucherCode={appliedVoucher?.code}
+              voucherInput={voucherInput}
+              setVoucherInput={setVoucherInput}
               onApplyVoucher={handleApplyVoucher}
               onRemoveVoucher={handleRemoveVoucher}
               onOpenVoucherModal={() => setIsVoucherModalOpen(true)}
               isValidatingVoucher={isValidatingVoucher}
               voucherError={voucherError}
-              voucherSuccess={voucherSuccess}
             />
           </div>
         </div>
@@ -683,7 +695,7 @@ export function CheckoutPage() {
         orderValue={rawTotal}
         items={voucherItems}
         shippingFee={shippingFee}
-        currentVoucherCode={voucherCode}
+        currentVoucherCode={appliedVoucher?.code}
         onSelectVoucher={handleValidateAndApplyVoucher}
       />
     </div>
@@ -697,14 +709,14 @@ interface OrderSummaryBoxProps {
   discount: number;
   finalTotal: number;
   format: (amount: number) => string;
-  voucherCode: string;
-  setVoucherCode: (val: string) => void;
+  appliedVoucherCode?: string;
+  voucherInput: string;
+  setVoucherInput: (val: string) => void;
   onApplyVoucher: (e: React.FormEvent) => void;
   onRemoveVoucher?: () => void;
   onOpenVoucherModal: () => void;
   isValidatingVoucher?: boolean;
   voucherError: string;
-  voucherSuccess: string;
 }
 
 function OrderSummaryBox({
@@ -714,14 +726,14 @@ function OrderSummaryBox({
   discount,
   finalTotal,
   format,
-  voucherCode,
-  setVoucherCode,
+  appliedVoucherCode,
+  voucherInput,
+  setVoucherInput,
   onApplyVoucher,
   onRemoveVoucher,
   onOpenVoucherModal,
   isValidatingVoucher,
   voucherError,
-  voucherSuccess,
 }: OrderSummaryBoxProps) {
   const { limits } = useCartLimits();
   return (
@@ -798,7 +810,7 @@ function OrderSummaryBox({
               <p className="text-xs font-bold text-foreground group-hover:text-primary transition-colors flex items-center gap-1.5">
                 {discount > 0 ? (
                   <>
-                    <span className="font-mono text-emerald-600">{voucherCode}</span>
+                    <span className="font-mono text-emerald-600">{appliedVoucherCode}</span>
                     <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded-md">
                       Đã áp dụng
                     </span>
@@ -826,7 +838,7 @@ function OrderSummaryBox({
           <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-surface-soft border border-border/80 text-xs">
             <div className="flex items-center gap-1.5 text-emerald-600 font-semibold truncate">
               <Check className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{voucherSuccess || `Đã áp dụng: Giảm ${format(discount)}`}</span>
+              <span className="truncate">Đã áp dụng mã {appliedVoucherCode}: Giảm {format(discount)}</span>
             </div>
             <button
               type="button"
@@ -843,8 +855,8 @@ function OrderSummaryBox({
                 <Tag className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <Input
                   placeholder="Hoặc nhập mã (CSM20K)..."
-                  value={voucherCode}
-                  onChange={(e) => setVoucherCode(e.target.value)}
+                  value={voucherInput}
+                  onChange={(e) => setVoucherInput(e.target.value)}
                   disabled={isValidatingVoucher}
                   className="pl-8 text-xs rounded-xl bg-surface-soft uppercase font-mono"
                 />
@@ -853,7 +865,7 @@ function OrderSummaryBox({
                 type="submit"
                 variant="outline"
                 size="sm"
-                disabled={isValidatingVoucher || !voucherCode.trim()}
+                disabled={isValidatingVoucher || !voucherInput.trim()}
                 className="rounded-xl text-xs font-semibold px-3 shrink-0 cursor-pointer"
               >
                 {isValidatingVoucher ? "Kiểm tra..." : "Áp dụng"}

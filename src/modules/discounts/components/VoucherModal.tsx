@@ -49,7 +49,8 @@ export function VoucherModal({
     queryKey: ["available-vouchers", user?.id],
     queryFn: () => discountApi.getAvailableVouchers(user?.id),
     enabled: isOpen,
-    staleTime: 30000,
+    // Mở lại là hỏi server: khách vừa đặt đơn xong thì mã đã dùng phải biến mất
+    staleTime: 0,
   });
 
   if (!isOpen) return null;
@@ -207,11 +208,7 @@ export function VoucherModal({
             vouchers.map((v) => {
               const isFixed = v.discount_type === "FIXED_AMOUNT";
               const isSelected = currentVoucherCode.trim().toUpperCase() === v.code.toUpperCase();
-              const isFreeship =
-                Boolean(v.is_freeship) ||
-                v.code.toUpperCase().includes("FREESHIP") ||
-                v.code.toUpperCase().includes("SHIP") ||
-                (v.description && v.description.toLowerCase().includes("vận chuyển"));
+              const isFreeship = Boolean(v.is_freeship);
               const isShippingZero = isFreeship && shippingFee <= 0;
               const missingAmount = Number(v.min_order_value) - orderValue;
               const dailyWindow = formatDailyWindow(v);
@@ -283,7 +280,9 @@ export function VoucherModal({
                       </div>
 
                       <p className="text-xs font-semibold text-foreground">
-                        {isFixed
+                        {isFreeship
+                          ? `Giảm phí giao hàng tối đa ${formatCurrency(Number(v.discount_value))}`
+                          : isFixed
                           ? `Giảm ${formatCurrency(Number(v.discount_value))}`
                           : `Giảm ${Number(v.discount_value)}% ${
                               v.max_discount_amount

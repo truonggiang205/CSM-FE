@@ -376,12 +376,13 @@ export function AdminVoucherFormPage() {
     const code = formData.code.trim().toUpperCase();
     const payload: CreateVoucherPayload = {
       code,
-      description: formData.description.trim() || undefined,
+      // Gửi null để xoá được mô tả cũ khi sửa (bỏ trống trường thì server giữ nguyên)
+      description: formData.description.trim() || null,
       discount_type: formData.discount_type,
       discount_value: Number(formData.discount_value),
       min_order_value: formData.min_order_value ?? 0,
       max_discount_amount:
-        formData.discount_type === "PERCENTAGE" ? (formData.max_discount_amount ?? undefined) : undefined,
+        formData.discount_type === "PERCENTAGE" ? formData.max_discount_amount : null,
       usage_limit: formData.usage_limit ?? undefined,
       max_usage_per_user: formData.max_usage_per_user ?? 1,
       start_date: new Date(formData.start_date).toISOString(),
