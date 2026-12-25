@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, ImagePlus, PackageCheck, RefreshCw, Truck, X } from "lucide-react";
 import { orderApi, Order, ProofStage } from "../../../api/orderApi";
 import { Button } from "../../../components/ui/Button";
+import { compressImage } from "../../../lib/compressImage";
 import { needsCodCollection } from "../utils/orderActions";
 
 const MAX_FILES = 3;
@@ -25,6 +26,7 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
@@ -50,25 +52,27 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
   const codAmount =
     target === "SHIPPED" && needsCodCollection(order) ? `${(Number(order.total_amount) || 0).toLocaleString("vi-VN")}đ` : "";
 
-  const addFiles = (list: FileList | null) => {
-    if (!list) return;
+  const addFiles = async (picked: File[]) => {
+    if (picked.length === 0) return;
     setError("");
-    const picked = Array.from(list);
     const bad = picked.find((f) => !ACCEPT.split(",").includes(f.type));
     if (bad) {
       setError("Chỉ chấp nhận ảnh JPG, PNG hoặc WEBP.");
       return;
     }
-    const tooBig = picked.find((f) => f.size > MAX_SIZE);
+    // Ảnh chụp bằng điện thoại thường 3-8MB, thu nhỏ trước khi kiểm tra dung lượng
+    setPreparing(true);
+    const ready = await Promise.all(picked.map(compressImage));
+    setPreparing(false);
+    const tooBig = ready.find((f) => f.size > MAX_SIZE);
     if (tooBig) {
       setError(`Ảnh "${tooBig.name}" vượt quá 2MB.`);
       return;
     }
-    const next = [...files, ...picked];
-    if (next.length > MAX_FILES) {
+    if (files.length + ready.length > MAX_FILES) {
       setError(`Tối đa ${MAX_FILES} ảnh.`);
     }
-    setFiles(next.slice(0, MAX_FILES));
+    setFiles((prev) => [...prev, ...ready].slice(0, MAX_FILES));
   };
 
   const submit = async () => {
@@ -114,7 +118,7 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           </button>
         </div>
 
-        <p className="text-sm text-muted">{copy.hint} Bắt buộc 1–3 ảnh, mỗi ảnh tối đa 2MB.</p>
+        <p className="text-sm text-muted">{copy.hint} Bắt buộc 1–3 ảnh, ảnh lớn được tự thu nhỏ.</p>
 
         {codAmount && (
           <p className="text-sm text-warning-dark bg-warning-pastel border border-warning/30 rounded-xl px-3 py-2">
@@ -141,11 +145,17 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              disabled={submitting}
+              disabled={submitting || preparing}
               className="aspect-square rounded-xl border-2 border-dashed border-border hover:border-primary hover:bg-primary-tint/40 text-muted hover:text-primary-dark flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors"
             >
-              {files.length === 0 ? <Camera className="w-5 h-5" /> : <ImagePlus className="w-5 h-5" />}
-              {files.length === 0 ? "Chụp / chọn ảnh" : "Thêm ảnh"}
+              {preparing ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : files.length === 0 ? (
+                <Camera className="w-5 h-5" />
+              ) : (
+                <ImagePlus className="w-5 h-5" />
+              )}
+              {preparing ? "Đang xử lý ảnh" : files.length === 0 ? "Chụp / chọn ảnh" : "Thêm ảnh"}
             </button>
           )}
         </div>
@@ -158,7 +168,7 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           className="hidden"
           data-testid="proof-file-input"
           onChange={(e) => {
-            addFiles(e.target.files);
+            addFiles(Array.from(e.target.files || []));
             e.target.value = "";
           }}
         />
@@ -172,7 +182,7 @@ export function DeliveryProofDialog({ order, target, onClose, onDone }: Delivery
           <Button
             size="sm"
             onClick={submit}
-            disabled={submitting || files.length === 0}
+            disabled={submitting || preparing || files.length === 0}
             className="rounded-xl text-xs font-semibold gap-1.5"
           >
             {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Icon className="w-3.5 h-3.5" />}

@@ -26,8 +26,8 @@ import { StepProgress } from "../../../components/admin/StepProgress";
 import { toast } from "../../../store/useToastStore";
 import { FieldError, FormErrorSummary, invalidClass } from "../../../components/ui/FieldError";
 import { formatDateTimeVN, toDateTimeLocalValue } from "../../../lib/datetime";
-import { formatDailyWindow, formatVoucherScope } from "../../../lib/voucherConditions";
-import { VoucherConditionFields, VoucherConditionValues } from "../components/VoucherConditionFields";
+import { formatDailyWindow, formatVoucherScope, getVoucherKind } from "../../../lib/voucherConditions";
+import { VoucherConditionValues, VoucherScopeField, VoucherWindowField } from "../components/VoucherConditionFields";
 import { getPromoStatus, PROMO_STATUS_META } from "../../../lib/promoStatus";
 
 type VoucherStep = 1 | 2;
@@ -67,13 +67,13 @@ type FieldKey =
 const FIELD_ORDER: FieldKey[] = [
   "code",
   "description",
+  "scope_targets",
   "discount_type",
   "discount_value",
   "min_order_value",
   "max_discount_amount",
   "usage_limit",
   "max_usage_per_user",
-  "scope_targets",
   "start_date",
   "end_date",
   "daily_window",
@@ -120,6 +120,7 @@ const buildInitialForm = (voucher?: VoucherItem | null): VoucherFormData => {
       max_usage_per_user: Number(voucher.max_usage_per_user) || 1,
       start_date: toDateTimeLocalValue(voucher.start_date),
       end_date: toDateTimeLocalValue(voucher.end_date),
+      is_freeship: Boolean(voucher.is_freeship),
       scope: voucher.scope || "ALL",
       scope_targets: voucher.scope_targets || [],
       has_daily_window: Boolean(voucher.daily_start_time && voucher.daily_end_time),
@@ -138,6 +139,7 @@ const buildInitialForm = (voucher?: VoucherItem | null): VoucherFormData => {
     max_usage_per_user: null,
     start_date: "",
     end_date: "",
+    is_freeship: false,
     scope: "ALL",
     scope_targets: [],
     has_daily_window: false,
@@ -232,7 +234,7 @@ function validateVoucherForm(
 
   if (f.scope !== "ALL" && f.scope_targets.length === 0)
     e.scope_targets =
-      f.scope === "PRODUCT" ? "Vui lòng chọn ít nhất 1 sản phẩm." : "Vui lòng chọn ít nhất 1 nhóm sản phẩm.";
+      f.scope === "PRODUCT" ? "Vui lòng chọn ít nhất 1 sản phẩm." : "Vui lòng chọn ít nhất 1 loại mặt hàng.";
 
   if (f.has_daily_window) {
     if (!f.daily_start_time || !f.daily_end_time) e.daily_window = "Vui lòng chọn đủ giờ bắt đầu và giờ kết thúc.";
@@ -340,6 +342,18 @@ export function AdminVoucherFormPage() {
     if (submitted) setErrors(validateVoucherForm(next, Date.now(), originalVoucher));
   };
 
+  /** Mã freeship chỉ giảm theo số tiền, nên chuyển sang loại này thì bỏ mức giảm theo % đã nhập */
+  const handleScopeChange = (patch: Partial<VoucherConditionValues>) =>
+    update({
+      ...patch,
+      ...(patch.is_freeship && formData.discount_type !== "FIXED_AMOUNT"
+        ? { discount_type: "FIXED_AMOUNT", discount_value: null, max_discount_amount: null }
+        : {}),
+    });
+
+  const minOrderLabel =
+    getVoucherKind(formData) === "ITEM" ? "Mua tối thiểu (tính các món được áp dụng)" : "Đơn tối thiểu";
+
   const validateStep1 = () => {
     setSubmitted(true);
     setServerError(null);
@@ -376,16 +390,18 @@ export function AdminVoucherFormPage() {
     const code = formData.code.trim().toUpperCase();
     const payload: CreateVoucherPayload = {
       code,
-      description: formData.description.trim() || undefined,
+      // Gửi null để xoá được mô tả cũ khi sửa (bỏ trống trường thì server giữ nguyên)
+      description: formData.description.trim() || null,
       discount_type: formData.discount_type,
       discount_value: Number(formData.discount_value),
       min_order_value: formData.min_order_value ?? 0,
       max_discount_amount:
-        formData.discount_type === "PERCENTAGE" ? (formData.max_discount_amount ?? undefined) : undefined,
+        formData.discount_type === "PERCENTAGE" ? formData.max_discount_amount : null,
       usage_limit: formData.usage_limit ?? undefined,
       max_usage_per_user: formData.max_usage_per_user ?? 1,
       start_date: new Date(formData.start_date).toISOString(),
       end_date: new Date(formData.end_date).toISOString(),
+      is_freeship: formData.is_freeship,
       scope: formData.scope,
       scope_targets: formData.scope === "ALL" ? null : formData.scope_targets,
       daily_start_time: formData.has_daily_window ? formData.daily_start_time : null,
@@ -590,6 +606,13 @@ export function AdminVoucherFormPage() {
                       </div>
                     </div>
 
+                    <VoucherScopeField
+                      values={formData}
+                      error={errors.scope_targets}
+                      disabled={isDisabled}
+                      onChange={handleScopeChange}
+                    />
+
                     {/* Loại giảm giá & Mức giảm */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5" data-field="discount_type">
@@ -597,7 +620,7 @@ export function AdminVoucherFormPage() {
                         <div ref={typeDropdownRef} className="relative">
                           <button
                             type="button"
-                            disabled={isDisabled || lockedCore}
+                            disabled={isDisabled || lockedCore || formData.is_freeship}
                             aria-haspopup="listbox"
                             aria-expanded={typeDropdownOpen}
                             onClick={() => setTypeDropdownOpen((v) => !v)}
@@ -664,7 +687,7 @@ export function AdminVoucherFormPage() {
 
                       <div className="space-y-1.5" data-field="discount_value">
                         <Label htmlFor="discountValue" className="text-xs font-bold text-foreground">
-                          {isPercent ? "Mức giảm (%) *" : "Mức giảm *"}
+                          {isPercent ? "Mức giảm (%) *" : formData.is_freeship ? "Giảm phí giao hàng tối đa *" : "Mức giảm *"}
                         </Label>
                         <NumberInput
                           id="discountValue"
@@ -684,7 +707,7 @@ export function AdminVoucherFormPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5" data-field="min_order_value">
                         <Label htmlFor="minOrderValue" className="text-xs font-bold text-foreground">
-                          Đơn tối thiểu
+                          {minOrderLabel}
                         </Label>
                         <NumberInput
                           id="minOrderValue"
@@ -805,10 +828,9 @@ export function AdminVoucherFormPage() {
                       </div>
                     </div>
 
-                    {/* Phạm vi sản phẩm & khung giờ trong ngày */}
-                    <VoucherConditionFields
+                    <VoucherWindowField
                       values={formData}
-                      errors={errors}
+                      error={errors.daily_window}
                       disabled={isDisabled}
                       onChange={update}
                     />
@@ -857,7 +879,7 @@ export function AdminVoucherFormPage() {
                             </td>
                           </tr>
                           <tr className="bg-surface-soft/50">
-                            <th className="px-4 py-3 font-semibold text-muted">Đơn tối thiểu</th>
+                            <th className="px-4 py-3 font-semibold text-muted">{minOrderLabel}</th>
                             <td className="px-4 py-3 font-semibold text-foreground tabular-nums">
                               {formData.min_order_value ? fmtVnd(formData.min_order_value) : "Không yêu cầu"}
                             </td>

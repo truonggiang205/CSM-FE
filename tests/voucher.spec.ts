@@ -303,6 +303,8 @@ test.describe("CSM Voucher E2E Suite - Playwright Real Stack", () => {
     await dialog.getByRole("button", { name: "Áp dụng" }).first().click();
     await expect(dialog).toContainText("chỉ áp dụng từ");
     await card(`NHOM${suffix}`).getByRole("button", { name: "Áp dụng" }).click();
+    await expect(card(`NHOM${suffix}`)).toContainText("Đang giảm");
+    await dialog.getByRole("button", { name: "Xong" }).click();
     await expect(page.getByText(`Đã áp dụng mã NHOM${suffix}`).first()).toBeVisible();
     await page.screenshot({ path: path.join(ARTIFACTS_DIR, "scenario_voucher_6_category_applied.png") });
   });

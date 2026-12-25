@@ -34,6 +34,8 @@ interface CartState {
    * Trả về số món đã đổi giá.
    */
   syncFlashSalePrices: (activePrices: Record<string, number>) => number;
+  /** Cập nhật giá đang bán theo mã dòng trong giỏ (product.id). Dòng không có trong danh sách giữ nguyên. */
+  syncPrices: (prices: Record<string, { price: number; discountPrice?: number }>) => void;
   toggleCart: () => void;
   setIsOpen: (isOpen: boolean) => void;
   getTotalItems: () => number;
@@ -197,6 +199,22 @@ export const useCartStore = create<CartState>()(
         if (changed > 0) set({ items });
         return changed;
       },
+
+      syncPrices: (prices) => {
+        let changed = false;
+        const items = get().items.map((item) => {
+          const next = prices[item.product.id];
+          if (!next) return item;
+          // Món lẻ giữ giá Giờ Vàng đang có, chỉ bỏ khi giá gốc mới đã thấp hơn
+          const current = item.product.discountPrice;
+          const discountPrice = next.discountPrice ?? (current !== undefined && current < next.price ? current : undefined);
+          if (item.product.price === next.price && current === discountPrice) return item;
+          changed = true;
+          return { ...item, product: { ...item.product, price: next.price, discountPrice } };
+        });
+        if (changed) set({ items });
+      },
+
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
       setIsOpen: (isOpen) => set({ isOpen }),
 

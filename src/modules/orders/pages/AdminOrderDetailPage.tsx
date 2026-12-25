@@ -20,7 +20,7 @@ import {
   Truck,
   User,
 } from "lucide-react";
-import { orderApi, Order, OrderStatus } from "../../../api/orderApi";
+import { getOrderDiscountLines, orderApi, Order, OrderStatus } from "../../../api/orderApi";
 import { branchApi } from "../../../api/branchApi";
 import { authApi } from "../../../api/authApi";
 import { useAuthStore } from "../../../store/useAuthStore";
@@ -293,12 +293,12 @@ export function AdminOrderDetailPage() {
                   {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
                 </span>
               </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-success-dark font-medium">
-                  <span>Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}</span>
-                  <span className="font-mono font-bold tabular-nums">-{formatCurrency(discountAmount)}</span>
+              {getOrderDiscountLines(order, discountAmount).map((line) => (
+                <div key={line.label} className="flex justify-between gap-3 text-success-dark font-medium">
+                  <span>{line.label}</span>
+                  <span className="font-mono font-bold tabular-nums">-{formatCurrency(line.amount)}</span>
                 </div>
-              )}
+              ))}
               <div className="pt-2.5 border-t border-border/70 flex justify-between items-center">
                 <span className="font-bold text-foreground">Tổng cộng thanh toán</span>
                 <span className="text-lg font-extrabold text-primary-dark tabular-nums">

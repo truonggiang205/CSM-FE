@@ -22,7 +22,7 @@ import {
   Phone,
   PackageCheck,
 } from "lucide-react";
-import { Order, OrderStatus } from "../../../api/orderApi";
+import { getOrderDiscountLines, Order, OrderStatus } from "../../../api/orderApi";
 import { authApi } from "../../../api/authApi";
 import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
 import { DeliveryInfo } from "./DeliveryInfo";
@@ -258,12 +258,12 @@ export function OrderDetailDrawer({
               <span>Phí giao hàng:</span>
               <span className="font-semibold text-foreground">{shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}</span>
             </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-emerald-600 font-semibold">
-                <span>Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}:</span>
-                <span className="font-mono font-bold">-{formatCurrency(discountAmount)}</span>
+            {getOrderDiscountLines(order, discountAmount).map((line) => (
+              <div key={line.label} className="flex justify-between gap-3 text-emerald-600 font-semibold">
+                <span>{line.label}:</span>
+                <span className="font-mono font-bold">-{formatCurrency(line.amount)}</span>
               </div>
-            )}
+            ))}
             <div className="pt-2 border-t border-border/60 flex justify-between items-center text-sm">
               <span className="font-extrabold text-foreground">Tổng cộng thanh toán:</span>
               <span className="text-base font-black text-primary-dark">

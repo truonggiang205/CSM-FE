@@ -1,4 +1,5 @@
 import apiClient from "./apiClient";
+import type { AppliedVoucher } from "./discountApi";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "PAID" | "DELIVERING" | "SHIPPED" | "CANCELLED";
 export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY" | "ATM";
@@ -26,7 +27,10 @@ export interface Order {
   branch_id: string;
   subtotal_amount?: number;
   discount_amount?: number;
+  /** Các mã đã dùng, nối bằng ", " */
   voucher_code?: string;
+  /** Số tiền giảm của từng mã (đơn cũ chỉ có voucher_code) */
+  applied_vouchers?: AppliedVoucher[] | null;
   total_amount: number;
   payment_method: PaymentMethod;
   /** Thông tin giao hàng (đơn tạo trước 22/12/2026 không có) */
@@ -78,7 +82,9 @@ export interface CreateOrderPayload {
   recipientPhone: string;
   note?: string;
   paymentMethod: PaymentMethod;
-  voucherCode?: string;
+  voucherCodes?: string[];
+  /** Tổng tiền khách đang thấy; BE trả 409 PRICE_CHANGED nếu tổng thật đã khác */
+  expectedTotal?: number;
 }
 
 export interface CreateOrderResponse {
@@ -170,6 +176,7 @@ export function mapBackendOrderToFrontend(raw: any): Order {
     subtotal_amount: Number(raw.subtotal_amount ?? raw.subtotalAmount) || 0,
     discount_amount: Number(raw.discount_amount ?? raw.discountAmount) || 0,
     voucher_code: raw.voucher_code || raw.voucherCode || undefined,
+    applied_vouchers: Array.isArray(raw.applied_vouchers) ? raw.applied_vouchers : null,
     total_amount: Number(raw.total_amount || raw.totalAmount) || 0,
     payment_method: (raw.payment_method || raw.paymentMethod || "COD") as PaymentMethod,
     recipient_name: raw.recipient_name ?? null,
@@ -305,3 +312,15 @@ export const orderApi = {
 };
 
 export default orderApi;
+
+/** Các dòng giảm giá để hiện trong phần tổng tiền: mỗi mã một dòng, đơn cũ gộp một dòng */
+export function getOrderDiscountLines(
+  order: Pick<Order, "voucher_code" | "applied_vouchers">,
+  discount: number,
+): { label: string; amount: number }[] {
+  if (order.applied_vouchers?.length) {
+    return order.applied_vouchers.map((v) => ({ label: `Giảm giá voucher (${v.code})`, amount: v.discountAmount }));
+  }
+  if (discount <= 0) return [];
+  return [{ label: `Giảm giá voucher${order.voucher_code ? ` (${order.voucher_code})` : ""}`, amount: discount }];
+}

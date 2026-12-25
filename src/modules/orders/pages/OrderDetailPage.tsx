@@ -14,7 +14,7 @@ import {
   Tag,
   Star,
 } from "lucide-react";
-import { orderApi, Order, OrderReview } from "../../../api/orderApi";
+import { getOrderDiscountLines, orderApi, Order, OrderReview } from "../../../api/orderApi";
 import { isPaidOrder } from "../utils/orderActions";
 import { CustomerOrderProgress, CustomerOrderStatusBadge } from "../components/CustomerOrderProgress";
 import { ReorderButton } from "../components/ReorderButton";
@@ -25,6 +25,7 @@ import { DeliveryProofGallery } from "../components/DeliveryProofDialog";
 import { resolveAssetUrl } from "../../../lib/assetUrl";
 import { Button } from "../../../components/ui/Button";
 import { branchApi } from "../../../api/branchApi";
+import { paymentApi } from "../../../api/paymentApi";
 import { toast } from "../../../store/useToastStore";
 import { useAuthStore } from "../../../store/useAuthStore";
 
@@ -178,6 +179,14 @@ export function OrderDetailPage() {
     retry: false,
   });
 
+  // Đơn online đã huỷ: cho khách biết tiền đang chờ hoàn hay đã hoàn
+  const { data: refund } = useQuery({
+    queryKey: ["my-refund", order?.id],
+    queryFn: () => paymentApi.getMyRefund(order!.id),
+    enabled: order?.status === "CANCELLED" && order.payment_method !== "COD",
+    refetchInterval: 60_000,
+  });
+
   // Tự động tải lại khi trang được mount (kể cả khi vừa redirect từ cổng thanh toán mô phỏng quay về)
   // Đổi tài khoản (vd. đăng nhập ở tab khác) thì tải lại để BE kiểm tra lại chủ đơn
   const currentUserId = currentUser?.id;
@@ -280,6 +289,7 @@ export function OrderDetailPage() {
 
   const { subtotal, discount, shippingFee } = getOrderAmounts(order);
   const isCancelled = order.status === "CANCELLED";
+  const canReview = order.status === "SHIPPED";
   const canCancel = order.status === "PENDING";
   const canRetryPayment = order.payment_method !== "COD" && order.status === "PENDING";
 
@@ -366,6 +376,20 @@ export function OrderDetailPage() {
               <p className="text-xs mt-0.5">
                 Các sản phẩm trong đơn đã được giải phóng tồn kho về chi nhánh.
               </p>
+              {refund?.status && (
+                <p className="text-xs mt-0.5" data-testid="refund-status">
+                  {refund.status === "REFUNDED" ? (
+                    <>
+                      Cửa hàng đã hoàn <b>{formatCurrency(refund.amount)}</b> cho bạn
+                      {refund.refundedAt ? ` lúc ${new Date(refund.refundedAt).toLocaleString("vi-VN")}` : ""}.
+                    </>
+                  ) : (
+                    <>
+                      Bạn đã trả <b>{formatCurrency(refund.amount)}</b> cho đơn này. Cửa hàng sẽ liên hệ để hoàn tiền cho bạn.
+                    </>
+                  )}
+                </p>
+              )}
               {order.voucher_code && (
                 <p className="text-xs mt-0.5">
                   Mã giảm giá <b className="font-mono">{order.voucher_code}</b> đã được hoàn lại, bạn có thể dùng lại khi đặt đơn mới.
@@ -473,15 +497,15 @@ export function OrderDetailPage() {
                   {shippingFee > 0 ? formatCurrency(shippingFee) : "Miễn phí"}
                 </dd>
               </div>
-              {discount > 0 && (
-                <div className="flex justify-between gap-3 font-semibold text-success-dark">
+              {getOrderDiscountLines(order, discount).map((line) => (
+                <div key={line.label} className="flex justify-between gap-3 font-semibold text-success-dark">
                   <dt className="inline-flex items-center gap-1.5">
                     <Tag className="w-3.5 h-3.5" />
-                    Giảm giá voucher {order.voucher_code ? `(${order.voucher_code})` : ""}
+                    {line.label}
                   </dt>
-                  <dd className="tabular-nums">-{formatCurrency(discount)}</dd>
+                  <dd className="tabular-nums">-{formatCurrency(line.amount)}</dd>
                 </div>
-              )}
+              ))}
               <div className="flex justify-between items-center gap-3 pt-2.5 border-t border-border/60 font-bold">
                 <dt className="text-foreground">Tổng thanh toán</dt>
                 <dd className="text-base font-extrabold text-primary-dark tabular-nums">{formatCurrency(order.total_amount)}</dd>
@@ -529,8 +553,8 @@ export function OrderDetailPage() {
 
       {order.status === "SHIPPED" && <OrderProductReviews order={order} />}
 
-      {/* Đánh giá đơn hàng (khi đã thanh toán hoặc đã giao) */}
-      {isPaidOrder(order) && (
+      {/* Đánh giá đơn hàng: viết được khi đã giao, đánh giá gửi từ trước vẫn hiện */}
+      {(canReview || existingReview) && (
         <div className="bg-surface rounded-3xl border border-border p-6 shadow-card space-y-4">
           <h3 className="font-bold text-base text-foreground flex items-center gap-2">
             <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
