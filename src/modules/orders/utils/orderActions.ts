@@ -86,7 +86,7 @@ export function deliveryFailedDoneText(order: Pick<Order, "id">): string {
   return `Đơn #${order.id.slice(0, 8)} đã chuyển về chờ giao lại`;
 }
 
-/** Đơn trả trước qua cổng thanh toán (MoMo / ZaloPay / ATM), khác COD. */
+/** Đơn trả trước qua cổng thanh toán (MoMo / ZaloPay), khác COD. */
 export function isOnlinePayment(method?: string | null): boolean {
   return (method || "COD").toUpperCase() !== "COD";
 }

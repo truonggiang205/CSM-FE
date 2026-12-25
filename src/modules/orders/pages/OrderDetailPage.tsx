@@ -36,29 +36,28 @@ export function OrderDetailPage() {
   const currentUser = useAuthStore((s) => s.user);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Kết quả từ cổng: /orders/:id?payment=success|pending|failed|refund|invalid|error[&gateway=momo] -> báo cho khách rồi xoá tham số khỏi URL
+  // Kết quả từ cổng: /orders/:id?payment=success|pending|failed|refund|invalid|error&gateway=momo -> báo cho khách rồi xoá tham số khỏi URL
   const paymentResult = searchParams.get("payment");
-  const gatewayName = searchParams.get("gateway") === "momo" ? "MoMo" : "VNPay";
   useEffect(() => {
     if (!paymentResult) return;
     if (paymentResult === "success") {
-      toast.success(`Thanh toán ${gatewayName} thành công! Cửa hàng sẽ chuẩn bị đơn cho bạn.`);
+      toast.success("Thanh toán MoMo thành công! Cửa hàng sẽ chuẩn bị đơn cho bạn.");
     } else if (paymentResult === "pending") {
-      toast.info(`${gatewayName} đang xử lý giao dịch. Đơn sẽ tự cập nhật khi có kết quả.`);
+      toast.info("MoMo đang xử lý giao dịch. Đơn sẽ tự cập nhật khi có kết quả.");
     } else if (paymentResult === "failed") {
-      toast.error(`Giao dịch ${gatewayName} chưa thành công hoặc đã bị huỷ. Bạn có thể bấm "Thanh toán lại".`);
+      toast.error('Giao dịch MoMo chưa thành công hoặc đã bị huỷ. Bạn có thể bấm "Thanh toán lại".');
     } else if (paymentResult === "refund") {
       toast.error("Đã nhận tiền nhưng đơn hàng đã huỷ trước đó. Cửa hàng sẽ hoàn lại tiền cho bạn.");
     } else if (paymentResult === "invalid") {
-      toast.error(`Không xác thực được kết quả từ ${gatewayName} (sai chữ ký). Đơn hàng chưa được ghi nhận thanh toán.`);
+      toast.error("Không xác thực được kết quả từ MoMo (sai chữ ký). Đơn hàng chưa được ghi nhận thanh toán.");
     } else {
-      toast.error(`Có lỗi khi ghi nhận thanh toán ${gatewayName}. Vui lòng liên hệ cửa hàng nếu tài khoản đã bị trừ tiền.`);
+      toast.error("Có lỗi khi ghi nhận thanh toán MoMo. Vui lòng liên hệ cửa hàng nếu tài khoản đã bị trừ tiền.");
     }
     const next = new URLSearchParams(searchParams);
     next.delete("payment");
     next.delete("gateway");
     setSearchParams(next, { replace: true });
-  }, [paymentResult, gatewayName, searchParams, setSearchParams]);
+  }, [paymentResult, searchParams, setSearchParams]);
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -431,11 +430,9 @@ export function OrderDetailPage() {
             <p className="text-muted text-xs pl-6">
               {order.payment_method === "COD"
                 ? "Thanh toán bằng tiền mặt khi nhận hàng tại cửa hàng/shipper."
-                : order.payment_method === "ATM"
-                  ? "Thanh toán qua cổng VNPay (môi trường thử nghiệm)."
-                  : order.payment_method === "MOMO"
-                    ? "Thanh toán qua cổng MoMo (môi trường thử nghiệm)."
-                    : "Thanh toán qua cổng mô phỏng của CSM."}
+                : order.payment_method === "MOMO"
+                  ? "Thanh toán qua cổng MoMo (môi trường thử nghiệm)."
+                  : "Thanh toán qua cổng mô phỏng của CSM."}
             </p>
           </div>
         </div>
