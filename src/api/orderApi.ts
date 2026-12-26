@@ -2,7 +2,7 @@ import apiClient from "./apiClient";
 import type { AppliedVoucher } from "./discountApi";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "PAID" | "DELIVERING" | "SHIPPED" | "CANCELLED";
-export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY" | "ATM";
+export type PaymentMethod = "COD" | "MOMO" | "ZALOPAY";
 
 export interface OrderItemComboChild {
   productId: string;

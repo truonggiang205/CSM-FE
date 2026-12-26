@@ -594,11 +594,11 @@ describe(`CSM Storefront UI Widgets & Shopping Flows — ${TEST_CASES.length} TC
               await driver.sleep(600);
             }
             const onlineOptions = await driver.findElements(
-              By.xpath('//*[contains(normalize-space(), "MoMo") or contains(normalize-space(), "ZaloPay") or contains(normalize-space(), "ATM")]')
+              By.xpath('//*[contains(normalize-space(), "MoMo") or contains(normalize-space(), "ZaloPay")]')
             );
             assert.ok(
               onlineOptions.length > 0,
-              "Bước 2 Checkout phải hiển thị phương thức thanh toán Online (MoMo / ZaloPay / ATM)"
+              "Bước 2 Checkout phải hiển thị phương thức thanh toán Online (MoMo / ZaloPay)"
             );
             await page.scrollIntoView(onlineOptions[0]);
             await onlineOptions[0].click();
