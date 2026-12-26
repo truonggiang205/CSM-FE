@@ -760,7 +760,6 @@ export default function PublicLayout() {
                   storeSettings.enableCod && "COD",
                   storeSettings.enableMomo && "MoMo",
                   storeSettings.enableZalopay && "ZaloPay",
-                  storeSettings.enableAtm && "ATM",
                 ]
                   .filter(Boolean)
                   .join(" • ")}

@@ -45,7 +45,6 @@ const FIELD_LABELS: Record<FieldKey, string> = {
   enableCod: "COD",
   enableMomo: "MoMo",
   enableZalopay: "ZaloPay",
-  enableAtm: "ATM",
   paymentMethods: "Phương thức thanh toán",
 };
 const FIELD_TAB: Partial<Record<FieldKey, TabKey>> = {
@@ -91,7 +90,7 @@ function validate(f: FormState): Partial<Record<FieldKey, string>> {
   if (f.paymentTimeoutMinutes === null) e.paymentTimeoutMinutes = "Vui lòng nhập số phút";
   else if (f.paymentTimeoutMinutes < 5 || f.paymentTimeoutMinutes > 1440)
     e.paymentTimeoutMinutes = "Từ 5 đến 1440 phút (1 ngày)";
-  if (!f.enableCod && !f.enableMomo && !f.enableZalopay && !f.enableAtm)
+  if (!f.enableCod && !f.enableMomo && !f.enableZalopay)
     e.paymentMethods = "Phải bật ít nhất một phương thức thanh toán";
   return e;
 }
@@ -201,7 +200,7 @@ export function SettingsPage() {
     </div>
   );
 
-  const toggle = (key: "enableCod" | "enableMomo" | "enableZalopay" | "enableAtm", title: string, desc: string) => (
+  const toggle = (key: "enableCod" | "enableMomo" | "enableZalopay", title: string, desc: string) => (
     <label className="flex items-center justify-between px-4 py-3 rounded-xl bg-surface-soft border border-border cursor-pointer">
       <div>
         <p className="font-semibold text-foreground">{title}</p>
@@ -332,7 +331,6 @@ export function SettingsPage() {
                 {toggle("enableCod", "Tiền mặt khi nhận hàng (COD)", "")}
                 {toggle("enableMomo", "Ví MoMo", "MoMo sandbox")}
                 {toggle("enableZalopay", "Ví ZaloPay", "Mô phỏng")}
-                {toggle("enableAtm", "Thẻ ATM / VNPay", "VNPay sandbox")}
                 <FieldError message={errors.paymentMethods} />
               </div>
             </div>

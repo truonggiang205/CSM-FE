@@ -549,12 +549,10 @@ describe("Quản lý đơn hàng (/admin/orders) (Data-Driven từ TestCase_Admi
           }
 
           case "FILTER_PAYMENT_MOMO":
-          case "FILTER_PAYMENT_ZALOPAY":
-          case "FILTER_PAYMENT_ATM": {
+          case "FILTER_PAYMENT_ZALOPAY": {
             const cfg: Record<string, { optionText: string; code: string }> = {
               FILTER_PAYMENT_MOMO: { optionText: "Ví MoMo", code: "MOMO" },
               FILTER_PAYMENT_ZALOPAY: { optionText: "ZaloPay", code: "ZALOPAY" },
-              FILTER_PAYMENT_ATM: { optionText: "Thẻ ATM", code: "ATM" },
             };
             const { optionText, code } = cfg[tc.action];
             const trigger = await waitForVisible(

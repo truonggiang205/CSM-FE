@@ -60,7 +60,6 @@ const PAYMENT_OPTIONS: readonly FilterSelectOption<"ALL" | PaymentMethod>[] = [
   { value: "COD", label: "COD (Tiền mặt)" },
   { value: "MOMO", label: "Ví MoMo" },
   { value: "ZALOPAY", label: "ZaloPay" },
-  { value: "ATM", label: "Thẻ ATM / VNPay" },
 ];
 
 const formatTimeOnly = (iso: string) => {
@@ -111,7 +110,7 @@ function OrderListContent({ user }: { user: AuthUser }) {
   const branchFilter = isAdmin ? searchParams.get("branchId") || "ALL" : userBranchId || "ALL";
   const rawPayment = searchParams.get("paymentMethod");
   const paymentFilter: "ALL" | PaymentMethod =
-    rawPayment === "COD" || rawPayment === "MOMO" || rawPayment === "ZALOPAY" || rawPayment === "ATM"
+    rawPayment === "COD" || rawPayment === "MOMO" || rawPayment === "ZALOPAY"
       ? rawPayment
       : "ALL";
   const searchQuery = searchParams.get("search") || "";
