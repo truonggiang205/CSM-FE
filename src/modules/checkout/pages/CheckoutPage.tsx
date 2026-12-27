@@ -12,7 +12,6 @@ import {
   Check,
   ChevronRight,
   Wallet,
-  Landmark,
   Banknote,
   Sparkles,
   Ticket,
@@ -89,10 +88,10 @@ export function CheckoutPage() {
     }));
   // Chỉ hiện phương thức thanh toán admin đang bật; nếu phương thức đang chọn bị tắt thì chuyển sang cái đầu tiên còn bật
   const isPaymentEnabled = (m: PaymentMethod) =>
-    ({ COD: storeSettings.enableCod, MOMO: storeSettings.enableMomo, ZALOPAY: storeSettings.enableZalopay, ATM: storeSettings.enableAtm })[m];
+    ({ COD: storeSettings.enableCod, MOMO: storeSettings.enableMomo, ZALOPAY: storeSettings.enableZalopay })[m];
   React.useEffect(() => {
     if (isPaymentEnabled(paymentMethod)) return;
-    const first = (["COD", "MOMO", "ZALOPAY", "ATM"] as PaymentMethod[]).find(isPaymentEnabled);
+    const first = (["COD", "MOMO", "ZALOPAY"] as PaymentMethod[]).find(isPaymentEnabled);
     if (first) setPaymentMethod(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeSettings, paymentMethod]);
@@ -192,7 +191,7 @@ export function CheckoutPage() {
       clearCart();
       setCreatedOrderId(res.orderId);
 
-      // Nếu có paymentUrl (thanh toán online MoMo, ZaloPay, ATM) -> Chuyển hướng tới trang thanh toán
+      // Nếu có paymentUrl (thanh toán online MoMo, ZaloPay) -> Chuyển hướng tới trang thanh toán
       if (res.paymentUrl && res.paymentUrl.trim() !== "") {
         window.location.href = res.paymentUrl;
         return;
@@ -476,14 +475,6 @@ export function CheckoutPage() {
                   icon: <Sparkles className="w-5 h-5 text-blue-600" />,
                   badge: "QR Code",
                   badgeStyle: "bg-blue-50 text-blue-700 border-blue-200",
-                },
-                {
-                  id: "ATM" as PaymentMethod,
-                  title: "Thẻ ATM / VNPay",
-                  desc: "Thanh toán qua cổng VNPay (môi trường thử nghiệm sandbox)",
-                  icon: <Landmark className="w-5 h-5 text-indigo-600" />,
-                  badge: "VNPay",
-                  badgeStyle: "bg-indigo-50 text-indigo-700 border-indigo-200",
                 },
               ].filter((m) => isPaymentEnabled(m.id)).map((m) => {
                 const isSelected = paymentMethod === m.id;

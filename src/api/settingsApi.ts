@@ -13,7 +13,6 @@ export interface StoreSettings {
   enableCod: boolean;
   enableMomo: boolean;
   enableZalopay: boolean;
-  enableAtm: boolean;
   updatedAt?: string | null;
 }
 
@@ -30,7 +29,6 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
   enableCod: true,
   enableMomo: true,
   enableZalopay: true,
-  enableAtm: true,
   updatedAt: null,
 };
 

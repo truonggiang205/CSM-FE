@@ -13,7 +13,7 @@ const STATUS_TEXT: Record<PaymentStatus, { label: string; className: string }> =
   REFUNDED: { label: "Đã hoàn tiền", className: "bg-success-pastel text-success-dark" },
 };
 
-const PROVIDER_LABEL: Record<string, string> = { VNPAY: "VNPay", MOMO: "MoMo" };
+const PROVIDER_LABEL: Record<string, string> = { MOMO: "MoMo" };
 
 const formatCurrency = (v: number | string) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(Number(v) || 0);
